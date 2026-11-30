@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 import { Lightbox } from "@/components/shared/Lightbox";
 import { ClientFiles } from "@/components/clients/ClientFiles";
+import { ClientBilling } from "@/components/clients/ClientBilling";
 import {
   formatUsd, techpackState,
   type ClientMoney, type ClientTechpack,
@@ -133,6 +134,8 @@ export function ClientHome({
           </>
         )}
       </section>
+
+      <ClientBilling clientId={clientId} clientName={clientName ?? "this client"} />
 
       <ClientFiles clientId={clientId} />
 

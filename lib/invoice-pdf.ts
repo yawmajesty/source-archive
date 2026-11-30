@@ -7,6 +7,7 @@ import {
   BASE_CURRENCY, type ExportCurrency,
 } from "./invoice-currency";
 import { isTechpackInvoice, TECHPACK_INVOICE_TITLE } from "./techpack-pricing";
+import { parseBilling, billingLines } from "./client-billing";
 
 // Every figure on an invoice goes through one formatter. `exp` is the
 // currency the export is being made in — leave it out and nothing changes:
@@ -18,6 +19,11 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
   const date = new Date(invoice.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const isProduction = invoice.invoice_kind === "production";
   const isTechpack = isTechpackInvoice(invoice.invoice_kind);
+  // Optional, and absent on most invoices. See lib/client-billing.ts.
+  const billTo = billingLines(
+    parseBilling((client as unknown as { billing_details?: unknown }).billing_details),
+    client.name,
+  );
   const deposit = invoice.deposit_percent ?? 100;
   // Worked out in the currency being shown, from the lines as they are
   // shown — see convertedSum. In dollars this is the same arithmetic as
@@ -133,6 +139,10 @@ ${deposit < 100 ? `
   <div>
     <div style="font-size:22px;font-weight:700;letter-spacing:-.5px">${titleStr}</div>
     <div style="font-size:13px;color:#888;margin-top:4px">${client.name} · ${date}</div>
+    ${billTo.length > 0 ? `<div style="margin-top:12px">
+      <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:4px">Bill to</div>
+      ${billTo.map((l) => `<div style="font-size:12px;color:#333;line-height:1.5">${esc(l)}</div>`).join("")}
+    </div>` : ""}
   </div>
   <div style="text-align:right">
     <div style="font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#aaa">${dueLabel}</div>
@@ -268,6 +278,10 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
 
   const isProduction = invoice.invoice_kind === "production";
   const isTechpack = isTechpackInvoice(invoice.invoice_kind);
+  const billTo = billingLines(
+    parseBilling((client as unknown as { billing_details?: unknown }).billing_details),
+    client.name,
+  );
   const deposit = invoice.deposit_percent ?? 100;
   const code = exp?.currency ?? BASE_CURRENCY;
   const t = (amount: number) => formatAmount(amount, code, { pdf: true });
@@ -314,6 +328,28 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   }
 
   y += 18;
+
+  // ── Bill to (left, under the client line)
+  // Drawn after the total on purpose: the total is positioned off the
+  // title's own y, and letting this block move it would drop the biggest
+  // figure on the invoice halfway down the page.
+  if (billTo.length > 0) {
+    let by = MARGIN + 5 + 13;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(170, 170, 170);
+    doc.text("BILL TO", MARGIN, by);
+    by += 4.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(51, 51, 51);
+    for (const line of billTo) {
+      doc.text(line, MARGIN, by);
+      by += 4;
+    }
+    // Only ever pushes down, never pulls the rest of the page up.
+    y = Math.max(y, by + 4);
+  }
 
   // ── Notes
   if (invoice.notes) {
