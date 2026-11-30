@@ -12,6 +12,7 @@ import {
   ASK_OPTIONS, ASK_LABEL, STATUS_META, STUDIO_RANKS, RANK_ORDER,
   daysLate, daysUntil, type JobNote, type StudioRank,
 } from "@/lib/techpack-jobs";
+import { NoteImageStrip, NoteImagePicker } from "@/components/techpacks/NoteImages";
 import {
   deliverTechPack, postStudioNote, startJob, setStudioEta, setStudioRank,
   type StudioBoard, type StudioJob,
@@ -131,6 +132,7 @@ function Thread({ notes }: { notes: JobNote[] }) {
               {new Date(n.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
             </span>
           </div>
+          <NoteImageStrip images={n.images ?? []} />
           {n.asksFor && (
             <div
               className="mb-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
@@ -140,7 +142,9 @@ function Thread({ notes }: { notes: JobNote[] }) {
               {n.resolvedAt && " · sent"}
             </div>
           )}
-          <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--sa-text-primary)]">{n.body}</p>
+          {n.body && (
+            <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--sa-text-primary)]">{n.body}</p>
+          )}
         </div>
       ))}
     </div>
@@ -277,27 +281,30 @@ function Talk({
 }) {
   const [message, setMessage] = useState("");
   const [asksFor, setAsksFor] = useState("");
+  const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function send() {
     const body = message.trim();
-    if (!body) return;
+    if (!body && images.length === 0) return;
     setBusy(true);
     setError(null);
+    const sent = images;
     const res = await postStudioNote({
-      token, jobId: job.id, body, asksFor: asksFor || null, authorName: who || null,
+      token, jobId: job.id, body, asksFor: asksFor || null, authorName: who || null, images: sent,
     });
     setBusy(false);
     if (!res.success) { setError(res.error); return; }
     onChanged({
       notes: [...job.notes, {
         id: `local-${Date.now()}`, author: "studio", authorName: who || "You",
-        body, asksFor: asksFor || null, resolvedAt: null, createdAt: new Date().toISOString(),
+        body, images: sent, asksFor: asksFor || null, resolvedAt: null, createdAt: new Date().toISOString(),
       }],
     });
     setMessage("");
     setAsksFor("");
+    setImages([]);
   }
 
   return (
@@ -310,6 +317,7 @@ function Talk({
         placeholder="Ask a question, or tell us what you need…"
         className={`${field} resize-y`}
       />
+      <NoteImagePicker jobId={job.id} images={images} onChange={setImages} disabled={busy} />
       <div className="flex flex-wrap items-center gap-1.5">
         <select value={asksFor} onChange={(e) => setAsksFor(e.target.value)} className={`${field} w-auto flex-1`}>
           <option value="">Just a comment</option>
@@ -317,7 +325,7 @@ function Talk({
         </select>
         <button
           onClick={send}
-          disabled={busy || !message.trim()}
+          disabled={busy || (!message.trim() && images.length === 0)}
           className="shrink-0 rounded-md px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
           style={{ background: "var(--sa-accent)" }}
         >

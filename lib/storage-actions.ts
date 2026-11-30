@@ -23,7 +23,7 @@ import { getAgencyContext } from "./agency-data";
 
 // Buckets written by unauthenticated public surfaces: the client portal, the
 // public brief form, and the token-gated factory RFQ portal.
-const PUBLIC_BUCKETS = new Set(["product-media", "brief-attachments", "rfq-assets", "rfq-media", "moodboard-media", "brief-media", "portal-files"]);
+const PUBLIC_BUCKETS = new Set(["product-media", "brief-attachments", "rfq-assets", "rfq-media", "moodboard-media", "brief-media", "portal-files", "techpack-feedback"]);
 
 // Buckets only signed-in agency staff may write to.
 const AUTHED_BUCKETS = new Set(["brand-assets", "brand-receipts", "shoot-media", "cost-receipts"]);

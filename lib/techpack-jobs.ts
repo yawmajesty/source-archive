@@ -64,6 +64,8 @@ export interface JobNote {
   author: "agency" | "studio";
   authorName: string | null;
   body: string;
+  /** Screenshots attached to the note. See lib/techpack-notes.ts. */
+  images: string[];
   /** Set when the note is a request for something from us. */
   asksFor: string | null;
   resolvedAt: string | null;

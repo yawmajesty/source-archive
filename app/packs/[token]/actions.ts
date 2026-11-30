@@ -1,6 +1,7 @@
 "use server";
 
 import { getAgencyServiceSupabase } from "@/lib/supabase-agency";
+import { encodeNote, decodeNote, noteIsEmpty, MAX_NOTE_IMAGES } from "@/lib/techpack-notes";
 import { notifyAgency } from "@/lib/email/portal-notify";
 import { buildPublicUrl } from "@/lib/url";
 import {
@@ -211,15 +212,19 @@ export async function getStudioBoard(token: string): Promise<StudioBoard> {
         })),
         notes: notes
           .filter((n) => String(n.job_id) === String(job.id))
-          .map((n) => ({
-            id: String(n.id),
-            author: n.author === "studio" ? ("studio" as const) : ("agency" as const),
-            authorName: (n.author_name as string | null) ?? null,
-            body: String(n.body),
-            asksFor: (n.asks_for as string | null) ?? null,
-            resolvedAt: (n.resolved_at as string | null) ?? null,
-            createdAt: String(n.created_at),
-          })),
+          .map((n) => {
+            const decoded = decodeNote(String(n.body));
+            return {
+              id: String(n.id),
+              author: n.author === "studio" ? ("studio" as const) : ("agency" as const),
+              authorName: (n.author_name as string | null) ?? null,
+              body: decoded.body,
+              images: decoded.images,
+              asksFor: (n.asks_for as string | null) ?? null,
+              resolvedAt: (n.resolved_at as string | null) ?? null,
+              createdAt: String(n.created_at),
+            };
+          }),
       };
     }),
   };
@@ -267,12 +272,15 @@ export async function postStudioNote(input: {
   body: string;
   asksFor?: string | null;
   authorName?: string | null;
+  /** The studio can send pictures back, for the same reason we can. */
+  images?: string[];
 }): Promise<{ success: true } | { success: false; error: string }> {
   const { studio, job } = await jobForStudio(input.token, input.jobId);
   if (!studio || !job) return { success: false, error: "Not allowed" };
 
   const body = input.body.trim().slice(0, 4000);
-  if (!body) return { success: false, error: "Nothing to send" };
+  const images = (input.images ?? []).filter(Boolean).slice(0, MAX_NOTE_IMAGES);
+  if (noteIsEmpty(body, images)) return { success: false, error: "Nothing to send" };
   const asksFor = input.asksFor && ASK_LABEL[input.asksFor] ? input.asksFor : null;
 
   const supabase = getAgencyServiceSupabase();
@@ -282,7 +290,7 @@ export async function postStudioNote(input: {
     job_id: job.id,
     author: "studio",
     author_name: (input.authorName?.trim() || studio.name).slice(0, 120),
-    body,
+    body: encodeNote(body, images),
     asks_for: asksFor,
   });
   if (error) {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAgencyContext } from "@/lib/agency-data";
+import { encodeNote, decodeNote, noteIsEmpty, MAX_NOTE_IMAGES } from "@/lib/techpack-notes";
 import { getAgencyServiceSupabase } from "@/lib/supabase-agency";
 import { can } from "@/lib/permissions";
 import { sendAll } from "@/lib/email/send";
@@ -687,12 +688,17 @@ export async function requestRevision(input: {
 export async function addAgencyNote(input: {
   jobId: string;
   body: string;
+  /** Public urls of screenshots already uploaded to techpack-feedback. */
+  images?: string[];
 }): Promise<{ success: true } | { success: false; error: string }> {
   const { error: denied, ctx } = await writable();
   if (denied || !ctx) return { success: false, error: denied ?? "Not allowed" };
 
   const body = input.body.trim().slice(0, 4000);
-  if (!body) return { success: false, error: "Nothing to say" };
+  const images = (input.images ?? []).filter(Boolean).slice(0, MAX_NOTE_IMAGES);
+  // A screenshot with a circle drawn on it says more than the paragraph
+  // it replaces, so a note carrying only pictures is a real note.
+  if (noteIsEmpty(body, images)) return { success: false, error: "Nothing to say" };
 
   const supabase = getAgencyServiceSupabase();
   const { data: job } = await supabase
@@ -709,7 +715,7 @@ export async function addAgencyNote(input: {
     job_id: input.jobId,
     author: "agency",
     author_name: ctx.agency.name ?? "Source Archive",
-    body,
+    body: encodeNote(body, images),
   });
   if (error) return { success: false, error: notesMissing(error) ? SETUP_050 : error.message };
 
@@ -749,15 +755,19 @@ export async function getJobThread(jobId: string): Promise<JobNote[]> {
     .eq("job_id", jobId)
     .order("created_at");
   if (error) return [];
-  return ((data ?? []) as Array<Record<string, unknown>>).map((n) => ({
-    id: String(n.id),
-    author: n.author === "studio" ? "studio" : "agency",
-    authorName: (n.author_name as string | null) ?? null,
-    body: String(n.body),
-    asksFor: (n.asks_for as string | null) ?? null,
-    resolvedAt: (n.resolved_at as string | null) ?? null,
-    createdAt: String(n.created_at),
-  }));
+  return ((data ?? []) as Array<Record<string, unknown>>).map((n) => {
+    const decoded = decodeNote(String(n.body));
+    return {
+      id: String(n.id),
+      author: n.author === "studio" ? "studio" : "agency",
+      authorName: (n.author_name as string | null) ?? null,
+      body: decoded.body,
+      images: decoded.images,
+      asksFor: (n.asks_for as string | null) ?? null,
+      resolvedAt: (n.resolved_at as string | null) ?? null,
+      createdAt: String(n.created_at),
+    };
+  });
 }
 
 /** Email the studio their link, rather than making somebody copy and paste it. */

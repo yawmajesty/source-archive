@@ -12,6 +12,7 @@ import {
   BOARD_COLUMNS, STATUS_META, ASK_LABEL, STUDIO_RANKS, daysLate,
   type JobStatus, type JobNote,
 } from "@/lib/techpack-jobs";
+import { NoteImageStrip, NoteImagePicker } from "@/components/techpacks/NoteImages";
 import {
   createStudio, setStudioRevoked, requestTechPacks, setJobStatus, setJobPriority,
   requestRevision, addAgencyNote, resolveRequest, getJobThread, emailStudioLink,
@@ -164,6 +165,7 @@ function JobPanel({
   onChanged: () => void;
 }) {
   const [thread, setThread] = useState<JobNote[]>([]);
+  const [noteImages, setNoteImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [body, setBody] = useState("");
   const [revision, setRevision] = useState("");
@@ -315,7 +317,10 @@ function JobPanel({
                         {n.resolvedAt && " · sent"}
                       </div>
                     )}
-                    <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--sa-text-primary)]">{n.body}</p>
+                    {n.body && (
+                      <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--sa-text-primary)]">{n.body}</p>
+                    )}
+                    <NoteImageStrip images={n.images ?? []} />
                     {n.asksFor && !n.resolvedAt && (
                       <button
                         onClick={async () => {
@@ -342,19 +347,22 @@ function JobPanel({
                 placeholder="Write to the studio…"
                 className={`${field} resize-y`}
               />
+              <NoteImagePicker jobId={job.id} images={noteImages} onChange={setNoteImages} disabled={busy} />
               <button
                 onClick={async () => {
                   const text = body.trim();
-                  if (!text) return;
-                  if (await run(() => addAgencyNote({ jobId: job.id, body: text }))) {
+                  if (!text && noteImages.length === 0) return;
+                  const sent = noteImages;
+                  if (await run(() => addAgencyNote({ jobId: job.id, body: text, images: sent }))) {
                     setBody("");
+                    setNoteImages([]);
                     setThread((prev) => [...prev, {
                       id: `local-${Date.now()}`, author: "agency", authorName: "Us",
-                      body: text, asksFor: null, resolvedAt: null, createdAt: new Date().toISOString(),
+                      body: text, images: sent, asksFor: null, resolvedAt: null, createdAt: new Date().toISOString(),
                     }]);
                   }
                 }}
-                disabled={busy || !body.trim()}
+                disabled={busy || (!body.trim() && noteImages.length === 0)}
                 className="self-start rounded-md px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
                 style={{ background: "var(--sa-accent)" }}
               >
