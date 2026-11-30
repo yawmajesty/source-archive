@@ -15,6 +15,7 @@ import { quickAction } from "./command-actions";
 import { LeadReplyDialog } from "@/components/leads/LeadReplyDialog";
 import { ParkProjectDialog } from "@/components/dashboard/ParkDialog";
 import { Priorities } from "@/components/dashboard/Priorities";
+import { DumpPanel } from "@/components/dashboard/DumpPanel";
 import { useSearchParams, useRouter } from "next/navigation";
 import { BriefReviewer } from "./BriefReviewer";
 
@@ -165,6 +166,10 @@ export function CommandCentreClient({
               : `${totals.needsYou} thing${totals.needsYou === 1 ? "" : "s"} waiting on you.`}
           </p>
         </div>
+      </div>
+
+      <div className="px-4 pt-4 sm:px-6">
+        <DumpPanel />
       </div>
 
       <Priorities />
