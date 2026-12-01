@@ -1,0 +1,689 @@
+/* ─────────────────────────────────────────────────────────────
+   sourcearchive.studio — the public landing page.
+
+   Everything here is scoped under [data-site]. The landing has its
+   own palette (off-white and cobalt) which shares nothing with the
+   app's --sa-* tokens, and the app's dark mode must never reach it:
+   a visitor who once toggled dark mode inside the backend should not
+   get a dark marketing site. Scoping both ways is what guarantees it.
+
+   Tailwind carries the layout and typography in the components, the
+   way the rest of this codebase does. What lives here is the part
+   Tailwind cannot express — keyframes, clip-paths, counters, the
+   marquee, the card deck transforms and the hover choreography — and
+   it is kept close to the approved reference so the two can be
+   compared line by line.
+   ───────────────────────────────────────────────────────────── */
+
+[data-site] {
+  /* ── palette ── */
+  --st-bg: #efedea;
+  --st-ink: #141414;
+  --st-blue: #224ce0;
+  --st-navy: #20347c;
+  --st-peri: #8799dd;
+  --st-char: #2a2b2f;
+  --st-sand: #e3e0da;
+  --st-sand-2: #dcd9d3;
+  --st-sand-3: #c9c6c0;
+  --st-muted: #3a3a3a;
+  --st-muted-2: #2e2e2e;
+  --st-dim: #cfcdc9;
+  --st-line-dark: #4a4a4a;
+
+  /* ── rhythm ── */
+  --st-sy: 72px; /* section padding, vertical */
+  --st-sx: 24px; /* section padding, horizontal */
+  --st-m: 12px; /* panel inset from the viewport edge */
+  --st-py: 30px; /* panel padding, vertical */
+
+  /* ── type ──
+     Cascadia Mono is open source and safe to self-host. The display
+     face is deliberately unresolved: the reference uses OffBit, which
+     is a trial licence with no punctuation glyphs and cannot ship. It
+     falls back to the mono stack until a licensed face is chosen, and
+     the page is designed to read correctly either way. */
+  --st-sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --st-mono: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --st-display: var(--st-mono);
+
+  background: var(--st-bg);
+  color: var(--st-ink);
+  font-family: var(--st-sans);
+  -webkit-font-smoothing: antialiased;
+  width: 100%;
+  overflow-x: clip;
+}
+
+[data-site] a:hover {
+  opacity: 0.7;
+}
+
+[data-site] :is(a, button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+[data-site] section {
+  scroll-margin-top: 96px;
+}
+
+/* The app is a fixed-viewport shell: globals.css pins html and body to
+   height 100% with overflow hidden, so the sidebar and the panes inside
+   it scroll independently. A marketing page is the opposite — one long
+   document that scrolls as a whole — so it hands the scroll back. Without
+   this the page lays out to its full height and paints only the first
+   screenful. The background is repeated on body so that overscroll at
+   either end shows the landing's off-white, not the app's grey. */
+html:has([data-site]),
+body:has([data-site]) {
+  height: auto;
+  overflow: visible;
+}
+
+body:has([data-site]) {
+  background-color: #efedea;
+}
+
+html:has([data-site]) {
+  scroll-behavior: smooth;
+}
+
+/* ─── section rhythm helpers ─────────────────────────────── */
+
+.st-sec {
+  padding: var(--st-sy) var(--st-sx);
+}
+.st-sec-nb {
+  padding-bottom: 0;
+}
+.st-sec-nt {
+  padding-top: 0;
+}
+.st-panel {
+  margin: 0 var(--st-m);
+  border-radius: 22px;
+  padding: var(--st-py) var(--st-sx);
+}
+.st-panel-gap {
+  margin-top: var(--st-sy);
+  margin-bottom: var(--st-sy);
+}
+.st-foot {
+  margin: var(--st-m);
+}
+
+/* ─── floating nav ───────────────────────────────────────── */
+
+.st-menu {
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.st-menu.is-lifted {
+  transform: translateY(-16px);
+}
+
+.st-plus {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.35s ease;
+}
+.st-plus::before,
+.st-plus::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 16px;
+  height: 1.8px;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+.st-plus::after {
+  transform: translateY(-50%) rotate(90deg);
+}
+.st-menu.is-open .st-plus {
+  transform: rotate(45deg);
+}
+
+.st-toggle {
+  display: none;
+}
+
+/* Both of these are revealed by the phone media query below, so they
+   have to be switched off here — after it, source order would win. */
+.st-mob-cta {
+  display: none;
+}
+
+/* ─── who we work with: the card that opens on hover ─────── */
+
+.st-who-card {
+  flex: 1 1 220px;
+  min-width: 0;
+  transition: flex-grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.st-who-desc {
+  max-width: 420px;
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transition:
+    opacity 0.45s ease,
+    max-height 0.7s ease;
+}
+.st-who-card:hover,
+.st-who:not(:hover) .st-who-card:first-child {
+  flex-grow: 3;
+}
+.st-who-card:hover .st-who-desc,
+.st-who:not(:hover) .st-who-card:first-child .st-who-desc {
+  opacity: 1;
+  max-height: 170px;
+}
+
+/* No hover to lean on: every card opens and stands on its own. */
+@media (hover: none), (max-width: 760px) {
+  .st-who-card {
+    flex: 1 1 100% !important;
+    height: auto !important;
+    min-height: 280px;
+  }
+  .st-who-card .st-who-desc {
+    opacity: 1;
+    max-height: none;
+  }
+}
+
+/* ─── services: the photo that flips out on hover ────────── */
+
+.st-svc {
+  position: relative;
+  min-height: 250px;
+}
+.st-svc:hover {
+  z-index: 5;
+}
+.st-svc > * {
+  position: relative;
+  z-index: 1;
+  transition: color 0.4s ease;
+}
+
+/* The notched tag shape the reference uses for every service photo. */
+.st-svc-img {
+  position: absolute;
+  top: -64px;
+  right: 20px;
+  width: 200px;
+  height: 172px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(28px) rotate(-3deg) scale(0.9);
+  transition:
+    opacity 0.35s ease,
+    transform 0.7s cubic-bezier(0.2, 0.9, 0.2, 1.1);
+  clip-path: path(
+    "M7 0 H46 Q50 0 52 3 L67 20 Q70 24 76 24 H124 Q130 24 133 20 L148 3 Q150 0 154 0 H193 Q200 0 200 7 V165 Q200 172 193 172 H7 Q0 172 0 165 V7 Q0 0 7 0 Z"
+  );
+}
+.st-svc-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.st-svc:hover .st-svc-img,
+.st-svc:focus-within .st-svc-img {
+  opacity: 1;
+  transform: translateY(0) rotate(4deg) scale(1);
+}
+
+/* On a touch screen there is no hover, so the photo simply stays. */
+@media (hover: none) {
+  .st-svc {
+    min-height: 400px;
+  }
+  .st-svc .st-svc-img {
+    top: 24px;
+    right: 24px;
+    opacity: 1;
+    transform: rotate(4deg);
+  }
+}
+
+/* ─── process: the stacked deck ──────────────────────────── */
+
+.st-deck {
+  position: relative;
+  height: 420px;
+}
+
+.st-pd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 340px;
+  box-sizing: border-box;
+  padding: 28px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.75, 0.2, 1),
+    opacity 0.45s ease;
+}
+
+.st-pbtn {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid rgb(239 237 234 / 0.28);
+  background: transparent;
+  color: var(--st-bg);
+  opacity: 0.55;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--st-mono);
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition:
+    opacity 0.3s ease,
+    padding 0.3s ease;
+}
+.st-pbtn:hover {
+  opacity: 0.85;
+}
+.st-pbtn.is-on {
+  opacity: 1;
+  padding-left: 14px;
+}
+.st-pbtn.is-on::after {
+  content: "";
+  margin-left: auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--st-peri);
+}
+
+/* ─── floating pill labels ───────────────────────────────── */
+
+@keyframes st-bob {
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+.st-stk {
+  position: absolute;
+  z-index: 2;
+  display: inline-block;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-family: var(--st-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgb(20 20 20 / 0.22);
+  animation: st-bob 5s ease-in-out infinite;
+}
+
+/* ─── work carousel ──────────────────────────────────────── */
+
+.st-track {
+  scrollbar-width: none;
+}
+.st-track::-webkit-scrollbar {
+  display: none;
+}
+
+.st-work {
+  counter-reset: st-tile;
+}
+.st-tile {
+  position: relative;
+}
+.st-tile::before {
+  counter-increment: st-tile;
+  content: "0" counter(st-tile);
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--st-bg);
+  color: var(--st-ink);
+  font-family: var(--st-mono);
+  font-size: 12px;
+}
+.st-tile::after {
+  content: "View project";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--st-blue);
+  color: var(--st-bg);
+  font-family: var(--st-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  translate: 0 6px;
+  transition:
+    opacity 0.35s ease,
+    translate 0.35s ease;
+}
+.st-tile:hover::after {
+  opacity: 1;
+  translate: 0 0;
+}
+.st-tile .st-ph {
+  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.st-tile:hover .st-ph {
+  transform: scale(1.04);
+}
+
+/* ─── why us: the headline that lights up line by line ───── */
+
+.st-rw span {
+  opacity: 0.3;
+  transition: opacity 0.6s ease;
+}
+.st-rw span.is-on {
+  opacity: 1;
+}
+
+.st-why-facts > div {
+  flex: 1 1 240px;
+}
+
+/* ─── two ways to work with us ───────────────────────────── */
+
+.st-ways > p {
+  flex: 1 1 100%;
+}
+.st-ways > div {
+  flex: 1 1 320px;
+  overflow: hidden;
+  border-radius: 18px !important;
+  transition:
+    rotate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    translate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.st-ways > div:hover {
+  rotate: -1.5deg;
+  translate: 0 -6px;
+}
+.st-ways-img {
+  transition: scale 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.st-ways-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.st-ways > div:hover .st-ways-img {
+  scale: 1.04;
+}
+
+/* ─── marquee ────────────────────────────────────────────── */
+
+@keyframes st-mq {
+  to {
+    translate: -50% 0;
+  }
+}
+
+.st-mq-wrap {
+  margin: 0 calc(50% - 50vw + var(--st-m));
+}
+.st-mq {
+  display: flex;
+  gap: 10px;
+  padding-right: 10px;
+  width: max-content;
+  animation: st-mq 30s linear infinite;
+}
+.st-mq span {
+  padding: 10px 18px;
+  border: 1px solid var(--st-bg);
+  border-radius: 999px;
+  font-family: var(--st-mono);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ─── FAQ ────────────────────────────────────────────────── */
+
+.st-faqs {
+  counter-reset: st-q;
+}
+.st-faq {
+  counter-increment: st-q;
+}
+.st-faq summary {
+  list-style: none;
+  justify-content: flex-start !important;
+  transition: padding 0.35s ease;
+}
+.st-faq summary::-webkit-details-marker {
+  display: none;
+}
+.st-faq summary:hover {
+  padding-left: 12px !important;
+}
+.st-faq summary::before {
+  content: "0" counter(st-q);
+  flex: none;
+  width: 44px;
+  font-family: var(--st-mono);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--st-blue);
+}
+.st-faq p {
+  padding: 0 56px 24px 44px;
+}
+.st-faq-x {
+  flex: none;
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--st-ink);
+  position: relative;
+  transition:
+    transform 0.35s ease,
+    background 0.35s ease,
+    color 0.35s ease;
+}
+.st-faq-x::before,
+.st-faq-x::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 1.6px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.st-faq-x::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.st-faq[open] .st-faq-x {
+  transform: rotate(45deg);
+  background: var(--st-ink);
+  color: var(--st-bg);
+}
+
+/* ─── reveal on scroll ───────────────────────────────────── */
+
+@keyframes st-rv-in {
+  from {
+    opacity: 0;
+    filter: blur(22px);
+    transform: translateY(36px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+.st-rv.is-in {
+  animation: st-rv-in 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* ─── phone ──────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  [data-site] {
+    --st-sy: 52px;
+    --st-sx: 16px;
+    --st-m: 8px;
+    --st-py: 24px;
+  }
+
+  /* The deck becomes something you swipe rather than scroll through. */
+  .st-deck {
+    height: auto !important;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin: 0 calc(-1 * var(--st-sx));
+    padding: 0 var(--st-sx);
+    scroll-padding-inline: var(--st-sx);
+    scrollbar-width: none;
+  }
+  .st-deck::-webkit-scrollbar {
+    display: none;
+  }
+  .st-pd {
+    position: static;
+    flex: 0 0 84%;
+    height: auto;
+    min-height: 280px;
+    transform: none !important;
+    opacity: 1 !important;
+    scroll-snap-align: start;
+  }
+  .st-plist,
+  .st-phint {
+    display: none !important;
+  }
+
+  .st-toggle {
+    display: flex;
+  }
+  .st-wordmark {
+    display: none !important;
+  }
+  .st-menu {
+    justify-content: space-between !important;
+    gap: 0 4px !important;
+  }
+  .st-menu .st-link {
+    display: none !important;
+  }
+  .st-menu.is-open {
+    width: 100%;
+  }
+  .st-menu.is-open .st-link {
+    display: flex !important;
+    flex: 1 1 100%;
+    height: 52px !important;
+    font-size: 14px;
+    border-radius: 0 !important;
+    border-top: 1px solid rgb(20 20 20 / 0.12);
+  }
+  .st-menu.is-open .st-menu-cta {
+    margin: 8px 0 3px;
+    border-radius: 999px !important;
+    border-top: 0;
+  }
+
+  /* Hero buttons move out from under the headline and onto their own row. */
+  .st-hero-cta {
+    display: none !important;
+  }
+  .st-mob-cta {
+    display: flex;
+  }
+  .st-mob-cta + .st-sec {
+    padding-top: 24px;
+  }
+
+  .st-hero {
+    margin: 8px 8px 0 !important;
+    min-height: 620px !important;
+    padding: 96px 20px 24px !important;
+  }
+
+  /* The centre label is the first thing to go when the row gets tight. */
+  .st-strip span:nth-child(2) {
+    display: none;
+  }
+
+  .st-stk {
+    font-size: 10px;
+    padding: 7px 11px;
+  }
+  .st-pf-win {
+    height: 280px !important;
+  }
+  .st-ways-img {
+    height: 220px !important;
+  }
+  .st-faq summary {
+    font-size: 17px !important;
+  }
+  .st-faq p {
+    padding: 0 0 20px 44px;
+  }
+  .st-cta .st-stk {
+    position: static;
+    order: -1;
+  }
+}
+
+/* ─── reduced motion ─────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-site]) {
+    scroll-behavior: auto;
+  }
+  .st-mq,
+  .st-stk {
+    animation: none;
+  }
+  .st-pd,
+  .st-menu {
+    transition: none;
+  }
+  .st-rv.is-in {
+    animation: none;
+  }
+}

@@ -20,7 +20,7 @@ export default function PublicPricePage() {
     <div className="min-h-screen bg-[var(--sa-bg)]">
       <header className="border-b border-[var(--sa-border)] bg-[var(--sa-window)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-6 py-3">
-          <Link href="/for-brands" className="text-[13px] font-semibold text-[var(--sa-text-primary)]">
+          <Link href="/" className="text-[13px] font-semibold text-[var(--sa-text-primary)]">
             Source<span className="text-[var(--sa-text-tertiary)]">[</span>Archive
             <span className="text-[var(--sa-text-tertiary)]">]</span>
           </Link>

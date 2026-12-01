@@ -43,6 +43,22 @@ function fixedWidth(spec) {
   return Math.round(px);
 }
 
+/**
+ * True when the element carries a max-width it cannot exceed on a phone.
+ *
+ * max-w-full and max-w-screen are relative to the viewport, so they are
+ * always safe. A vw cap is safe at any percentage, since 100vw is the
+ * screen. A pixel cap only counts when it is inside the budget.
+ */
+function cappedToViewport(line) {
+  if (/\bmax-w-(?:full|screen)\b/.test(line)) return true;
+  if (/\bmax-w-\[[\d.]+vw\]/.test(line)) return true;
+  for (const m of line.matchAll(/\bmax-w-\[(\d+)px\]/g)) {
+    if (Number(m[1]) <= BUDGET) return true;
+  }
+  return false;
+}
+
 const findings = [];
 
 for (const root of ROOTS) {
@@ -101,6 +117,15 @@ for (const root of ROOTS) {
         if (/(sm|md|lg|xl):$/.test(before)) continue;
         // A horizontal scroller or a fixed overlay is allowed to be wide.
         if (line.includes("overflow-x-auto") || line.includes("fixed")) continue;
+        // A cap on the same element is the third way out, alongside
+        // stacking and scrolling: w-[384px] max-w-[82vw] asks for 384px
+        // and accepts less, so it cannot burst a phone however wide it
+        // would like to be. Added for the landing page's carousels,
+        // whose tiles are deliberately wider than the screen and are
+        // capped rather than stacked — a carousel that stacks is a list.
+        // Only caps that are themselves phone-safe count: max-w-[400px]
+        // is not a cap, it is the same problem written twice.
+        if (cappedToViewport(line)) continue;
         findings.push({ at, px, detail: m[0], why: "fixed width, never collapses" });
       }
     });
