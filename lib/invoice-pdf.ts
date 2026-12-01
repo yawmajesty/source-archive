@@ -8,6 +8,7 @@ import {
 } from "./invoice-currency";
 import { isTechpackInvoice, TECHPACK_INVOICE_TITLE } from "./techpack-pricing";
 import { parseBilling, billingLines } from "./client-billing";
+import { imageUrl as sizedImage } from "./image-url";
 
 // Every figure on an invoice goes through one formatter. `exp` is the
 // currency the export is being made in — leave it out and nothing changes:
@@ -35,6 +36,10 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
   const balanceLater = Math.round((projectTotal - dueNow) * 100) / 100;
   const grandTotal = isProduction ? dueNow : projectTotal;
   const escAttr = (s: string) => s.replace(/"/g, "&quot;").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  // A sampling or tech pack invoice gets a photo column too, but only
+  // when there is something to put in it — an invoice of services with
+  // an empty column down the side looks like a mistake.
+  const hasPhotos = invoice.line_items.some((li) => !!li.image_url);
 
   const rows = invoice.line_items.map((li, i) => {
     if (isProduction) {
@@ -56,9 +61,13 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
       <td style="padding:10px 12px;font-size:13px;font-weight:700;font-family:monospace;white-space:nowrap;text-align:right;vertical-align:middle">${m(li.amount_usd)}</td>
     </tr>`;
     }
+    const smallPhoto = li.image_url
+      ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
+      : `<div style="width:52px;height:52px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7"></div>`;
     return `
     <tr style="background:${i % 2 === 0 ? "#fff" : "#f9f9f7"}">
       <td style="padding:10px 16px;font-size:11px;color:#888;text-align:right">${i + 1}</td>
+      ${hasPhotos ? `<td style="padding:10px 0 10px 8px;width:60px;vertical-align:middle">${smallPhoto}</td>` : ""}
       <td style="padding:10px 16px">
         <div style="font-size:12px;font-weight:500;color:#1d1d1f">${li.name}</div>
         <div style="font-size:10px;color:#888;margin-top:2px">${[li.category, li.project_name].filter(Boolean).join(" · ")}</div>
@@ -157,8 +166,8 @@ ${invoice.notes ? `<p style="font-size:12px;color:#555;margin-bottom:20px;line-h
     ${isProduction
       ? `<tr><th style="width:2rem">#</th><th style="width:64px">Photo</th><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Line total</th></tr>`
       : isTechpack
-        ? `<tr><th style="width:2rem">#</th><th>Item</th><th style="text-align:right">Amount</th></tr>`
-        : `<tr><th style="width:2rem">#</th><th>Item</th><th>Expected Date</th><th style="text-align:right">Amount</th></tr>`}
+        ? `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:60px"></th>` : ""}<th>Item</th><th style="text-align:right">Amount</th></tr>`
+        : `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:60px"></th>` : ""}<th>Item</th><th>Expected Date</th><th style="text-align:right">Amount</th></tr>`}
   </thead>
   <tbody>${rows}</tbody>
 </table>
@@ -179,7 +188,16 @@ ${bodyContent}
 // without depending on CORS / image-load timing.
 export async function imageToDataUrl(url: string): Promise<string | null> {
   try {
-    const res = await fetch(url, { mode: "cors", cache: "force-cache" });
+    // fetch() defaults to Accept: */*, and Supabase's render endpoint
+    // only negotiates WebP when asked. The same 300px thumbnail comes
+    // back as 317KB of PNG or 5KB of WebP — sixty times the difference,
+    // multiplied by every line on the invoice. jsPDF 4 embeds WebP and
+    // detectImageFormat already recognises it.
+    const res = await fetch(url, {
+      mode: "cors",
+      cache: "force-cache",
+      headers: { Accept: "image/webp,image/avif,image/*,*/*;q=0.8" },
+    });
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise<string | null>((resolve) => {
@@ -259,7 +277,12 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   const inlinedItems = await Promise.all(
     invoice.line_items.map(async (li) => {
       if (!li.image_url) return li;
-      const dataUrl = await imageToDataUrl(li.image_url);
+      // Resized before it is embedded. These are phone photographs of
+      // around a megabyte each, and base64 adds a third again — a
+      // three-line invoice came out at 10MB, which is not a thing
+      // anybody can email. The cell is 16mm, so 300px is already more
+      // than print needs.
+      const dataUrl = await imageToDataUrl(sizedImage(li.image_url, 150));
       if (!dataUrl) return { ...li, image_url: null };
       // Measured so the photograph keeps its own shape in the cell. It was
       // being drawn into a square, which squashed anything not square.
@@ -282,6 +305,9 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
     parseBilling((client as unknown as { billing_details?: unknown }).billing_details),
     client.name,
   );
+  // Sampling and tech pack invoices get the photo column as well, but
+  // only when a line actually has a picture.
+  const hasPhotos = !isProduction && inlinedItems.some((li) => !!li.image_url);
   const deposit = invoice.deposit_percent ?? 100;
   const code = exp?.currency ?? BASE_CURRENCY;
   const t = (amount: number) => formatAmount(amount, code, { pdf: true });
@@ -374,11 +400,13 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
       ]
     : [
         { label: "#",      x: MARGIN,         w: 8,   align: "left"  as const },
+        // The photo column only exists when there is a photo, and keeps
+        // its slot at zero width when there is not, so everything below
+        // can go on addressing these by position.
+        { label: "",       x: MARGIN + 8,     w: hasPhotos ? 22 : 0, align: "left" as const },
         // A tech pack quote has no delivery dates on it, so the item
-        // name gets the room the date column would have taken. The
-        // column stays in the list at zero width so everything below
-        // can keep addressing these by position.
-        { label: "ITEM",   x: MARGIN + 8,     w: isTechpack ? 142 : 110, align: "left"  as const },
+        // name gets the room the date column would have taken.
+        { label: "ITEM",   x: MARGIN + 8 + (hasPhotos ? 22 : 0), w: (isTechpack ? 142 : 110) - (hasPhotos ? 22 : 0), align: "left" as const },
         { label: isTechpack ? "" : "DATE", x: MARGIN + (isTechpack ? 150 : 118), w: isTechpack ? 0 : 32, align: "left" as const },
         { label: "AMOUNT", x: MARGIN + 150,   w: 30,  align: "right" as const },
       ];
@@ -404,10 +432,10 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   for (let i = 0; i < inlinedItems.length; i++) {
     const li = inlinedItems[i];
     const photoSize = 16;
-    const baseRowH = isProduction ? photoSize + ROW_PADDING * 2 : 11;
+    const baseRowH = isProduction || hasPhotos ? photoSize + ROW_PADDING * 2 : 11;
 
     // Pre-measure the name + subtitle to allow taller rows when needed.
-    const nameCol = isProduction ? cols[2] : cols[1];
+    const nameCol = isProduction ? cols[2] : cols[2];
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     const nameLines = doc.splitTextToSize(li.name, nameCol.w - 4);
@@ -436,8 +464,8 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
     doc.setTextColor(136, 136, 136);
     doc.text(String(i + 1), cols[0].x + cols[0].w - 2, y + rowH / 2 + 1, { align: "right" });
 
-    // Photo (production only)
-    if (isProduction) {
+    // Photo — production always, the others when a line has one
+    if (isProduction || hasPhotos) {
       const photoX = cols[1].x + 2;
       const photoY = y + (rowH - photoSize) / 2;
       if (li.image_url) {
@@ -497,11 +525,11 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
       doc.setTextColor(85, 85, 85);
       if (!isTechpack) {
         const dateStr = li.expected_date ? new Date(li.expected_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
-        doc.text(dateStr, cols[2].x + 2, midY);
+        doc.text(dateStr, cols[3].x + 2, midY);
       }
       doc.setFont("helvetica", "bold");
       doc.setTextColor(29, 29, 31);
-      doc.text(m(li.amount_usd), cols[3].x + cols[3].w - 2, midY, { align: "right" });
+      doc.text(m(li.amount_usd), cols[4].x + cols[4].w - 2, midY, { align: "right" });
     }
 
     // Row separator

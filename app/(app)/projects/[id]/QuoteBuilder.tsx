@@ -285,13 +285,18 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
     setServiceLines((prev) => prev.filter((s) => s.id !== id));
   }
 
+  /** The shot that goes beside the line. First image, or nothing. */
+  function firstImageOf(p: Product): string | null {
+    return Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : null;
+  }
+
   async function handleSave() {
     const productItems: InvoiceLineItem[] = Array.from(selected).map((id) => {
       const p = products.find((p) => p.id === id)!;
       if (kind === "production") {
         const qty = qtys[id] ?? 0;
         const unit = unitPrices[id] ?? 0;
-        const firstImage = Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : null;
+        const firstImage = firstImageOf(p);
         return {
           name: p.name,
           category: p.category,
@@ -319,6 +324,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
           // fee rather than as "1 × $220".
           qty: packs > 1 ? packs : null,
           unit_price_usd: packs > 1 ? fee : null,
+          image_url: firstImageOf(p),
         };
       }
       const sampleQty = Math.max(1, qtys[id] ?? 1);
@@ -334,6 +340,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
         // fee rather than as "1 × $150".
         qty: sampleQty > 1 ? sampleQty : null,
         unit_price_usd: sampleQty > 1 ? sampleFee : null,
+        image_url: firstImageOf(p),
       };
     })
       // A style can be on the quote for its tech pack alone: set the
@@ -358,6 +365,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
             kind: "service" as const,
             qty: null,
             unit_price_usd: null,
+            image_url: firstImageOf(p),
           };
         })
       : [];
