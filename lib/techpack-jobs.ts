@@ -50,6 +50,28 @@ export const BOARD_COLUMNS: JobStatus[] = [
   "accepted",
 ];
 
+/**
+ * What we have paid the studio for a job.
+ *
+ * Nothing to do with what the client has paid us for the tech pack —
+ * that lives on the invoice. This is the other direction: money out,
+ * per job, to whoever drew it. Null on a row means nobody has said, and
+ * reads as unpaid.
+ */
+export const STUDIO_PAYMENTS = ["unpaid", "deposit", "paid"] as const;
+
+export type StudioPayment = (typeof STUDIO_PAYMENTS)[number];
+
+export const PAYMENT_META: Record<StudioPayment, { label: string; short: string; tone: "owed" | "part" | "settled" }> = {
+  unpaid:  { label: "Not paid",     short: "Not paid", tone: "owed" },
+  deposit: { label: "Deposit paid", short: "Deposit",  tone: "part" },
+  paid:    { label: "Paid",         short: "Paid",     tone: "settled" },
+};
+
+export function asStudioPayment(value: unknown): StudioPayment {
+  return STUDIO_PAYMENTS.includes(value as StudioPayment) ? (value as StudioPayment) : "unpaid";
+}
+
 export interface JobVersion {
   version: number;
   fileName: string | null;

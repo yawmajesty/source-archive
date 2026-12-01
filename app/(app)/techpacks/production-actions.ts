@@ -10,6 +10,7 @@ import { buildPublicUrl } from "@/lib/url";
 import {
   JOB_STATUSES, isStudioRank,
   type JobStatus, type JobNote, type JobVersion, type StudioRank,
+  asStudioPayment, STUDIO_PAYMENTS, type StudioPayment,
 } from "@/lib/techpack-jobs";
 
 // ─────────────────────────────────────────────────────────────
@@ -64,6 +65,9 @@ export interface ProductionJob {
   /** The studio's own two fields: when they say it lands, and their order. */
   studioEta: string | null;
   studioRank: StudioRank | null;
+
+  /** What we have paid the studio for this job. Never what the client paid us. */
+  studioPayment: StudioPayment;
 
   productId: string;
   productName: string;
@@ -200,6 +204,7 @@ export async function getProductionBoard(): Promise<ProductionBoard> {
         revisionNote: (j.revision_note as string | null) ?? null,
         revisionCount: Number(j.revision_count ?? 0),
         studioEta: (j.studio_eta as string | null) ?? null,
+        studioPayment: asStudioPayment(j.studio_payment),
         studioRank: isStudioRank(j.studio_rank) ? j.studio_rank : null,
         productId,
         productName: product?.name ?? "Unnamed product",
@@ -718,6 +723,43 @@ export async function addAgencyNote(input: {
     body: encodeNote(body, images),
   });
   if (error) return { success: false, error: notesMissing(error) ? SETUP_050 : error.message };
+
+  revalidatePath("/techpacks");
+  return { success: true };
+}
+
+/**
+ * Record what we have paid the studio for a job.
+ *
+ * Arrives with migration 056. Until that is run the column is not there
+ * and this says so, rather than passing on Postgres's own wording.
+ */
+export async function setStudioPayment(
+  jobId: string,
+  payment: StudioPayment,
+): Promise<{ success: true } | { success: false; error: string }> {
+  const { error: denied, ctx } = await writable();
+  if (denied || !ctx) return { success: false, error: denied ?? "Not allowed" };
+  if (!STUDIO_PAYMENTS.includes(payment)) {
+    return { success: false, error: "That is not a payment state" };
+  }
+
+  const supabase = getAgencyServiceSupabase();
+  const { error } = await supabase
+    .from("techpack_jobs")
+    .update({ studio_payment: payment })
+    .eq("id", jobId)
+    .eq("agency_id", ctx.agency.id);
+
+  if (error) {
+    const missing = /studio_payment/.test(error.message) && /column|schema cache/i.test(error.message);
+    return {
+      success: false,
+      error: missing
+        ? "Tracking what the studio is owed needs a one-time database step — run migrations/056_techpack_studio_payment.sql."
+        : error.message,
+    };
+  }
 
   revalidatePath("/techpacks");
   return { success: true };

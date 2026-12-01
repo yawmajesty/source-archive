@@ -1,192 +1,141 @@
--- Source Archive · outstanding database changes
--- Safe to run more than once. Covers migrations 039, 040 and 041.
-
--- ─────────────────────────────────────────────────────────────
--- Three things: the dashboard priorities list, the fields an RFQ sheet
--- needs per style, and the archive of generated sheets.
+-- ═══════════════════════════════════════════════════════════════
+-- Source Archive · everything still to run, in one paste
 --
--- Safe to run more than once — every statement is IF NOT EXISTS.
--- ─────────────────────────────────────────────────────────────
-
--- ── 1. Pinned clients (from 039, repeated so one paste covers everything)
-ALTER TABLE public.clients
-  ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
-
-CREATE INDEX IF NOT EXISTS idx_clients_pinned
-  ON public.clients (agency_id, pinned_at)
-  WHERE pinned_at IS NOT NULL;
-
--- ── 2. What we're on this week
+-- Supabase → SQL Editor → New query → paste all of this → Run.
 --
--- Deliberately not the tasks table. A task belongs to a project and is
--- grouped by one on the Tasks page; these are free-text lines someone
--- types on the dashboard and ticks off, with no owner and no due date.
--- Forcing them into tasks would mean a row that page cannot group.
-CREATE TABLE IF NOT EXISTS public.agency_priorities (
-  id          TEXT PRIMARY KEY DEFAULT ('pri-' || replace(gen_random_uuid()::text, '-', '')),
+-- Covers migrations 051, 053, 054, 055 and 056. Safe to run more than
+-- once: every statement is IF NOT EXISTS or rewrites a value its own
+-- WHERE clause then excludes, so a second run changes nothing.
+--
+-- The one that matters most is section 2. Until it runs, the cost
+-- ledger holds pounds and dollars in the same column and the finance
+-- page adds them together, so the totals there are not merely
+-- imprecise — they are not a quantity.
+-- ═══════════════════════════════════════════════════════════════
+
+
+-- ── 1 of 5 · The studio's own side of a tech pack job (051) ────
+-- Also re-runs 050, which has already gone in; those statements do
+-- nothing the second time.
+
+CREATE TABLE IF NOT EXISTS public.techpack_job_notes (
+  id          TEXT PRIMARY KEY DEFAULT ('tjn-' || replace(gen_random_uuid()::text, '-', '')),
   agency_id   TEXT NOT NULL REFERENCES public.agencies(id) ON DELETE CASCADE,
-
+  job_id      TEXT NOT NULL REFERENCES public.techpack_jobs(id) ON DELETE CASCADE,
+  author      TEXT NOT NULL,
+  author_name TEXT,
   body        TEXT NOT NULL,
-  done        BOOLEAN NOT NULL DEFAULT FALSE,
-  -- Explicit, because the order someone puts their priorities in is part of
-  -- what they meant by them.
-  position    INTEGER NOT NULL DEFAULT 0,
-
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  done_at     TIMESTAMPTZ
+  asks_for    TEXT,
+  resolved_at TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_priorities_agency
-  ON public.agency_priorities (agency_id, done, position);
+CREATE INDEX IF NOT EXISTS idx_techpack_notes_job
+  ON public.techpack_job_notes (job_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_techpack_notes_open
+  ON public.techpack_job_notes (agency_id, resolved_at)
+  WHERE asks_for IS NOT NULL;
 
-ALTER TABLE public.agency_priorities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS priority       TEXT;
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS revision_note  TEXT;
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS revision_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS started_at     TIMESTAMPTZ;
 
-DROP POLICY IF EXISTS priorities_agency_select ON public.agency_priorities;
-DROP POLICY IF EXISTS priorities_agency_insert ON public.agency_priorities;
-DROP POLICY IF EXISTS priorities_agency_update ON public.agency_priorities;
-DROP POLICY IF EXISTS priorities_agency_delete ON public.agency_priorities;
+ALTER TABLE public.techpack_job_notes ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY priorities_agency_select ON public.agency_priorities
+DROP POLICY IF EXISTS tpnotes_agency_select ON public.techpack_job_notes;
+DROP POLICY IF EXISTS tpnotes_agency_insert ON public.techpack_job_notes;
+DROP POLICY IF EXISTS tpnotes_agency_update ON public.techpack_job_notes;
+DROP POLICY IF EXISTS tpnotes_agency_delete ON public.techpack_job_notes;
+
+CREATE POLICY tpnotes_agency_select ON public.techpack_job_notes
   FOR SELECT USING (public.is_agency_member(agency_id));
-CREATE POLICY priorities_agency_insert ON public.agency_priorities
+CREATE POLICY tpnotes_agency_insert ON public.techpack_job_notes
   FOR INSERT WITH CHECK (public.is_agency_member(agency_id));
-CREATE POLICY priorities_agency_update ON public.agency_priorities
+CREATE POLICY tpnotes_agency_update ON public.techpack_job_notes
   FOR UPDATE USING (public.is_agency_member(agency_id))
   WITH CHECK (public.is_agency_member(agency_id));
-CREATE POLICY priorities_agency_delete ON public.agency_priorities
+CREATE POLICY tpnotes_agency_delete ON public.techpack_job_notes
   FOR DELETE USING (public.is_agency_member(agency_id));
 
--- ── 3. The per-style fields an RFQ sheet asks for
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS studio_eta        DATE;
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS studio_eta_set_at TIMESTAMPTZ;
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS studio_rank       TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_techpack_jobs_studio_rank
+  ON public.techpack_jobs (studio_id, studio_rank);
+
+
+-- ── 2 of 5 · The cost ledger, all in dollars (053) ─────────────
+-- costs.amount_gbp holds US dollars despite the name. Rows written
+-- before the base currency changed were never converted, so the column
+-- holds both. This converts the stragglers.
+
+CREATE TABLE IF NOT EXISTS public.costs_backup_pre_053 AS
+  SELECT * FROM public.costs;
+
+UPDATE public.costs
+   SET amount_gbp = ROUND(amount::numeric, 2),
+       fx_rate    = 1
+ WHERE currency = 'USD'
+   AND amount IS NOT NULL
+   AND fx_rate <> 1;
+
+UPDATE public.costs
+   SET amount_gbp = ROUND(amount::numeric * 1.27, 2),
+       fx_rate    = 1.27
+ WHERE currency = 'GBP'
+   AND amount IS NOT NULL
+   AND fx_rate = 1;
+
+UPDATE public.costs
+   SET amount_gbp = ROUND(amount::numeric * 0.14, 2),
+       fx_rate    = 0.14
+ WHERE currency = 'CNY'
+   AND amount IS NOT NULL
+   AND fx_rate <> 0.14;
+
+UPDATE public.costs
+   SET amount_gbp = ROUND(amount::numeric * 1.09, 2),
+       fx_rate    = 1.09
+ WHERE currency = 'EUR'
+   AND amount IS NOT NULL
+   AND fx_rate <> 1.09;
+
+COMMENT ON COLUMN public.costs.amount_gbp IS
+  'US dollars, despite the name. Kept from when the ledger was in pounds; migration 053 converted the remaining pound rows. Every write converts to USD.';
+
+
+-- ── 3 of 5 · A description on a product (054) ──────────────────
+
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS description TEXT;
+
+COMMENT ON COLUMN public.products.description IS
+  'What the product is, in client-facing words. Working notes stay in notes / notes_zh.';
+
+
+-- ── 4 of 5 · Bill-to details on a client (055) ─────────────────
+
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS billing_details JSONB;
+
+COMMENT ON COLUMN public.clients.billing_details IS
+  'Optional bill-to details printed on invoices: company, taxLabel, taxId, address, email, reference. See lib/client-billing.ts.';
+
+
+-- ── 5 of 5 · What the studio has been paid (056) ───────────────
+
+ALTER TABLE public.techpack_jobs ADD COLUMN IF NOT EXISTS studio_payment TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_techpack_jobs_studio_payment
+  ON public.techpack_jobs (agency_id, studio_payment);
+
+COMMENT ON COLUMN public.techpack_jobs.studio_payment IS
+  'What we have paid the studio for this job: unpaid, deposit, paid. Null means unpaid. Nothing to do with what the client has paid us.';
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- Done. Nothing else is outstanding.
 --
--- Style name, image, colour and notes already exist on products as name,
--- images, colorways and notes. These are the five that did not.
-ALTER TABLE public.products
-  ADD COLUMN IF NOT EXISTS style_no        TEXT,
-  ADD COLUMN IF NOT EXISTS size_range      TEXT,
-  ADD COLUMN IF NOT EXISTS fabric          TEXT,
-  ADD COLUMN IF NOT EXISTS composition_gsm TEXT,
-  -- The Chinese half of the bilingual note. The English half is products.notes.
-  ADD COLUMN IF NOT EXISTS notes_zh        TEXT;
-
--- ── 4. Every sheet we generate, kept
---
--- The point of a version number is comparing what came back, so the
--- parameters are stored with it: change a lead time, regenerate, and the
--- old sheet still says what it asked for.
-CREATE TABLE IF NOT EXISTS public.rfq_sheets (
-  id              TEXT PRIMARY KEY DEFAULT ('rfq-' || replace(gen_random_uuid()::text, '-', '')),
-  agency_id       TEXT NOT NULL REFERENCES public.agencies(id) ON DELETE CASCADE,
-  project_id      TEXT NOT NULL,
-  client_id       TEXT,
-
-  rfq_no          TEXT NOT NULL,
-  version         INTEGER NOT NULL DEFAULT 1,
-
-  enquiry_date    DATE,
-  valid_until     DATE,
-
-  sample_lead_time_days INTEGER,
-  sample_trigger        TEXT,
-  bulk_lead_time_days   INTEGER,
-  bulk_trigger          TEXT,
-
-  -- How many styles it covered, and the styles as they read at the time.
-  style_count     INTEGER NOT NULL DEFAULT 0,
-  snapshot        JSONB,
-
-  -- Where the generated file lives, once uploaded.
-  file_path       TEXT,
-  file_url        TEXT,
-
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  created_by      TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_rfq_sheets_project
-  ON public.rfq_sheets (agency_id, project_id, created_at DESC);
-
--- One version number per RFQ, so two people generating at once cannot
--- both produce "v2".
-CREATE UNIQUE INDEX IF NOT EXISTS idx_rfq_sheets_version
-  ON public.rfq_sheets (agency_id, rfq_no, version);
-
-ALTER TABLE public.rfq_sheets ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS rfq_sheets_agency_select ON public.rfq_sheets;
-DROP POLICY IF EXISTS rfq_sheets_agency_insert ON public.rfq_sheets;
-DROP POLICY IF EXISTS rfq_sheets_agency_update ON public.rfq_sheets;
-DROP POLICY IF EXISTS rfq_sheets_agency_delete ON public.rfq_sheets;
-
-CREATE POLICY rfq_sheets_agency_select ON public.rfq_sheets
-  FOR SELECT USING (public.is_agency_member(agency_id));
-CREATE POLICY rfq_sheets_agency_insert ON public.rfq_sheets
-  FOR INSERT WITH CHECK (public.is_agency_member(agency_id));
-CREATE POLICY rfq_sheets_agency_update ON public.rfq_sheets
-  FOR UPDATE USING (public.is_agency_member(agency_id))
-  WITH CHECK (public.is_agency_member(agency_id));
-CREATE POLICY rfq_sheets_agency_delete ON public.rfq_sheets
-  FOR DELETE USING (public.is_agency_member(agency_id));
-
-
--- ─────────────────────────────────────────────────────────────
--- Two things: letting a brand reopen the brief they already sent, and
--- linking a client back to the enquiry it came from.
---
--- Safe to run more than once.
--- ─────────────────────────────────────────────────────────────
-
--- ── 1. Reopening a brief ──
---
--- Asking someone for more detail used to mean asking them to fill the whole
--- form again, which is why the second attempt is usually thinner than the
--- first. A token on the lead lets them open what they already wrote and add
--- to it.
---
--- The token is the credential — the brief form is public and the submitter
--- has no login — so it is long, random, and only minted when we deliberately
--- send it. Same shape as the factory cost-sheet share token.
-ALTER TABLE public.leads
-  ADD COLUMN IF NOT EXISTS edit_token      TEXT,
-  ADD COLUMN IF NOT EXISTS edit_token_at   TIMESTAMPTZ,
-  -- When they last sent it back, so the Leads panel can show that the ball
-  -- is in our court again.
-  ADD COLUMN IF NOT EXISTS revised_at      TIMESTAMPTZ,
-  ADD COLUMN IF NOT EXISTS revision_count  INTEGER NOT NULL DEFAULT 0;
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_leads_edit_token
-  ON public.leads (edit_token)
-  WHERE edit_token IS NOT NULL;
-
--- ── 2. A client remembers where it came from ──
---
--- Converting a lead copied its contents into a client, a project and some
--- products, and then forgot the lead existed. Everything the brand actually
--- wrote — the brief, the files, their own words — stayed behind on a record
--- nobody opens again. One column fixes that.
-ALTER TABLE public.clients
-  ADD COLUMN IF NOT EXISTS lead_id TEXT;
-
-CREATE INDEX IF NOT EXISTS idx_clients_lead
-  ON public.clients (lead_id)
-  WHERE lead_id IS NOT NULL;
-
--- Backfill where it is unambiguous: a converted lead whose email matches
--- exactly one client. Anything less certain is left alone rather than
--- guessed at.
-UPDATE public.clients c
-SET lead_id = l.id
-FROM public.leads l
-WHERE c.lead_id IS NULL
-  AND l.status = 'converted'
-  AND l.agency_id = c.agency_id
-  AND lower(trim(l.contact_email)) = lower(trim(c.contact_email))
-  AND l.contact_email IS NOT NULL
-  AND c.contact_email IS NOT NULL
-  AND (
-    SELECT count(*) FROM public.clients c2
-    WHERE c2.agency_id = l.agency_id
-      AND lower(trim(c2.contact_email)) = lower(trim(l.contact_email))
-  ) = 1;
-
--- No new policies needed: both tables already carry the four standard
--- agency policies from 008, and these are more columns on those rows.
+-- Once the finance page looks right, the backup table from section 2
+-- can go:   DROP TABLE costs_backup_pre_053;
+-- ═══════════════════════════════════════════════════════════════

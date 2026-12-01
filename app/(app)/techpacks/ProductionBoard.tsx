@@ -10,11 +10,12 @@ import {
 import { imageUrl } from "@/lib/image-url";
 import {
   BOARD_COLUMNS, STATUS_META, ASK_LABEL, STUDIO_RANKS, daysLate,
-  type JobStatus, type JobNote,
+  STUDIO_PAYMENTS, PAYMENT_META,
+  type JobStatus, type JobNote, type StudioPayment,
 } from "@/lib/techpack-jobs";
 import { NoteImageStrip, NoteImagePicker } from "@/components/techpacks/NoteImages";
 import {
-  createStudio, setStudioRevoked, requestTechPacks, setJobStatus, setJobPriority,
+  createStudio, setStudioRevoked, requestTechPacks, setJobStatus, setJobPriority, setStudioPayment,
   requestRevision, addAgencyNote, resolveRequest, getJobThread, emailStudioLink,
   type ProductionBoard as Board, type ProductionJob,
 } from "./production-actions";
@@ -47,6 +48,31 @@ function StatusChip({ status }: { status: JobStatus }) {
       style={{ color: TONE[meta.tone], background: "var(--sa-hover)" }}
     >
       {meta.label}
+    </span>
+  );
+}
+
+/**
+ * What the studio is owed, at a glance on the card.
+ *
+ * Paid is the quiet state and shows nothing — a board covered in green
+ * ticks for the normal case is a board where the two that matter do not
+ * stand out.
+ */
+function PaymentChip({ payment }: { payment: StudioPayment }) {
+  if (payment === "paid") return null;
+  const meta = PAYMENT_META[payment];
+  return (
+    <span
+      className="rounded px-1.5 py-0.5 font-semibold"
+      style={
+        payment === "unpaid"
+          ? { background: "var(--sa-danger)", color: "#fff", opacity: 0.85 }
+          : { background: "var(--sa-warning)", color: "#1d1d1f" }
+      }
+      title={`Studio: ${meta.label}`}
+    >
+      {meta.short}
     </span>
   );
 }
@@ -134,6 +160,7 @@ function JobCard({ job, onOpen }: { job: ProductionJob; onOpen: () => void }) {
         </div>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[var(--sa-text-tertiary)]">
+        <PaymentChip payment={job.studioPayment} />
         {job.currentVersion > 0 && (
           <span className="rounded bg-[var(--sa-hover)] px-1.5 py-0.5 font-semibold">v{job.currentVersion}</span>
         )}
@@ -242,13 +269,39 @@ function JobPanel({
               <span>asked {job.ageDays}d ago</span>
               <StudioPlan job={job} long />
             </div>
-            <button
-              onClick={() => run(() => setJobPriority(job.id, job.priority === "high" ? "normal" : "high"))}
-              disabled={busy}
-              className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--sa-border)] px-2 py-1 text-[11px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] disabled:opacity-50"
-            >
-              <Flame size={10} /> {job.priority === "high" ? "Remove priority" : "Mark as priority"}
-            </button>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => run(() => setJobPriority(job.id, job.priority === "high" ? "normal" : "high"))}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--sa-border)] px-2 py-1 text-[11px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] disabled:opacity-50"
+              >
+                <Flame size={10} /> {job.priority === "high" ? "Remove priority" : "Mark as priority"}
+              </button>
+
+              {/* What we owe the studio for this one. Nothing to do with
+                  what the client has paid us, which lives on the invoice. */}
+              <span className="inline-flex items-center overflow-hidden rounded-md border border-[var(--sa-border)]">
+                <span className="px-2 py-1 text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">
+                  Studio
+                </span>
+                {STUDIO_PAYMENTS.map((pay) => (
+                  <button
+                    key={pay}
+                    onClick={() => run(() => setStudioPayment(job.id, pay))}
+                    disabled={busy}
+                    title={`Mark the studio as ${PAYMENT_META[pay].label.toLowerCase()} for this job`}
+                    className="border-l border-[var(--sa-border)] px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-50"
+                    style={
+                      job.studioPayment === pay
+                        ? { background: "var(--sa-accent)", color: "#fff" }
+                        : { color: "var(--sa-text-secondary)" }
+                    }
+                  >
+                    {PAYMENT_META[pay].short}
+                  </button>
+                ))}
+              </span>
+            </div>
           </section>
 
           {/* Versions */}
