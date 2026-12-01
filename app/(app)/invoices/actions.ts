@@ -8,6 +8,7 @@ import { sendAll, clientRecipients, looksLikeEmail } from "@/lib/email/send";
 import { esc, invoiceChaseDraft, leadReply, type Draft } from "@/lib/email/templates";
 import { buildPublicUrl } from "@/lib/url";
 import { sumInvoice, money } from "@/lib/invoice-total";
+import { withLineImages, imageLookup } from "@/lib/invoice-images";
 import { ageOf } from "@/lib/command-centre";
 import { getClient, getAgencySettings, type SavedInvoice, type Client, type AgencySettings } from "@/lib/data";
 
@@ -55,6 +56,21 @@ export async function getInvoiceForExport(invoiceId: string): Promise<InvoiceExp
   ]);
 
   if (!client) return { ...empty, error: "The client on this invoice is missing." };
+
+  // Any line with no picture of its own gets the style's current one.
+  // A stored image always wins — see lib/invoice-images.ts.
+  const { data: projectRows } = await supabase
+    .from("projects").select("id").eq("client_id", invoice.client_id);
+  const projectIds = ((projectRows ?? []) as Array<{ id: string }>).map((r) => r.id);
+  if (projectIds.length > 0) {
+    const { data: productRows } = await supabase
+      .from("products").select("name, images").in("project_id", projectIds);
+    const filled = withLineImages(
+      invoice.line_items,
+      imageLookup((productRows ?? []) as Array<{ name: string | null; images?: unknown }>),
+    );
+    return { invoice: { ...invoice, line_items: filled }, client, agencySettings, error: null };
+  }
 
   return { invoice, client, agencySettings, error: null };
 }

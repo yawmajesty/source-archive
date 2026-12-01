@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Client, Product, Project, SavedInvoice, InvoiceLineItem, AgencySettings } from "@/lib/data";
 import { createProjectQuote, sendQuote, deleteQuote, markInvoicePaid, createBalanceInvoice, updateQuote } from "./actions";
 import { downloadInvoicePDF } from "@/lib/invoice-pdf";
+import { withLineImages, imageLookup } from "@/lib/invoice-images";
 import { InvoiceExportDialog, InvoiceExportButton } from "@/components/invoices/InvoiceExportDialog";
 import {
   TECHPACK_TIERS, DEFAULT_TECHPACK_TIER, TECHPACK_INVOICE_TITLE,
@@ -283,6 +284,14 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
 
   function removeService(id: string) {
     setServiceLines((prev) => prev.filter((s) => s.id !== id));
+  }
+
+  /**
+   * An invoice with the gaps filled from the styles as they stand.
+   * Covers lines saved before a style had a photograph.
+   */
+  function withImages(inv: SavedInvoice): SavedInvoice {
+    return { ...inv, line_items: withLineImages(inv.line_items, imageLookup(allProducts)) };
   }
 
   /** The shot that goes beside the line. First image, or nothing. */
@@ -1158,7 +1167,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                         </span>
                       )}
                       <button
-                        onClick={() => downloadInvoicePDF(inv, client, agencySettings)}
+                        onClick={() => downloadInvoicePDF(withImages(inv), client, agencySettings)}
                         className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
                         title="Download PDF"
                       >
