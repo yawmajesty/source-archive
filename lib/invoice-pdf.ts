@@ -44,14 +44,14 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
   const rows = invoice.line_items.map((li, i) => {
     if (isProduction) {
       const photoCell = li.image_url
-        ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
-        : `<div style="width:56px;height:56px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:18px">·</div>`;
+        ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
+        : `<div style="width:72px;height:72px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:18px">·</div>`;
       const qty = li.qty != null ? li.qty.toLocaleString() : "—";
       const unit = li.unit_price_usd != null ? m(li.unit_price_usd) : "—";
       return `
     <tr style="background:${i % 2 === 0 ? "#fff" : "#f9f9f7"}">
       <td style="padding:10px 12px;font-size:11px;color:#888;text-align:right;vertical-align:middle">${i + 1}</td>
-      <td style="padding:10px 12px;vertical-align:middle;width:64px">${photoCell}</td>
+      <td style="padding:10px 12px;vertical-align:middle;width:84px">${photoCell}</td>
       <td style="padding:10px 12px;vertical-align:middle">
         <div style="font-size:12px;font-weight:600;color:#1d1d1f">${li.name}</div>
         <div style="font-size:10px;color:#888;margin-top:2px">${[li.category, li.project_name].filter(Boolean).join(" · ")}</div>
@@ -62,12 +62,12 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
     </tr>`;
     }
     const smallPhoto = li.image_url
-      ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
-      : `<div style="width:52px;height:52px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7"></div>`;
+      ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
+      : `<div style="width:72px;height:72px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7"></div>`;
     return `
     <tr style="background:${i % 2 === 0 ? "#fff" : "#f9f9f7"}">
       <td style="padding:10px 16px;font-size:11px;color:#888;text-align:right">${i + 1}</td>
-      ${hasPhotos ? `<td style="padding:10px 0 10px 8px;width:60px;vertical-align:middle">${smallPhoto}</td>` : ""}
+      ${hasPhotos ? `<td style="padding:10px 0 10px 8px;width:84px;vertical-align:middle">${smallPhoto}</td>` : ""}
       <td style="padding:10px 16px">
         <div style="font-size:12px;font-weight:500;color:#1d1d1f">${li.name}</div>
         <div style="font-size:10px;color:#888;margin-top:2px">${[li.category, li.project_name].filter(Boolean).join(" · ")}</div>
@@ -164,10 +164,10 @@ ${invoice.notes ? `<p style="font-size:12px;color:#555;margin-bottom:20px;line-h
 <table>
   <thead>
     ${isProduction
-      ? `<tr><th style="width:2rem">#</th><th style="width:64px">Photo</th><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Line total</th></tr>`
+      ? `<tr><th style="width:2rem">#</th><th style="width:84px">Photo</th><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Line total</th></tr>`
       : isTechpack
-        ? `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:60px"></th>` : ""}<th>Item</th><th style="text-align:right">Amount</th></tr>`
-        : `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:60px"></th>` : ""}<th>Item</th><th>Expected Date</th><th style="text-align:right">Amount</th></tr>`}
+        ? `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:84px"></th>` : ""}<th>Item</th><th style="text-align:right">Amount</th></tr>`
+        : `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:84px"></th>` : ""}<th>Item</th><th>Expected Date</th><th style="text-align:right">Amount</th></tr>`}
   </thead>
   <tbody>${rows}</tbody>
 </table>
@@ -282,7 +282,13 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
       // three-line invoice came out at 10MB, which is not a thing
       // anybody can email. The cell is 16mm, so 300px is already more
       // than print needs.
-      const dataUrl = await imageToDataUrl(sizedImage(li.image_url, 150));
+      // Cropped square by Supabase rather than fitted here. Fitting a
+      // landscape photograph inside a square box letterboxes it, which
+      // on an invoice reads as a sliver of the garment. 150 doubles to
+      // a 300x300 render, which is more than a 22mm cell needs.
+      const dataUrl = await imageToDataUrl(
+        sizedImage(li.image_url, 150, { height: 150, resize: "cover" }),
+      );
       if (!dataUrl) return { ...li, image_url: null };
       // Measured so the photograph keeps its own shape in the cell. It was
       // being drawn into a square, which squashed anything not square.
@@ -392,8 +398,8 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   const cols = isProduction
     ? [
         { label: "#",          x: MARGIN,           w: 8,   align: "left"  as const },
-        { label: "PHOTO",      x: MARGIN + 8,       w: 22,  align: "left"  as const },
-        { label: "ITEM",       x: MARGIN + 30,      w: 80,  align: "left"  as const },
+        { label: "PHOTO",      x: MARGIN + 8,       w: 26,  align: "left"  as const },
+        { label: "ITEM",       x: MARGIN + 34,      w: 76,  align: "left"  as const },
         { label: "QTY",        x: MARGIN + 110,     w: 22,  align: "right" as const },
         { label: "UNIT PRICE", x: MARGIN + 132,     w: 22,  align: "right" as const },
         { label: "LINE TOTAL", x: MARGIN + 154,     w: 26,  align: "right" as const },
@@ -403,10 +409,10 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
         // The photo column only exists when there is a photo, and keeps
         // its slot at zero width when there is not, so everything below
         // can go on addressing these by position.
-        { label: "",       x: MARGIN + 8,     w: hasPhotos ? 22 : 0, align: "left" as const },
+        { label: "",       x: MARGIN + 8,     w: hasPhotos ? 26 : 0, align: "left" as const },
         // A tech pack quote has no delivery dates on it, so the item
         // name gets the room the date column would have taken.
-        { label: "ITEM",   x: MARGIN + 8 + (hasPhotos ? 22 : 0), w: (isTechpack ? 142 : 110) - (hasPhotos ? 22 : 0), align: "left" as const },
+        { label: "ITEM",   x: MARGIN + 8 + (hasPhotos ? 26 : 0), w: (isTechpack ? 142 : 110) - (hasPhotos ? 26 : 0), align: "left" as const },
         { label: isTechpack ? "" : "DATE", x: MARGIN + (isTechpack ? 150 : 118), w: isTechpack ? 0 : 32, align: "left" as const },
         { label: "AMOUNT", x: MARGIN + 150,   w: 30,  align: "right" as const },
       ];
@@ -431,7 +437,7 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   const ROW_PADDING = 3;
   for (let i = 0; i < inlinedItems.length; i++) {
     const li = inlinedItems[i];
-    const photoSize = 16;
+    const photoSize = 22;
     const baseRowH = isProduction || hasPhotos ? photoSize + ROW_PADDING * 2 : 11;
 
     // Pre-measure the name + subtitle to allow taller rows when needed.
@@ -653,7 +659,11 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(170, 170, 170);
-  doc.text(`Generated by Kōru · ${date}`, PAGE_W / 2, PAGE_H - 8, { align: "center" });
+  // "Koru" without the macron, deliberately. jsPDF's built-in Helvetica
+  // is WinAnsi, which has no U+014D, and it was drawing the name as
+  // "KMru" on every invoice that went to a client. The HTML version
+  // above keeps the macron, because a browser can render it.
+  doc.text(`Generated by Koru · ${date}`, PAGE_W / 2, PAGE_H - 8, { align: "center" });
 
   // Build a real blob and trigger an anchor download — more reliable than
   // doc.save() across browsers and Safari in particular.
