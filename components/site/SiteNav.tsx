@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { BRAND, BRAND_ASSETS_READY, BRIEF_URL, NAV_LINKS } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content";
 
 /**
  * The floating pill navigation.
@@ -14,7 +14,7 @@ import { BRAND, BRAND_ASSETS_READY, BRIEF_URL, NAV_LINKS } from "@/lib/site-cont
  * width rows — the widths are handled in site.css, which owns the
  * 760px breakpoint for the whole page.
  */
-export function SiteNav() {
+export function SiteNav({ content }: { content: SiteContent }) {
   const [open, setOpen] = useState(false);
   const [lifted, setLifted] = useState(false);
 
@@ -24,9 +24,6 @@ export function SiteNav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  const linkBase =
-    "st-link flex items-center h-11 px-3.5 rounded-full no-underline";
 
   return (
     <div className="sticky top-7 z-10 flex h-0 justify-center px-3">
@@ -46,7 +43,20 @@ export function SiteNav() {
           onClick={() => setOpen(false)}
           className="flex h-11 items-center gap-2.5 px-3.5 no-underline"
         >
-          <BrandMark />
+          {content.brandAssetsReady ? (
+            <>
+              <img src={content.brand.markBlue} alt="" className="block h-5 w-auto" />
+              <img
+                src={content.brand.wordBlue}
+                alt="Source Archive"
+                className="st-wordmark block h-[15px] w-auto"
+              />
+            </>
+          ) : (
+            /* The text stands in for both marks together, so it keeps the
+               mark's slot on a phone where the wordmark alone is hidden. */
+            <span className="whitespace-nowrap">Source Archive</span>
+          )}
         </Link>
 
         <button
@@ -60,42 +70,24 @@ export function SiteNav() {
           <span className="st-plus" aria-hidden="true" />
         </button>
 
-        {NAV_LINKS.map((l) => (
-          <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={linkBase}>
+        {content.navLinks.map((l, i) => (
+          <Link
+            key={i}
+            href={l.href}
+            onClick={() => setOpen(false)}
+            className="st-link flex h-11 items-center rounded-full px-3.5 no-underline"
+          >
             {l.label}
           </Link>
         ))}
 
         <Link
-          href={BRIEF_URL}
+          href={content.briefUrl}
           className="st-link st-menu-cta flex h-11 items-center justify-center rounded-full bg-[var(--st-blue)] px-[18px] text-[var(--st-bg)] no-underline"
         >
-          Brief a project
+          {content.navCta}
         </Link>
       </nav>
     </div>
-  );
-}
-
-/**
- * The mark and wordmark, or the name set in type until the PNGs land.
- *
- * The text stands in for both marks together, so it keeps the mark's
- * slot on a phone where the wordmark alone would be hidden.
- */
-function BrandMark() {
-  if (!BRAND_ASSETS_READY) {
-    return <span className="whitespace-nowrap">Source Archive</span>;
-  }
-
-  return (
-    <>
-      <img src={BRAND.markBlue} alt="" className="block h-5 w-auto" />
-      <img
-        src={BRAND.wordBlue}
-        alt="Source Archive"
-        className="st-wordmark block h-[15px] w-auto"
-      />
-    </>
   );
 }

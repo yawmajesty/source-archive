@@ -1,26 +1,26 @@
-import { AUDIENCES, hasImage } from "@/lib/site-content";
-import { SectionStrip } from "./Primitives";
+import { hasImage, type SiteContent } from "@/lib/site-content";
+import { SectionStrip, frameLabel } from "./Primitives";
 
 /**
  * Brands / Influencers / Companies.
  *
- * Three cards that share the row. Whichever one you point at grows and
- * opens its description; with the cursor elsewhere the first card is
- * the one left open, so the section is never sitting closed. On a
- * phone, and anywhere without hover, all three are simply open —
- * site.css handles that, since a description you cannot reach is worse
- * than no animation at all.
+ * Cards that share the row. Whichever one you point at grows and opens
+ * its description; with the cursor elsewhere the first is the one left
+ * open, so the section is never sitting closed. On a phone, and
+ * anywhere without hover, all of them are simply open — site.css
+ * handles that, since a description you cannot reach is worse than no
+ * animation at all.
  */
-export function WhoWeWorkWith() {
+export function WhoWeWorkWith({ content }: { content: SiteContent }) {
   return (
     <section className="st-sec st-sec-nb">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
-        <SectionStrip label="Who we work with" number="01" />
+        <SectionStrip label={content.whoLabel} number="01" />
 
         <div className="st-who flex flex-wrap gap-3">
-          {AUDIENCES.map((a) => (
+          {content.audiences.map((a, i) => (
             <div
-              key={a.n}
+              key={i}
               className="st-who-card st-rv relative flex h-[440px] flex-col justify-between gap-6 overflow-hidden rounded-[18px] p-6 text-[var(--st-bg)]"
               style={{ background: a.bg }}
             >
@@ -43,7 +43,7 @@ export function WhoWeWorkWith() {
 
               <div className="relative flex justify-between gap-3 font-[family-name:var(--st-mono)] text-[12px] tracking-[0.04em] uppercase">
                 <span>{a.n}</span>
-                {!hasImage(a.image) && <span>[{a.image.label}]</span>}
+                {!hasImage(a.image) && <span>{frameLabel(a.image.label)}</span>}
               </div>
 
               <div className="relative flex flex-col gap-3">

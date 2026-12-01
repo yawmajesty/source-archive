@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef } from "react";
-import Link from "next/link";
-import { WORK } from "@/lib/site-content";
+import { useRef, useState } from "react";
+import type { SiteContent } from "@/lib/site-content";
 import { ArrowButton, Frame, SectionHeading, SectionStrip } from "./Primitives";
+import { CaseStudyModal } from "./CaseStudyModal";
 
 /** One tile plus the gap, so the arrows advance by exactly one project. */
 const TILE_STEP = 396;
@@ -14,10 +14,15 @@ const TILE_STEP = 396;
  * The track bleeds off the right edge of the page rather than stopping
  * at the content column, so it reads as continuing rather than ending.
  * Each tile carries its number and a "View project" tag — both drawn
- * in site.css off a CSS counter, so adding a project needs no renumbering.
+ * in site.css off a CSS counter, so adding a project needs no
+ * renumbering.
+ *
+ * A tile is a button, not a link: it opens the case study over the
+ * page rather than navigating away.
  */
-export function WorkCarousel() {
+export function WorkCarousel({ content }: { content: SiteContent }) {
   const track = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<number | null>(null);
 
   const slide = (dir: -1 | 1) =>
     track.current?.scrollBy({ left: dir * TILE_STEP, behavior: "smooth" });
@@ -25,10 +30,10 @@ export function WorkCarousel() {
   return (
     <section id="work" className="st-sec">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
-        <SectionStrip label="Selected work" number="05" />
+        <SectionStrip label={content.workLabel} number="05" />
 
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading>Products we have taken to market.</SectionHeading>
+          <SectionHeading>{content.workHeading}</SectionHeading>
           <div className="flex gap-2">
             <ArrowButton direction="prev" label="Previous projects" onClick={() => slide(-1)} />
             <ArrowButton direction="next" label="Next projects" onClick={() => slide(1)} filled />
@@ -39,16 +44,18 @@ export function WorkCarousel() {
           ref={track}
           className="st-track st-work mr-[calc(50%-50vw)] flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pr-[calc(50vw-50%)]"
         >
-          {WORK.map((w, i) => (
-            <Link
+          {content.work.map((w, i) => (
+            <button
               key={i}
-              href={w.href}
-              className="st-tile st-rv flex w-[384px] max-w-[82vw] shrink-0 snap-start flex-col overflow-hidden rounded-[18px] bg-[var(--st-sand-2)] no-underline"
+              type="button"
+              onClick={() => setOpen(i)}
+              aria-haspopup="dialog"
+              className="st-tile st-rv flex w-[384px] max-w-[82vw] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-[18px] border-0 bg-[var(--st-sand-2)] p-0 text-left"
             >
-              <div className="h-[300px] overflow-hidden bg-[var(--st-sand-3)]">
+              <div className="h-[300px] w-full overflow-hidden bg-[var(--st-sand-3)]">
                 <div className="st-ph h-full">
                   <Frame
-                    image={w.image}
+                    image={w.cover}
                     labelClassName="text-[var(--st-muted-2)]"
                     className="text-[13px]"
                   />
@@ -61,10 +68,20 @@ export function WorkCarousel() {
                   {w.meta}
                 </p>
               </div>
-            </Link>
+            </button>
           ))}
         </div>
       </div>
+
+      {open !== null && content.work[open] && (
+        <CaseStudyModal
+          project={content.work[open]}
+          index={open}
+          total={content.work.length}
+          briefUrl={content.briefUrl}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </section>
   );
 }

@@ -5,9 +5,33 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutDashboard, Package, DollarSign, Factory, CheckSquare,
-  Users, Inbox, Folder, FolderOpen, Settings, Menu, X, LogOut, Layers, FileText, Sparkles, Calculator, Mail, Contact, Camera, DatabaseBackup, Receipt,
-  Star, ChevronRight, HardDrive, PieChart,
+  Calculator,
+  Camera,
+  CheckSquare,
+  ChevronRight,
+  Contact,
+  DatabaseBackup,
+  DollarSign,
+  Factory,
+  FileText,
+  Folder,
+  FolderOpen,
+  Globe,
+  HardDrive,
+  Inbox,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Menu,
+  Package,
+  PieChart,
+  Receipt,
+  Settings,
+  Sparkles,
+  Star,
+  Users,
+  X,
 } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
 import { cn } from "@/lib/utils";
@@ -43,6 +67,7 @@ const WORKSPACE_NAV = [
   { href: "/references",  label: "References",   icon: Layers },
   { href: "/techpacks",   label: "Tech Packs",   icon: FileText },
   { href: "/emails",      label: "Emails",       icon: Mail },
+  { href: "/website",     label: "Website",      icon: Globe },
   { href: "/settings/backups", label: "Backups", icon: DatabaseBackup },
   { href: "/settings/storage", label: "Storage", icon: HardDrive },
 ];

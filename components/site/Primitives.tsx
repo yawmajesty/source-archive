@@ -55,6 +55,17 @@ export function SectionStrip({
 /* ── pictures that are not there yet ───────────────────── */
 
 /**
+ * The caption for an empty frame, in brackets, exactly once.
+ *
+ * Some labels are written with their own brackets and some without,
+ * because they are typed by whoever is filling the editor in. Stripping
+ * first and adding them back is what stops [[PROJECT IMAGE]].
+ */
+export function frameLabel(label: string): string {
+  return `[${String(label ?? "").trim().replace(/^\[+|\]+$/g, "")}]`;
+}
+
+/**
  * A photograph, or a labelled frame saying which photograph belongs here.
  *
  * Every image on this page is outstanding at the time of building, and
@@ -96,7 +107,7 @@ export function Frame({
         className,
       )}
     >
-      <span className={labelClassName}>[{image.label.replace(/^\[|\]$/g, "")}]</span>
+      <span className={labelClassName}>{frameLabel(image.label)}</span>
     </div>
   );
 }

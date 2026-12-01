@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { BRAND, BRAND_ASSETS_READY, TESTIMONIALS } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content";
 import { ArrowButton, Frame, MonoLabel } from "./Primitives";
 
 /**
@@ -11,21 +11,23 @@ import { ArrowButton, Frame, MonoLabel } from "./Primitives";
  * shown together stop being read. The arrows move by the track's own
  * width, so the step is always exactly one quote at any screen size.
  */
-export function Testimonials() {
+export function Testimonials({ content }: { content: SiteContent }) {
   const track = useRef<HTMLDivElement>(null);
 
   const slide = (dir: -1 | 1) =>
     track.current?.scrollBy({ left: dir * track.current.clientWidth, behavior: "smooth" });
+
+  const total = String(content.testimonials.length).padStart(2, "0");
 
   return (
     <section className="st-panel st-panel-gap bg-[var(--st-sand)]">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            {BRAND_ASSETS_READY && (
-              <img src={BRAND.markBlue} alt="" className="block h-auto w-11" />
+            {content.brandAssetsReady && (
+              <img src={content.brand.markBlue} alt="" className="block h-auto w-11" />
             )}
-            <MonoLabel>In their words</MonoLabel>
+            <MonoLabel>{content.testimonialsLabel}</MonoLabel>
           </div>
           <div className="flex gap-2">
             <ArrowButton direction="prev" label="Previous testimonial" onClick={() => slide(-1)} />
@@ -37,7 +39,7 @@ export function Testimonials() {
           ref={track}
           className="st-track flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth"
         >
-          {TESTIMONIALS.map((t, i) => (
+          {content.testimonials.map((t, i) => (
             <div
               key={i}
               className="flex w-full shrink-0 snap-start flex-wrap items-center gap-x-16 gap-y-8"
@@ -60,8 +62,7 @@ export function Testimonials() {
                     style={{ background: t.bg }}
                   />
                   <MonoLabel className="text-[var(--st-muted)]">
-                    {t.attribution} / {String(i + 1).padStart(2, "0")} of{" "}
-                    {String(TESTIMONIALS.length).padStart(2, "0")}
+                    {t.attribution} / {String(i + 1).padStart(2, "0")} of {total}
                   </MonoLabel>
                 </div>
               </div>

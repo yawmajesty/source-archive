@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getAgencyContext } from "@/lib/agency-data";
 import { getUserWorkspaces } from "@/lib/brand-data";
 import { LandingPage } from "@/components/site/LandingPage";
+import { loadSiteContent } from "@/lib/site-content-db";
 
 // The marketing front door is the apex, not the app subdomain, and both
 // serve this same page — so the canonical has to say which one counts or
@@ -44,7 +45,10 @@ export const metadata: Metadata = {
 // a round trip on every first visit and splits the canonical URL.
 export default async function Home() {
   const { userId } = await auth();
-  if (!userId) return <LandingPage />;
+  if (!userId) {
+    const { content } = await loadSiteContent();
+    return <LandingPage content={content} />;
+  }
 
   const agencyCtx = await getAgencyContext();
   if (agencyCtx) redirect("/dashboard");

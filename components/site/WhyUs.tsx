@@ -1,20 +1,20 @@
-import { WAYS_TO_WORK, WHY_FACTS, WHY_HEADLINE } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content";
 import { Frame, SectionStrip, StickerPill } from "./Primitives";
 import { WhyHeadline } from "./WhyHeadline";
 
 /**
  * Why us, and the two ways in.
  *
- * One black panel carrying both: the argument, then the two commercial
+ * One black panel carrying both: the argument, then the commercial
  * routes. Keeping them together matters — the minimums are the first
  * thing most visitors want after being told why we are good, and
  * putting them on their own would read as a pricing page.
  */
-export function WhyUs() {
+export function WhyUs({ content }: { content: SiteContent }) {
   return (
     <section className="st-panel bg-[var(--st-ink)] text-[var(--st-bg)]">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
-        <SectionStrip label="Why Source Archive" number="06" tone="periwinkle" />
+        <SectionStrip label={content.whyLabel} number="06" tone="periwinkle" />
 
         <div className="flex flex-wrap gap-x-16 gap-y-8">
           <div className="relative flex flex-1 basis-full flex-col gap-8">
@@ -23,15 +23,15 @@ export function WhyUs() {
               fg="var(--st-bg)"
               className="top-[-18px] right-[4%] rotate-[6deg]"
             >
-              Vetted factories
+              {content.whyPill}
             </StickerPill>
 
-            <WhyHeadline lines={WHY_HEADLINE} />
+            <WhyHeadline lines={content.whyHeadline} />
 
             <div className="st-why-facts flex flex-wrap gap-x-8">
-              {WHY_FACTS.map((f) => (
+              {content.whyFacts.map((f, i) => (
                 <div
-                  key={f.title}
+                  key={i}
                   className="flex flex-col gap-2 border-t border-[var(--st-line-dark)] py-5"
                 >
                   <h3 className="text-[19px] font-bold">{f.title}</h3>
@@ -43,12 +43,12 @@ export function WhyUs() {
 
           <div className="st-ways flex flex-1 basis-full flex-wrap gap-3">
             <p className="font-[family-name:var(--st-mono)] text-[13px] tracking-[0.04em] text-[var(--st-peri)] uppercase">
-              Two ways to work with us
+              {content.waysLabel}
             </p>
 
-            {WAYS_TO_WORK.map((w) => (
+            {content.waysToWork.map((w, i) => (
               <div
-                key={w.title}
+                key={i}
                 className="flex flex-col gap-3.5 bg-[var(--st-bg)] p-8 text-[var(--st-ink)]"
               >
                 <div

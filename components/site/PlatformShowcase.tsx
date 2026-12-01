@@ -1,32 +1,29 @@
-import { BRIEF_URL, PLATFORM_FEATURES, PLATFORM_PILLS, PLATFORM_SHOT } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content";
 import { Frame, PillLink, SectionHeading, SectionStrip, StickerPill } from "./Primitives";
 
 /**
  * The platform, shown as a browser window rising out of a cobalt panel.
  *
- * The window is deliberately cropped at the bottom edge of the panel
- * rather than floating inside it — it reads as a screen you are
- * looking into rather than a screenshot pasted on.
+ * The window is cropped at the bottom edge of the panel rather than
+ * floating inside it — it reads as a screen you are looking into
+ * rather than a screenshot pasted on.
  */
-export function PlatformShowcase() {
+export function PlatformShowcase({ content }: { content: SiteContent }) {
   return (
     <section id="platform" className="st-sec st-sec-nb">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
-        <SectionStrip label="Platform" number="04" />
+        <SectionStrip label={content.platformLabel} number="04" />
 
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading className="max-w-[760px]">
-            Your product development, in one place.
-          </SectionHeading>
+          <SectionHeading className="max-w-[760px]">{content.platformHeading}</SectionHeading>
           <p className="max-w-[400px] text-[17px] leading-[1.55] text-[var(--st-muted)]">
-            Every project runs on our own product development platform. You brief us there, and you
-            follow each product there as it moves from design to production.
+            {content.platformIntro}
           </p>
         </div>
 
         <div className="st-rv relative box-border rounded-[22px] bg-[var(--st-blue)] px-[6%] pt-14">
-          {PLATFORM_PILLS.map((p) => (
-            <StickerPill key={p.label} bg={p.bg} fg={p.fg} className={p.pos}>
+          {content.platformPills.map((p, i) => (
+            <StickerPill key={i} bg={p.bg} fg={p.fg} className={p.pos}>
               {p.label}
             </StickerPill>
           ))}
@@ -43,7 +40,7 @@ export function PlatformShowcase() {
 
             <div className="flex-1 overflow-hidden">
               <Frame
-                image={PLATFORM_SHOT}
+                image={content.platformShot}
                 labelClassName="text-[var(--st-muted-2)]"
                 className="text-[13px]"
               />
@@ -52,9 +49,9 @@ export function PlatformShowcase() {
         </div>
 
         <div className="flex flex-wrap gap-3">
-          {PLATFORM_FEATURES.map((f) => (
+          {content.platformFeatures.map((f, i) => (
             <div
-              key={f.title}
+              key={i}
               className="st-rv flex flex-1 basis-[300px] flex-col gap-3 rounded-[18px] bg-[var(--st-sand)] p-7"
             >
               <h3 className="text-[22px] font-bold tracking-[-0.02em]">{f.title}</h3>
@@ -63,8 +60,8 @@ export function PlatformShowcase() {
           ))}
         </div>
 
-        <PillLink href={BRIEF_URL} variant="blue" className="self-start">
-          Brief a project
+        <PillLink href={content.briefUrl} variant="blue" className="self-start">
+          {content.platformCta}
         </PillLink>
       </div>
     </section>

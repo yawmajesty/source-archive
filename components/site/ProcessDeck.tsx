@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { PROCESS } from "@/lib/site-content";
+import type { SiteContent } from "@/lib/site-content";
 import { SectionStrip } from "./Primitives";
 
 /**
- * The six stages, as a deck of cards that deals itself as you scroll.
+ * The stages, as a deck of cards that deals itself as you scroll.
  *
  * The stage advances with scroll position until the visitor picks one
  * from the list, at which point scrolling stops overriding them —
@@ -17,7 +17,8 @@ import { SectionStrip } from "./Primitives";
  * disappears, which is site.css's job; the transforms set here are
  * overridden there so the cards sit flat.
  */
-export function ProcessDeck() {
+export function ProcessDeck({ content }: { content: SiteContent }) {
+  const stages = content.process;
   const [stage, setStage] = useState(0);
   const [manual, setManual] = useState(false);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -25,7 +26,7 @@ export function ProcessDeck() {
   useEffect(() => {
     if (manual) return;
     const deck = deckRef.current;
-    if (!deck) return;
+    if (!deck || stages.length === 0) return;
 
     const onScroll = () => {
       const r = deck.getBoundingClientRect();
@@ -33,29 +34,31 @@ export function ProcessDeck() {
         0,
         Math.min(0.999, (window.innerHeight * 0.72 - r.top) / (window.innerHeight * 0.8)),
       );
-      setStage(Math.floor(progress * PROCESS.length));
+      setStage(Math.floor(progress * stages.length));
     };
 
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [manual]);
+  }, [manual, stages.length]);
+
+  const total = String(stages.length).padStart(2, "0");
 
   return (
     <section id="process" className="st-panel bg-[var(--st-navy)] text-[var(--st-bg)]">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
-        <SectionStrip label="Process" number="03" tone="light" />
+        <SectionStrip label={content.processLabel} number="03" tone="light" />
 
         <div className="flex flex-wrap items-center gap-x-[72px] gap-y-8">
           <div className="flex flex-1 basis-[340px] flex-col gap-7">
             <h2 className="text-[clamp(34px,4.2vw,56px)] leading-none font-bold tracking-[-0.035em]">
-              One team. Six stages. You approve every step.
+              {content.processHeading}
             </h2>
 
             <div className="st-plist flex flex-col border-b border-[rgb(239_237_234/0.28)]">
-              {PROCESS.map((s, i) => (
+              {stages.map((s, i) => (
                 <button
-                  key={s.n}
+                  key={i}
                   type="button"
                   className={cn("st-pbtn", i === stage && "is-on")}
                   aria-current={i === stage}
@@ -71,16 +74,16 @@ export function ProcessDeck() {
             </div>
 
             <p className="st-phint font-[family-name:var(--st-mono)] text-[12px] tracking-[0.04em] text-[var(--st-peri)] uppercase">
-              Scroll, or pick a stage
+              {content.processHint}
             </p>
           </div>
 
           <div ref={deckRef} className="st-deck min-w-0 flex-1 basis-[420px]">
-            {PROCESS.map((s, i) => {
+            {stages.map((s, i) => {
               const offset = i - stage;
               return (
                 <div
-                  key={s.n}
+                  key={i}
                   className="st-pd"
                   style={{
                     background: s.bg,
@@ -97,7 +100,7 @@ export function ProcessDeck() {
                   }}
                 >
                   <p className="font-[family-name:var(--st-mono)] text-[12px] tracking-[0.04em] uppercase">
-                    Stage {s.n} of {String(PROCESS.length).padStart(2, "0")}
+                    Stage {s.n} of {total}
                   </p>
                   <div className="flex flex-col gap-3">
                     <p className="font-[family-name:var(--st-display)] text-[72px] leading-[0.9] font-bold">
