@@ -1,4 +1,5 @@
 import { hasImage, type SiteContent } from "@/lib/site-content";
+import { imageUrl as sizedImage } from "@/lib/image-url";
 import { SectionStrip, frameLabel } from "./Primitives";
 
 /**
@@ -27,7 +28,7 @@ export function WhoWeWorkWith({ content }: { content: SiteContent }) {
               {hasImage(a.image) && (
                 <>
                   <img
-                    src={a.image.src}
+                    src={sizedImage(a.image.src, 600)}
                     alt=""
                     loading="lazy"
                     decoding="async"

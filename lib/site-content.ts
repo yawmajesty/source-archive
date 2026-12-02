@@ -509,7 +509,21 @@ export function mergeSiteContent(stored: unknown): SiteContent {
 }
 
 function deepMerge(base: unknown, over: unknown): unknown {
-  if (over === null || over === undefined) return base;
+  // Absent from the override: keep the default.
+  if (over === undefined) return base;
+
+  // An explicit null clears a value — a photograph removed, a line
+  // emptied. It may not replace an object or an array, though: the page
+  // reaches into those, so a null there is a crash rather than a blank.
+  if (over === null) return isPlainObject(base) || Array.isArray(base) ? base : null;
+
+  // A default of null carries no type to compare against. Every image
+  // starts as { src: null }, so without this the type check below threw
+  // away every uploaded photograph — the saved URL was a string, the
+  // default was null, the types did not match, and the default won.
+  // That shipped once and made image uploads look like they had failed.
+  if (base === null) return over;
+
   if (Array.isArray(base)) return Array.isArray(over) ? over : base;
 
   if (isPlainObject(base)) {
@@ -521,7 +535,7 @@ function deepMerge(base: unknown, over: unknown): unknown {
     return out;
   }
 
-  // A primitive only wins when it is the same kind of thing.
+  // Otherwise a primitive only wins when it is the same kind of thing.
   return typeof over === typeof base ? over : base;
 }
 

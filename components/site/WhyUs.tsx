@@ -55,7 +55,7 @@ export function WhyUs({ content }: { content: SiteContent }) {
                   className="st-ways-img -mx-8 -mt-8 mb-2.5 h-[320px]"
                   style={{ background: w.frameBg }}
                 >
-                  <Frame image={w.image} labelClassName="text-[var(--st-dim)]" />
+                  <Frame image={w.image} width={640} labelClassName="text-[var(--st-dim)]" />
                 </div>
 
                 <h3 className="text-[26px] font-bold tracking-[-0.02em]">{w.title}</h3>

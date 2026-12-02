@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { hasImage, type WorkProject } from "@/lib/site-content";
+import { imageUrl as sizedImage } from "@/lib/image-url";
 import { Arrow, frameLabel } from "./Primitives";
 
 /**
@@ -110,7 +111,7 @@ export function CaseStudyModal({
         {images.length > 0 ? (
           <div className="relative aspect-[16/10] overflow-hidden rounded-t-[22px] bg-[var(--st-sand-3)]">
             <img
-              src={images[Math.min(shot, images.length - 1)].src as string}
+              src={sizedImage(images[Math.min(shot, images.length - 1)].src as string, 980)}
               alt={images[Math.min(shot, images.length - 1)].label}
               className="h-full w-full object-cover"
             />

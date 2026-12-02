@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { hasImage, type SiteContent } from "@/lib/site-content";
+import { imageUrl as sizedImage } from "@/lib/image-url";
 import { PillLink, frameLabel } from "./Primitives";
 
 /**
@@ -21,7 +22,7 @@ export function Hero({ content }: { content: SiteContent }) {
       >
         {hasImage(hero.image) ? (
           <img
-            src={hero.image.src}
+            src={sizedImage(hero.image.src, 1600)}
             alt=""
             fetchPriority="high"
             decoding="async"

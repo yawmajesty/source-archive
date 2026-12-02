@@ -24,7 +24,7 @@ export function FaqSection({ content }: { content: SiteContent }) {
             </p>
 
             <div className="h-[260px] w-full max-w-[400px] overflow-hidden rounded-[18px] bg-[var(--st-char)]">
-              <Frame image={content.faqImage} labelClassName="text-[var(--st-dim)]" />
+              <Frame image={content.faqImage} width={400} labelClassName="text-[var(--st-dim)]" />
             </div>
 
             <PillLink href={content.briefUrl} variant="blue">

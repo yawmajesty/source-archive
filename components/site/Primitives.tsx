@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { imageUrl as sizedImage } from "@/lib/image-url";
 import { hasImage, type SiteImage } from "@/lib/site-content";
 
 /**
@@ -79,17 +80,22 @@ export function Frame({
   className,
   labelClassName,
   priority = false,
+  width,
 }: {
   image: SiteImage;
   className?: string;
   labelClassName?: string;
   /** The hero loads immediately; everything else waits until it is near. */
   priority?: boolean;
+  /** CSS width this is drawn at. Fetches a right-sized copy instead of
+      the original — a photo straight off a camera is megabytes, and on
+      a marketing page that is the whole first impression. */
+  width?: number;
 }) {
   if (hasImage(image)) {
     return (
       <img
-        src={image.src}
+        src={width ? sizedImage(image.src, width) : image.src}
         alt={image.label}
         loading={priority ? "eager" : "lazy"}
         decoding="async"

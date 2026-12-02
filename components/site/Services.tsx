@@ -29,7 +29,7 @@ export function Services({ content }: { content: SiteContent }) {
               className="st-svc st-rv flex flex-1 basis-[320px] flex-col justify-end gap-3.5 rounded-[18px] bg-[var(--st-sand)] p-7"
             >
               <div className="st-svc-img bg-[var(--st-char)]">
-                <Frame image={s.image} labelClassName="text-[var(--st-dim)]" className="text-[11px]" />
+                <Frame image={s.image} width={200} labelClassName="text-[var(--st-dim)]" className="text-[11px]" />
               </div>
 
               <p className="font-[family-name:var(--st-mono)] text-[13px] text-[var(--st-blue)]">

@@ -48,7 +48,7 @@ export function Testimonials({ content }: { content: SiteContent }) {
                 className="h-[292px] w-[340px] max-w-full shrink-0 overflow-hidden rounded-[18px] text-[var(--st-bg)]"
                 style={{ background: t.bg }}
               >
-                <Frame image={t.image} className="text-[12px]" />
+                <Frame image={t.image} width={340} className="text-[12px]" />
               </div>
 
               <div className="flex min-w-0 flex-1 basis-[420px] flex-col gap-7">

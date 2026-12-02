@@ -41,6 +41,7 @@ export function PlatformShowcase({ content }: { content: SiteContent }) {
             <div className="flex-1 overflow-hidden">
               <Frame
                 image={content.platformShot}
+                width={1200}
                 labelClassName="text-[var(--st-muted-2)]"
                 className="text-[13px]"
               />

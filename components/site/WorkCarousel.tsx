@@ -56,6 +56,7 @@ export function WorkCarousel({ content }: { content: SiteContent }) {
                 <div className="st-ph h-full">
                   <Frame
                     image={w.cover}
+                    width={384}
                     labelClassName="text-[var(--st-muted-2)]"
                     className="text-[13px]"
                   />

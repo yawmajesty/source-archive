@@ -3,8 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import { getAgencyContext } from "@/lib/agency-data";
-import { getAgencyServiceSupabase } from "@/lib/supabase-agency";
-import { SITE_CONTENT_ID, siteTableMissing } from "@/lib/site-content-db";
+import { SITE_CONTENT_ID, getSiteSupabase, siteTableMissing } from "@/lib/site-content-db";
 import type { SiteContent } from "@/lib/site-content";
 
 /**
@@ -33,7 +32,7 @@ export async function saveSiteContent(
   const { userId } = await auth();
   const now = new Date().toISOString();
 
-  const supabase = getAgencyServiceSupabase();
+  const supabase = getSiteSupabase();
   const { error } = await supabase
     .from("site_content")
     .upsert(
@@ -68,7 +67,7 @@ export async function resetSiteContent(): Promise<
     return { success: false, error: "Only an admin can reset the website to its original copy" };
   }
 
-  const supabase = getAgencyServiceSupabase();
+  const supabase = getSiteSupabase();
   const { error } = await supabase
     .from("site_content")
     .upsert({ id: SITE_CONTENT_ID, content: {}, updated_at: new Date().toISOString() }, { onConflict: "id" });
