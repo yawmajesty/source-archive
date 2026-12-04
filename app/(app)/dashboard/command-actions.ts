@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { recordInvoicePaid } from "@/lib/invoice-paid";
 
 import { getAgencyContext } from "@/lib/agency-data";
 import { can } from "@/lib/permissions";
@@ -155,8 +156,9 @@ export async function quickAction(
 
     case "invoice:paid":
       if (!can(ctx.role, ctx.permissions, "cost.view")) return { success: false, error: "No permission" };
-      await supabase.from("sampling_invoices")
-        .update({ status: "paid", paid_at: new Date().toISOString() }).eq("id", id);
+      // Shared helper, so clearing this card off the Command Centre
+      // sends the team the same receipt the Invoices page does.
+      await recordInvoicePaid(supabase, ctx.agency.id, id);
       break;
 
     case "task:done":

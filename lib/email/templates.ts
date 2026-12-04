@@ -1027,6 +1027,58 @@ export function agencyAlert(input: {
   };
 }
 
+/**
+ * "A client has paid."
+ *
+ * Goes to the team, not the client — the client already gets a thank-you
+ * from the portal. The amount is the first thing in the subject because
+ * that is what makes this worth opening, and what makes the inbox
+ * searchable when somebody is reconciling a quarter.
+ *
+ * The method line is never softened. A Stripe payment is money that has
+ * moved; a hand-marked one is somebody saying it has. Treating those as
+ * the same sentence is how a bank transfer that never arrived gets
+ * quietly counted as revenue.
+ */
+export function paymentReceived(input: {
+  subject: string;
+  clientName: string;
+  description: string;
+  amount: string;
+  methodLine: string;
+  paidAt: string;
+  url: string;
+}): Built {
+  return {
+    subject: input.subject,
+    html: shell(
+      h1(`${esc(input.amount)} received`) +
+        p(
+          `<strong style="color:${INK};font-weight:600;">${esc(input.clientName)}</strong> has paid.`,
+        ) +
+        detailRows([
+          ["Client", input.clientName],
+          ["For", input.description],
+          ["Amount", input.amount],
+          ["Received", input.paidAt],
+          ["How", input.methodLine],
+        ]) +
+        `<div style="margin-top:16px;">${button(input.url, "Open Invoices")}</div>`,
+      "Sent to the Source Archive team whenever an invoice is paid.",
+    ),
+    text:
+      `${input.amount} received\n\n${input.clientName} has paid.\n\n` +
+      textRows([
+        ["Client", input.clientName],
+        ["For", input.description],
+        ["Amount", input.amount],
+        ["Received", input.paidAt],
+        ["How", input.methodLine],
+      ]) +
+      `\nOpen Invoices: ${input.url}`,
+  };
+}
+
 // ── To the client ─────────────────────────────────────────────
 
 /**

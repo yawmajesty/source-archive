@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { recordInvoicePaid } from "@/lib/invoice-paid";
 import { notifyPortalUpdate } from "@/lib/email/portal-notify";
 import { sumInvoice, money } from "@/lib/invoice-total";
 import { getAgencySupabase } from "@/lib/supabase-agency";
@@ -173,11 +174,8 @@ export async function markInvoicePaid(invoiceId: string, clientId: string, proje
     .eq("id", invoiceId)
     .maybeSingle();
 
-  const { error } = await supabase
-    .from("sampling_invoices")
-    .update({ status: "paid", paid_at: new Date().toISOString() })
-    .eq("id", invoiceId);
-  if (error) return { success: false, error: error.message };
+  const res = await recordInvoicePaid(supabase, ctx.agency.id, invoiceId);
+  if (!res.ok) return { success: false, error: res.error };
   revalidatePath(`/projects/${projectId}`);
   revalidatePath(`/portal/${clientId}`);
 

@@ -5,6 +5,7 @@ import { getStripe } from "@/lib/stripe";
 import { getAgencyServiceSupabase } from "@/lib/supabase-agency";
 import { randomBytes } from "crypto";
 import { notifyPortalUpdate } from "@/lib/email/portal-notify";
+import { notifyPaymentReceived } from "@/lib/email/payment-notify";
 import { revalidatePath } from "next/cache";
 
 // The webhook is called by Stripe with no Clerk auth, so RLS would block
@@ -73,7 +74,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
   // Idempotency: if we've already marked this invoice paid we're done.
   const { data: existing } = await supabase
     .from("sampling_invoices")
-    .select("id, status, paid_at, client_id")
+    .select("id, status, paid_at, client_id, title")
     .eq("id", invoiceId)
     .single();
   if (!existing) return;
@@ -100,10 +101,11 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
 
   const { data: paidClient } = await supabase
     .from("clients")
-    .select("agency_id")
+    .select("agency_id, name")
     .eq("id", clientId)
     .maybeSingle();
-  const paidAgencyId = (paidClient as { agency_id: string | null } | null)?.agency_id ?? null;
+  const paidClientRow = paidClient as { agency_id: string | null; name: string | null } | null;
+  const paidAgencyId = paidClientRow?.agency_id ?? null;
 
   // Tell them the money landed. The idempotency guard above returns early on
   // a Stripe retry, so a retried webhook cannot send this twice.
@@ -115,6 +117,21 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
       detail: "Thank you. Your invoice is now marked paid in the portal.",
       linkLabel: "See your invoices",
       relatedId: invoiceId,
+    });
+  }
+
+  // Tell the team the money landed. Same receipt the hand-marked path
+  // sends, so nobody has to know how the client chose to pay. Guarded by
+  // the same idempotency check above, so a Stripe retry cannot send twice.
+  if (paidAgencyId) {
+    await notifyPaymentReceived(paidAgencyId, {
+      invoiceId,
+      clientName: paidClientRow?.name ?? "A client",
+      invoiceTitle: (existing as { title?: string | null }).title ?? null,
+      invoiceKind: session.metadata?.invoice_kind ?? null,
+      amountUsd,
+      paidAt,
+      method: "stripe",
     });
   }
 

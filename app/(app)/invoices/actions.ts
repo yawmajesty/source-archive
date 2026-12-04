@@ -8,6 +8,7 @@ import { sendAll, clientRecipients, looksLikeEmail } from "@/lib/email/send";
 import { esc, invoiceChaseDraft, leadReply, type Draft } from "@/lib/email/templates";
 import { buildPublicUrl } from "@/lib/url";
 import { sumInvoice, money } from "@/lib/invoice-total";
+import { recordInvoicePaid } from "@/lib/invoice-paid";
 import { withLineImages, imageLookup } from "@/lib/invoice-images";
 import { ageOf } from "@/lib/command-centre";
 import { getClient, getAgencySettings, type SavedInvoice, type Client, type AgencySettings } from "@/lib/data";
@@ -160,17 +161,25 @@ export async function setInvoiceStatus(
   }
 
   const supabase = await getAgencySupabase();
-  const { error } = await supabase
-    .from("sampling_invoices")
-    .update({
-      status,
-      // Clearing paid_at on un-paying matters: a stale timestamp on an
-      // unpaid invoice is worse than none, because it reads as evidence.
-      paid_at: status === "paid" ? new Date().toISOString() : null,
-    })
-    .eq("id", invoiceId);
 
-  if (error) return { success: false, error: error.message };
+  // Paid goes through the shared helper so the receipt cannot be
+  // forgotten here; the other statuses are a plain write.
+  if (status === "paid") {
+    const res = await recordInvoicePaid(supabase, ctx.agency.id, invoiceId);
+    if (!res.ok) return { success: false, error: res.error };
+  } else {
+    const { error } = await supabase
+      .from("sampling_invoices")
+      .update({
+        status,
+        // Clearing paid_at on un-paying matters: a stale timestamp on an
+        // unpaid invoice is worse than none, because it reads as evidence.
+        paid_at: null,
+      })
+      .eq("id", invoiceId);
+    if (error) return { success: false, error: error.message };
+  }
+
   revalidatePath("/invoices");
   revalidatePath("/dashboard");
   return { success: true };

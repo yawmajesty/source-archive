@@ -46,7 +46,8 @@ export type EmailTemplate =
   | "invoice_chase"
   | "lead_declined"
   | "techpack_studio_link"
-  | "price_changed_client";
+  | "price_changed_client"
+  | "payment_received";
 
 export interface OutboundEmail {
   agencyId: string;
