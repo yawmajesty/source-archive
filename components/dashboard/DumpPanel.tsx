@@ -44,7 +44,7 @@ function speechCtor(): SpeechCtor | null {
   return (w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null) as SpeechCtor | null;
 }
 
-export function DumpPanel() {
+export function DumpPanel({ autoListen = false }: { autoListen?: boolean } = {}) {
   const router = useRouter();
   const [, startTransition] = useTransition();
 
@@ -61,6 +61,18 @@ export function DumpPanel() {
   const recogRef = useRef<InstanceType<SpeechCtor> | null>(null);
   const [canSpeak, setCanSpeak] = useState(false);
   useEffect(() => { setCanSpeak(speechCtor() != null); }, []);
+
+  // Opened from the bar's mic: start listening straight away. Guarded by
+  // a ref so a re-render cannot start a second recogniser.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoListen || autoStarted.current || !canSpeak) return;
+    autoStarted.current = true;
+    toggleMic();
+    // toggleMic is stable for this purpose; re-running on its identity
+    // would restart dictation on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoListen, canSpeak]);
 
   function toggleMic() {
     if (listening) { recogRef.current?.stop(); return; }
