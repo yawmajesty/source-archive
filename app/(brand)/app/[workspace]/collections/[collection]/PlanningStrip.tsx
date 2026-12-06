@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, ChevronRight } from "lucide-react";
-import { getCollection, listProducts } from "@/lib/brand-catalog";
+import { getCollection, listProducts, type Viewer } from "@/lib/brand-catalog";
 import { collectDeadlines, listMilestones, partitionDeadlines } from "@/lib/brand-planning";
 
 // Server component — pulls its own data so any collection view gets the
@@ -10,14 +10,18 @@ interface Props {
   workspaceId: string;
   workspaceSlug: string;
   collectionId: string;
+  /** Passed down rather than resolved here: this component is rendered
+      inside pages that already hold the context, and a second lookup
+      would be a second chance to get the gating wrong. */
+  viewer: Viewer;
 }
 
-export async function PlanningStrip({ workspaceId, workspaceSlug, collectionId }: Props) {
+export async function PlanningStrip({ workspaceId, workspaceSlug, collectionId, viewer }: Props) {
   const collection = await getCollection(workspaceId, collectionId);
   if (!collection) return null;
 
   const [products, milestones] = await Promise.all([
-    listProducts(collectionId),
+    listProducts(collectionId, viewer),
     listMilestones(workspaceId, collectionId),
   ]);
 

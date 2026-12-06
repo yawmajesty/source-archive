@@ -4,6 +4,7 @@ import { Package } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import { getWorkspaceContext } from "@/lib/brand-data";
 import { getCollection, listProducts } from "@/lib/brand-catalog";
+import { viewer } from "@/lib/brand-viewer";
 import { listCommentsForCollection, resolveUserNames } from "@/lib/brand-comments";
 import { listCollectionActivity } from "@/lib/brand-activity";
 import { StageBadge } from "@/components/brand/StageBadge";
@@ -25,7 +26,7 @@ export default async function CollectionGalleryPage({
 
   const { userId: currentUserId } = await auth();
   const [products, collectionComments, collectionEvents] = await Promise.all([
-    listProducts(collectionId),
+    listProducts(collectionId, viewer(ctx)),
     listCommentsForCollection(collectionId),
     listCollectionActivity(collectionId, 25),
   ]);

@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import { getWorkspaceContext } from "@/lib/brand-data";
 import { getCollection, getProduct } from "@/lib/brand-catalog";
+import { viewer } from "@/lib/brand-viewer";
 import { listSampleRounds, listSampleComments, type SampleComment } from "@/lib/brand-sampling";
 import { listCommentsForProduct, resolveUserNames } from "@/lib/brand-comments";
 import { listProductActivity } from "@/lib/brand-activity";
@@ -24,7 +25,7 @@ export default async function ProductDetailPage({
   if (!ctx) notFound();
   const collection = await getCollection(ctx.workspace.id, collectionId);
   if (!collection) notFound();
-  const product = await getProduct(productId);
+  const product = await getProduct(productId, viewer(ctx));
   if (!product || product.collection_id !== collection.id) notFound();
 
   // Fan out all the reads for this page in parallel.

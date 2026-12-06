@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { getWorkspaceContext } from "@/lib/brand-data";
 import { getCollection } from "@/lib/brand-catalog";
+import { viewer } from "@/lib/brand-viewer";
 import { CollectionViewSwitcher } from "./CollectionViewSwitcher";
 import { QuickAddProduct } from "./QuickAddProduct";
 import { PlanningStrip } from "./PlanningStrip";
@@ -61,6 +62,7 @@ export default async function CollectionLayout({
         workspaceId={ctx.workspace.id}
         workspaceSlug={slug}
         collectionId={collection.id}
+        viewer={viewer(ctx)}
       />
 
       {children}

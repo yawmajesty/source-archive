@@ -2,6 +2,13 @@
 // dashboard. All queries go through the RLS-aware Supabase client so
 // tenancy is enforced at the Postgres layer as defence-in-depth.
 
+import type { Role, WorkspaceMode } from "./mode-policy";
+import {
+  gateCosting,
+  parseVisibility,
+  type CostVisibility,
+  type GateableField,
+} from "./cost-visibility";
 import { getBrandSupabase } from "./supabase-brand";
 
 // ── Category taxonomy ─────────────────────────────────────────────
@@ -118,6 +125,11 @@ export interface Product {
   estimated_cost: number | null;              // per-unit cost in cost_currency
   cost_currency: string | null;               // e.g. "CNY"
   cost_breakdown: CostBreakdown | null;       // optional itemised split
+  /** Managed workspaces: which lines the brand may see. Empty for them. */
+  cost_visibility: CostVisibility;
+  /** True when something was withheld from this reader. */
+  costing_partial: boolean;
+  costing_hidden_count: number;
   sale_price_retail: number | null;           // per-unit retail (in collection base currency)
   sale_price_wholesale: number | null;        // per-unit wholesale (in collection base currency)
   created_at: string;
@@ -155,27 +167,73 @@ export async function getCollection(workspaceId: string, collectionId: string): 
   return (data as Collection | null) ?? null;
 }
 
-export async function listProducts(collectionId: string): Promise<Product[]> {
+/**
+ * Who is asking.
+ *
+ * Required, not optional, and that is the point: in a managed
+ * workspace some cost lines belong to the agency rather than the
+ * brand, and a loader that could be called without deciding who is
+ * reading is a loader that will one day be called that way. Making it
+ * a parameter turns forgetting into a compile error instead of a leak.
+ *
+ * See lib/cost-visibility.ts for what is withheld and why.
+ */
+export interface Viewer {
+  role: Role;
+  mode: WorkspaceMode;
+}
+
+/** True when this reader must not see the agency's own cost lines. */
+function mustGate(viewer: Viewer): boolean {
+  // Only managed workspaces hold anything to hide, and only the brand
+  // side is hidden from. The agency sees what it entered.
+  return viewer.mode === "managed" && !viewer.role.startsWith("sa_");
+}
+
+export async function listProducts(
+  collectionId: string,
+  viewer: Viewer,
+): Promise<Product[]> {
   const supabase = await getBrandSupabase();
   const { data } = await supabase
     .from("brand_products")
     .select("*")
     .eq("collection_id", collectionId)
     .order("created_at", { ascending: false });
-  return (data ?? []).map(normalizeProduct);
+  return (data ?? []).map((row) => normalizeProduct(row, viewer));
 }
 
-export async function getProduct(productId: string): Promise<Product | null> {
+export async function getProduct(
+  productId: string,
+  viewer: Viewer,
+): Promise<Product | null> {
   const supabase = await getBrandSupabase();
   const { data } = await supabase
     .from("brand_products")
     .select("*")
     .eq("id", productId)
     .maybeSingle();
-  return data ? normalizeProduct(data) : null;
+  return data ? normalizeProduct(data, viewer) : null;
 }
 
-function normalizeProduct(row: any): Product {
+/**
+ * One row, as this viewer may receive it.
+ *
+ * The gating happens HERE rather than at a call site, because this is
+ * the only function that turns a database row into a Product. A hidden
+ * value never exists in the object the page renders, so it cannot
+ * reach the browser however the interface is written later.
+ */
+function normalizeProduct(row: any, viewer: Viewer): Product {
+  const visibility = parseVisibility(row.cost_visibility);
+  const rawCost = {
+    estimated_cost: row.estimated_cost != null ? Number(row.estimated_cost) : null,
+    cost_breakdown: (row.cost_breakdown ?? null) as CostBreakdown | null,
+  };
+  const gated = mustGate(viewer)
+    ? gateCosting(rawCost, visibility)
+    : { ...rawCost, partial: false, hidden: [] as GateableField[] };
+
   return {
     id: row.id,
     workspace_id: row.workspace_id,
@@ -198,9 +256,15 @@ function normalizeProduct(row: any): Product {
     spec_wash: row.spec_wash,
     spec_customization: row.spec_customization,
     spec_packaging: row.spec_packaging,
-    estimated_cost: row.estimated_cost != null ? Number(row.estimated_cost) : null,
+    estimated_cost: gated.estimated_cost,
     cost_currency: row.cost_currency,
-    cost_breakdown: (row.cost_breakdown ?? null) as CostBreakdown | null,
+    cost_breakdown: gated.cost_breakdown,
+    // The agency's own view needs the flags to draw its toggles. A
+    // gated reader gets an empty object, so the flags themselves say
+    // nothing about what exists.
+    cost_visibility: mustGate(viewer) ? {} : visibility,
+    costing_partial: gated.partial,
+    costing_hidden_count: gated.hidden.length,
     sale_price_retail: row.sale_price_retail != null ? Number(row.sale_price_retail) : null,
     sale_price_wholesale: row.sale_price_wholesale != null ? Number(row.sale_price_wholesale) : null,
     created_at: row.created_at,

@@ -1,6 +1,11 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
+import {
+  FIELD_LABEL,
+  parseVisibility,
+  stripHiddenFromPatch,
+} from "@/lib/cost-visibility";
 import { revalidatePath } from "next/cache";
 import { getBrandSupabase } from "@/lib/supabase-brand";
 import { can, type Role, type WorkspaceMode } from "@/lib/mode-policy";
@@ -226,7 +231,33 @@ export async function updateProduct(input: {
     return { success: false, error: "You don't have permission" };
   }
   const supabase = await getBrandSupabase();
-  const { error } = await supabase.from("brand_products").update(input.patch).eq("id", input.product_id);
+
+  // Rule 4. A field the brand cannot see is a field they cannot write
+  // to. Without this they could find a hidden line by writing a number
+  // into it and watching the total move. The agency is unaffected —
+  // it is the one that set the flags.
+  let patch: Record<string, unknown> = input.patch;
+  if (input.mode === "managed" && !input.role.startsWith("sa_")) {
+    const { data: current } = await supabase
+      .from("brand_products")
+      .select("cost_visibility")
+      .eq("id", input.product_id)
+      .maybeSingle();
+    const visibility = parseVisibility((current as { cost_visibility?: unknown } | null)?.cost_visibility);
+    const checked = stripHiddenFromPatch(patch as Record<string, unknown>, visibility);
+    if (checked.refused.length > 0) {
+      // Refused loudly rather than dropped quietly: silently ignoring
+      // an edit is how somebody spends a morning wondering why a number
+      // will not save.
+      return {
+        success: false,
+        error: `You can't edit ${checked.refused.map((f) => FIELD_LABEL[f]).join(", ")} on this product.`,
+      };
+    }
+    patch = checked.patch;
+  }
+
+  const { error } = await supabase.from("brand_products").update(patch).eq("id", input.product_id);
   if (error) return { success: false, error: error.message };
 
   const changedKeys = Object.keys(input.patch);
@@ -391,5 +422,49 @@ export async function deleteProduct(input: {
   });
 
   revalidatePath(`/app/${input.workspace_slug}/collections/${input.collection_id}`);
+  return { success: true };
+}
+
+/**
+ * Which cost lines the brand may see.
+ *
+ * Agency-only, and only in a managed workspace: there is nothing to
+ * reveal in an independent one, and the brand must never be able to
+ * reveal a line to itself. Both are checked here rather than trusted
+ * from the caller, because this action is reachable from the browser.
+ */
+export async function setCostVisibility(input: {
+  workspace_id: string;
+  workspace_slug: string;
+  collection_id: string;
+  product_id: string;
+  mode: WorkspaceMode;
+  role: Role;
+  visibility: Record<string, boolean>;
+}): Promise<{ success: true } | { success: false; error: string }> {
+  const { userId } = await auth();
+  if (!userId) return { success: false, error: "Not authenticated" };
+
+  if (input.mode !== "managed" || !input.role.startsWith("sa_")) {
+    return { success: false, error: "Only the agency can change what a client sees" };
+  }
+  if (!can(input.role, "cost.edit", input.mode)) {
+    return { success: false, error: "You don't have permission to edit costing" };
+  }
+
+  // Re-parsed rather than stored as sent: only known fields, only true.
+  const clean = parseVisibility(input.visibility);
+
+  const supabase = await getBrandSupabase();
+  const { error } = await supabase
+    .from("brand_products")
+    .update({ cost_visibility: clean })
+    .eq("id", input.product_id);
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath(
+    `/app/${input.workspace_slug}/collections/${input.collection_id}/products/${input.product_id}`,
+  );
   return { success: true };
 }

@@ -2,10 +2,16 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { TrendingUp, TrendingDown } from "lucide-react";
+import { TrendingUp, TrendingDown, Eye, EyeOff, Lock } from "lucide-react";
 import type { Product, Collection, CostBreakdown } from "@/lib/brand-catalog";
 import { computeProductMargin, CURRENCIES, formatCurrency } from "@/lib/brand-costing";
-import { updateProductCosting } from "../../../actions";
+import { updateProductCosting, setCostVisibility } from "../../../actions";
+import {
+  FIELD_LABEL,
+  isVisibleToBrand,
+  type CostVisibility,
+  type GateableField,
+} from "@/lib/cost-visibility";
 import type { Role, WorkspaceMode } from "@/lib/mode-policy";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +40,31 @@ export function CostingPanel({ product, collection, workspaceId, workspaceSlug, 
 
   // Local staging state — commits on blur so the user isn't fighting
   // the server on every keystroke.
+  // Only the agency, and only in a managed workspace, has anything to
+  // reveal or hide. Everywhere else these controls do not exist at all.
+  const gatingApplies = mode === "managed" && role.startsWith("sa_");
+  const [visibility, setVisibility] = useState<CostVisibility>(product.cost_visibility ?? {});
+  const [asClient, setAsClient] = useState(false);
+
+  function toggleField(field: GateableField) {
+    const next: CostVisibility = { ...visibility };
+    if (next[field]) delete next[field];
+    else next[field] = true;
+    setVisibility(next);
+    startTransition(async () => {
+      await setCostVisibility({
+        workspace_id: workspaceId,
+        workspace_slug: workspaceSlug,
+        collection_id: collection.id,
+        product_id: product.id,
+        mode,
+        role,
+        visibility: next,
+      });
+      router.refresh();
+    });
+  }
+
   const [costMode, setCostMode] = useState<"single" | "breakdown">(
     product.cost_breakdown && Object.values(product.cost_breakdown).some((v) => v != null) ? "breakdown" : "single",
   );
@@ -156,12 +187,67 @@ export function CostingPanel({ product, collection, workspaceId, workspaceSlug, 
 
           {costMode === "breakdown" && (
             <div className="space-y-2 rounded-lg border border-[var(--sa-border)] p-3 bg-[var(--sa-bg)]/40">
-              <p className="text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)]">
-                Line items ({costCurrency})
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)]">
+                  Line items ({costCurrency})
+                </p>
+                {gatingApplies && (
+                  <button
+                    type="button"
+                    onClick={() => setAsClient((v) => !v)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px]",
+                      asClient
+                        ? "border-[var(--sa-accent)] bg-[var(--sa-selected)] text-[var(--sa-accent)]"
+                        : "border-[var(--sa-border)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]",
+                    )}
+                  >
+                    {asClient ? <Eye size={11} /> : <EyeOff size={11} />}
+                    {asClient ? "Seeing what they see" : "View as client"}
+                  </button>
+                )}
+              </div>
+              {gatingApplies && (
+                <p className="text-[11px] leading-relaxed text-[var(--sa-text-tertiary)]">
+                  {Object.keys(visibility).length === 0
+                    ? "Nothing here is shown to the client. Click an eye to reveal a line."
+                    : `${Object.keys(visibility).length} of ${BREAKDOWN_FIELDS.length + 1} lines shown to the client. A hidden line also hides the total.`}
+                </p>
+              )}
               {BREAKDOWN_FIELDS.map((f) => (
-                <div key={f.key} className="grid grid-cols-[1fr_120px] items-center gap-2">
-                  <span className="text-[12px] text-[var(--sa-text-secondary)]">{f.label}</span>
+                <div
+                  key={f.key}
+                  className={cn(
+                    "grid items-center gap-2",
+                    gatingApplies ? "grid-cols-[1fr_28px_120px]" : "grid-cols-[1fr_120px]",
+                    asClient && !isVisibleToBrand(visibility, f.key as GateableField) && "opacity-30",
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--sa-text-secondary)]">
+                    {f.label}
+                    {gatingApplies && !isVisibleToBrand(visibility, f.key as GateableField) && (
+                      <Lock size={10} className="text-[var(--sa-text-tertiary)]" aria-label="Hidden from the client" />
+                    )}
+                  </span>
+                  {gatingApplies && (
+                    <button
+                      type="button"
+                      onClick={() => toggleField(f.key as GateableField)}
+                      title={
+                        isVisibleToBrand(visibility, f.key as GateableField)
+                          ? `${f.label} is shown to the client`
+                          : `${f.label} is yours only`
+                      }
+                      aria-pressed={isVisibleToBrand(visibility, f.key as GateableField)}
+                      className="flex h-6 w-6 items-center justify-center rounded text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)]"
+                    >
+                      {isVisibleToBrand(visibility, f.key as GateableField) ? (
+                        <Eye size={13} className="text-[var(--sa-accent)]" />
+                      ) : (
+                        <EyeOff size={13} />
+                      )}
+                    </button>
+                  )}
                   <input
                     type="number"
                     min={0}

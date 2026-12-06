@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getWorkspaceContext } from "@/lib/brand-data";
 import { getCollection, listProducts } from "@/lib/brand-catalog";
+import { viewer } from "@/lib/brand-viewer";
 import { listMilestones } from "@/lib/brand-planning";
 import { TimelineView } from "./TimelineView";
 
@@ -16,7 +17,7 @@ export default async function TimelinePage({
   if (!collection) notFound();
 
   const [products, milestones] = await Promise.all([
-    listProducts(collection.id),
+    listProducts(collection.id, viewer(ctx)),
     listMilestones(ctx.workspace.id, collection.id),
   ]);
 
