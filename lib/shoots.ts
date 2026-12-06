@@ -144,8 +144,8 @@ export const PHASES: {
   { id: "teaser",      label: "Teaser",      hint: "Hints. No product shown in full, no date given yet",                            offsetDays: -21,   tone: "#8E5BC7" },
   { id: "pre_drop",    label: "Pre-drop",    hint: "The build: date announced, waitlist open, product revealed",                    offsetDays: -10,   tone: "#0058B0" },
   { id: "launch_week", label: "Launch week", hint: "The drop itself and the seven days around it",                                  offsetDays: 0,     tone: "#1E8E4E" },
-  { id: "post_launch", label: "Post-launch", hint: "Proof: worn, reviewed, styled. Keeps the thing alive",                          offsetDays: 10,    tone: "#B07A17" },
-  { id: "remarketing", label: "Remarketing", hint: "Chasing the people who looked and didn't buy",                                  offsetDays: 21,    tone: "#B4453C" },
+  { id: "post_launch", label: "Post-launch", hint: "Proof: worn, reviewed, styled. Keeps the thing alive",                          offsetDays: 10,    tone: "#2460CF" },
+  { id: "remarketing", label: "Remarketing", hint: "Chasing the people who looked and didn't buy",                                  offsetDays: 21,    tone: "#DC2F12" },
 ];
 
 export const PHASE_LABEL: Record<string, string> = Object.fromEntries(PHASES.map((p) => [p.id, p.label]));

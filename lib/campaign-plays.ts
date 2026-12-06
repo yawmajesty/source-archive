@@ -302,6 +302,6 @@ export function playById(id: string): Play | undefined {
 
 export const EFFORT_TONE: Record<Effort, string> = {
   low: "#1E8E4E",
-  medium: "#B07A17",
-  high: "#B4453C",
+  medium: "#2460CF",
+  high: "#DC2F12",
 };

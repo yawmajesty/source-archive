@@ -42,13 +42,13 @@ const CURRENCIES = ["CNY", "USD", "GBP", "EUR", "HKD", "JPY"];
 const DEFAULT_RATES: Record<string, number> = { CNY: 7.25, EUR: 0.92, GBP: 0.79, HKD: 7.82, JPY: 154 }; // per 1 USD
 
 const EXPENSE_CATS: Record<string, { label: string; color: string }> = {
-  meals:         { label: "Meals",          color: "#F59E0B" },
+  meals:         { label: "Meals",          color: "#1B7F45" },
   transport:     { label: "Transport",      color: "#6366F1" },
   accommodation: { label: "Accommodation",  color: "#EC4899" },
   samples:       { label: "Samples",        color: "#8B5CF6" },
   materials:     { label: "Materials",      color: "#10B981" },
   shipping:      { label: "Shipping",       color: "#0EA5E9" },
-  photography:   { label: "Photography",    color: "#F97316" },
+  photography:   { label: "Photography",    color: "#2460CF" },
   studio:        { label: "Studio / Space", color: "#14B8A6" },
   duties:        { label: "Duties & Tax",   color: "#DC2626" },
   software:      { label: "Software",       color: "#7C3AED" },

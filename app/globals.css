@@ -97,7 +97,7 @@
 
   --chart-1: #0066CC;
   --chart-2: #34C759;
-  --chart-3: #FF9500;
+  --chart-3: #DC2F12;   /* was amber; the palette has no orange */
   --chart-4: #FF3B30;
   --chart-5: #C8963C;
 
@@ -110,23 +110,48 @@
   --sidebar-border: rgba(0,0,0,0.08);
   --sidebar-ring: rgba(0,102,204,0.4);
 
-  /* ── Kōru design tokens ── */
-  --sa-bg: #F5F5F7;
-  --sa-window: #FFFFFF;
-  --sa-sidebar: rgba(246,246,246,0.85);
+  /* ── Design tokens, day ──
+     The redesign palette. The --sa-* names are kept so every existing
+     screen picks the new look up without being touched; the handoff's
+     own names are listed beside each as a comment.
+
+     There is no orange or amber anywhere. Attention is the red-orange
+     warn, which is why --sa-warning now points at it: that one line
+     retires amber across the whole app rather than leaving it to be
+     hunted call site by call site. */
+  --sa-bg: #ECEEF2;                      /* bg   */
+  --sa-window: #FFFFFF;                  /* pan  */
+  --sa-sidebar: rgba(255,255,255,0.72);
   --sa-hover: rgba(0,0,0,0.04);
-  --sa-selected: rgba(0,102,204,0.12);
-  --sa-border: rgba(0,0,0,0.08);
+  --sa-selected: #DCE6FA;                /* active */
+  --sa-selected-text: #1B4FB0;           /* activetxt */
+  --sa-border: #E1E1E6;                  /* line */
   --sa-border-strong: rgba(0,0,0,0.14);
-  --sa-text-primary: #1D1D1F;
-  --sa-text-secondary: #6E6E73;
-  --sa-text-tertiary: #AEAEB2;
-  --sa-accent: #0066CC;
-  --sa-accent-light: rgba(0,102,204,0.1);
-  --sa-success: #34C759;
-  --sa-warning: #FF9500;
-  --sa-danger: #FF3B30;
+  --sa-text-primary: #1D1D1F;            /* txt  */
+  --sa-text-secondary: #3A3A3F;          /* txt2 */
+  --sa-text-tertiary: #62646B;           /* mut  */
+  --sa-accent: #2460CF;                  /* blue */
+  --sa-accent-light: rgba(36,96,207,0.10);
+  --sa-success: #1B7F45;                 /* good */
+  --sa-success-bg: #E3F3E9;              /* goodbg */
+  --sa-warning: #DC2F12;                 /* warn — no amber */
+  --sa-danger: #DC2F12;                  /* warn */
+  --sa-chip: #E9E9ED;                    /* chip */
   --sa-gold: #C8963C;
+
+  /* Glass. One definition, used by the sidebar, toolbar and cards. */
+  --sa-glass: rgba(255,255,255,0.72);
+  --sa-glass-btn: rgba(255,255,255,0.68);
+  --sa-glass-edge: rgba(255,255,255,0.65);
+  --sa-glass-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 10px 30px rgba(0,0,0,.05);
+
+  /* Shape. Capsule is 999px and lives in the components. */
+  --sa-r-card: 18px;
+  --sa-r-panel: 14px;
+  --sa-r-dialog: 24px;
+  --sa-r-field: 10px;
+  --sa-control-h: 34px;
+  --sa-control-h-touch: 44px;
 }
 
 /* ─────────────────────────────────────────
@@ -154,7 +179,7 @@
 
   --chart-1: #0A84FF;
   --chart-2: #30D158;
-  --chart-3: #FF9F0A;
+  --chart-3: #FF7A5C;   /* was amber; the palette has no orange */
   --chart-4: #FF453A;
   --chart-5: #C8963C;
 
@@ -167,23 +192,31 @@
   --sidebar-border: rgba(255,255,255,0.08);
   --sidebar-ring: rgba(10,132,255,0.4);
 
-  /* ── Kōru dark tokens ── */
-  --sa-bg: #1C1C1E;
-  --sa-window: #2C2C2E;
-  --sa-sidebar: rgba(28,28,30,0.85);
-  --sa-hover: rgba(255,255,255,0.05);
-  --sa-selected: rgba(10,132,255,0.2);
-  --sa-border: rgba(255,255,255,0.08);
-  --sa-border-strong: rgba(255,255,255,0.12);
-  --sa-text-primary: #F5F5F7;
-  --sa-text-secondary: #98989D;
-  --sa-text-tertiary: #636366;
-  --sa-accent: #0A84FF;
-  --sa-accent-light: rgba(10,132,255,0.15);
-  --sa-success: #30D158;
-  --sa-warning: #FF9F0A;
-  --sa-danger: #FF453A;
+  /* ── Design tokens, night ── */
+  --sa-bg: #1C1C1E;                      /* bg   */
+  --sa-window: #2A2A2D;                  /* pan  */
+  --sa-sidebar: rgba(255,255,255,0.06);
+  --sa-hover: rgba(255,255,255,0.06);
+  --sa-selected: #2A3E66;                /* active */
+  --sa-selected-text: #FFFFFF;           /* activetxt */
+  --sa-border: #3A3A3E;                  /* line */
+  --sa-border-strong: rgba(255,255,255,0.16);
+  --sa-text-primary: #F2F2F3;            /* txt  */
+  --sa-text-secondary: #C9CBD0;          /* txt2 */
+  --sa-text-tertiary: #A0A3AA;           /* mut  */
+  --sa-accent: #4C8DF6;                  /* blue */
+  --sa-accent-light: rgba(76,141,246,0.16);
+  --sa-success: #6FCF97;                 /* good */
+  --sa-success-bg: #1F3A2B;              /* goodbg */
+  --sa-warning: #FF7A5C;                 /* warn — no amber */
+  --sa-danger: #FF7A5C;                  /* warn */
+  --sa-chip: #3D3D42;                    /* chip */
   --sa-gold: #D4A843;
+
+  --sa-glass: rgba(255,255,255,0.06);
+  --sa-glass-btn: rgba(255,255,255,0.10);
+  --sa-glass-edge: rgba(255,255,255,0.12);
+  --sa-glass-shadow: 0 0 0 .5px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
 }
 
 /* ─────────────────────────────────────────
@@ -650,3 +683,39 @@
 @media (prefers-reduced-motion: reduce) {
   .stage-pulse { animation: none; }
 }
+
+
+/* ─────────────────────────────────────────
+   Glass
+   The macOS surface the redesign is built on. Defined once here
+   rather than repeated in every component, so a change to the blur
+   or the edge is one edit. Cards, the sidebar and the toolbar all
+   use .sa-glass; controls use .sa-glass-btn, which adds the inner
+   top highlight that makes a capsule read as raised.
+   ───────────────────────────────────────── */
+.sa-glass {
+  background: var(--sa-glass);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--sa-glass-edge);
+  box-shadow: var(--sa-glass-shadow);
+}
+
+.sa-glass-btn {
+  background: var(--sa-glass-btn);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--sa-glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
+}
+.dark .sa-glass-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.10); }
+
+/* A device that cannot blur gets the solid tint instead of a
+   washed-out transparent panel. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sa-glass, .sa-glass-btn { background: var(--sa-window); }
+}
+
+/* Numbers are compared down a column far more often than they are read
+   in a sentence, so they line up. */
+.sa-nums { font-variant-numeric: tabular-nums; }
