@@ -40,8 +40,8 @@ export function DumpBar() {
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-full border border-[var(--sa-border)] bg-[var(--sa-window)] py-1.5 pr-1.5 pl-4",
-        "transition-colors hover:border-[var(--sa-border-strong)]",
+        "sa-glass flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4",
+        "transition-colors hover:bg-[var(--sa-hover)]",
       )}
     >
       <Sparkles size={13} className="shrink-0 text-[var(--sa-text-tertiary)]" />
@@ -61,7 +61,7 @@ export function DumpBar() {
           setOpen(true);
         }}
         aria-label="Dictate an update"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sa-hover)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-selected)] hover:text-[var(--sa-accent)]"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sa-chip)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-selected)] hover:text-[var(--sa-selected-text)]"
       >
         <Mic size={14} />
       </button>

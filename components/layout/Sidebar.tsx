@@ -340,8 +340,10 @@ export function Sidebar({ clients, overdueMilestones, pendingApprovals, userEmai
   return (
     <>
       {/* ── Desktop sidebar ── */}
-      <aside className="hidden md:flex h-full w-60 flex-col shrink-0 glass bg-[var(--sa-sidebar)] panel-border-r">
-        <div className="flex items-center justify-between px-4 py-3.5 panel-border-b">
+      {/* Floating glass: off the edge, fully rounded, blurred. The page
+          scrolls underneath it rather than beside it. */}
+      <aside className="sa-glass hidden h-full w-60 shrink-0 flex-col overflow-hidden rounded-[18px] md:flex">
+        <div className="flex items-center justify-between border-b border-[var(--sa-border)] px-4 py-3.5">
           <Link href="/dashboard" className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--sa-accent)] text-white text-[12px] font-bold leading-none select-none">S</div>
             <span className="text-[15px] font-semibold text-[var(--sa-text-primary)] tracking-tight">
@@ -359,7 +361,7 @@ export function Sidebar({ clients, overdueMilestones, pendingApprovals, userEmai
       </aside>
 
       {/* ── Mobile top bar ── */}
-      <div className="md:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 h-12 bg-[var(--sa-sidebar)] border-b border-[var(--sa-border)]">
+      <div className="sa-glass fixed inset-x-2.5 top-2.5 z-40 flex h-12 items-center justify-between rounded-full px-4 md:hidden">
         <Link href="/dashboard" className="flex items-center gap-2">
           <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--sa-accent)] text-white text-[12px] font-bold leading-none select-none">S</div>
           <span className="text-[15px] font-semibold text-[var(--sa-text-primary)] tracking-tight">

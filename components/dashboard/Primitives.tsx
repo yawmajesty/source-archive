@@ -14,6 +14,11 @@ import { money, percentChange, type MoneyTile } from "@/lib/dashboard-money";
  * panel. Everything is built from the app's --sa-* variables rather
  * than fixed colours, which is what makes day and night mode come for
  * free — the tokens already flip, and nothing here overrides them.
+ *
+ * Restyled to the redesign handoff: glass surfaces, an 18px card
+ * radius, capsule controls and a caps title bar. The props are
+ * untouched on purpose — every screen already calling these picks the
+ * new look up without being edited, and no feature moves or vanishes.
  */
 
 /* ── panel ───────────────────────────────────────────────── */
@@ -26,12 +31,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        "overflow-hidden rounded-2xl border border-[var(--sa-border)] bg-[var(--sa-window)]",
-        className,
-      )}
-    >
+    <section className={cn("sa-glass overflow-hidden rounded-[var(--sa-r-card)]", className)}>
       {children}
     </section>
   );
@@ -56,14 +56,12 @@ export function PanelHeader({
   // explicit that a heading must never wrap onto two lines, and a count
   // orphaned on its own line is the usual way that happens.
   const heading = (
-    <span className="flex min-w-0 items-baseline gap-2">
-      <span className="truncate text-[13px] font-semibold text-[var(--sa-text-primary)]">
+    <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+      <span className="truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
         {title}
       </span>
       {count !== undefined && count !== null && (
-        <span className="shrink-0 text-[12px] tabular-nums text-[var(--sa-text-tertiary)]">
-          {count}
-        </span>
+        <span className="sa-nums shrink-0 text-[12px] text-[var(--sa-text-tertiary)]">{count}</span>
       )}
     </span>
   );
@@ -81,7 +79,7 @@ export function PanelHeader({
         type="button"
         onClick={onClick}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--sa-hover)]"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--sa-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:outline-none"
       >
         {body}
         {right}
@@ -106,20 +104,20 @@ export function StatTile({ tile }: { tile: MoneyTile }) {
   const Arrow = change !== null && change < 0 ? ArrowDown : ArrowUp;
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-[var(--sa-border)] bg-[var(--sa-window)] px-4 py-3.5">
-      <span className="truncate text-[10px] font-medium tracking-wide text-[var(--sa-text-tertiary)] uppercase">
+    <div className="sa-glass flex min-w-0 flex-col gap-1.5 rounded-[var(--sa-r-card)] px-4 py-3.5">
+      <span className="truncate text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">
         {tile.label}
       </span>
 
       <span className="flex items-baseline gap-2">
-        <span className="truncate text-[22px] leading-none font-semibold tabular-nums text-[var(--sa-text-primary)]">
+        <span className="sa-nums truncate text-[22px] leading-none font-semibold text-[var(--sa-text-primary)]">
           {money(tile.value)}
         </span>
         {change !== null && (
           <span
             className={cn(
-              "flex shrink-0 items-center gap-0.5 text-[11px] font-medium tabular-nums",
-              good ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]",
+              "sa-nums flex shrink-0 items-center gap-0.5 text-[11px] font-medium",
+              good ? "text-[var(--sa-success)]" : "text-[var(--sa-warning)]",
             )}
           >
             <Arrow size={11} strokeWidth={2.5} />
@@ -129,7 +127,7 @@ export function StatTile({ tile }: { tile: MoneyTile }) {
       </span>
 
       <span className="truncate text-[11px] text-[var(--sa-text-tertiary)]">
-        {tile.note ?? (tile.previous !== null ? `${money(tile.previous)} last month` : " ")}
+        {tile.note ?? (tile.previous !== null ? `${money(tile.previous)} last month` : " ")}
       </span>
     </div>
   );
@@ -140,16 +138,22 @@ export function StatTile({ tile }: { tile: MoneyTile }) {
 /**
  * Nine stages as one bar.
  *
- * Replaces nine separate counts. The colour runs cool to warm along the
- * pipeline so position reads as progress without needing a legend, and
- * every segment is a link into that filtered list.
+ * Replaces nine separate counts. One cool ramp from pale to the brand
+ * blue, ending on the success green, so position along the bar reads
+ * as progress without needing a legend — and every segment is a link
+ * into that filtered list.
+ *
+ * The old ramp ran through purple, pink and amber. The handoff rules
+ * amber out entirely and keeps colour to blue, green and the one red,
+ * so a warm segment in the middle of a pipeline now reads as a warning
+ * when it is nothing of the sort.
  *
  * A stage with no styles keeps a hairline of width so the pipeline
  * still reads as nine steps rather than silently losing one.
  */
 const STAGE_TINTS = [
-  "#8E8E93", "#5E8BD6", "#4A7FD4", "#5B6BC0",
-  "#7B68C9", "#9B6BC9", "#C06BA8", "#D4803C", "#34A853",
+  "#C2CCDC", "#AFBFD9", "#9BB1D6", "#86A2D3",
+  "#7094D1", "#5681CE", "#3C6FCE", "#2460CF", "#1B7F45",
 ];
 
 export function StageBar({
@@ -165,13 +169,13 @@ export function StageBar({
 }) {
   return (
     <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
-      <div className="flex h-9 w-full gap-[2px] overflow-hidden rounded-lg">
+      <div className="flex h-9 w-full gap-[2px] overflow-hidden rounded-full">
         {segments.map((s, i) => (
           <Link
             key={s.id}
             href={s.href}
             title={`${s.label}: ${s.count}`}
-            className="group relative flex min-w-[3px] items-center justify-center transition-opacity hover:opacity-80"
+            className="group relative flex min-w-[3px] items-center justify-center transition-opacity first:rounded-l-full last:rounded-r-full hover:opacity-80"
             style={{
               flexGrow: Math.max(s.count, 0.08),
               flexBasis: 0,
@@ -179,7 +183,7 @@ export function StageBar({
             }}
           >
             {s.share > 0.07 && (
-              <span className="text-[11px] font-semibold tabular-nums text-white/95">{s.count}</span>
+              <span className="sa-nums text-[11px] font-semibold text-white/95">{s.count}</span>
             )}
           </Link>
         ))}
@@ -198,7 +202,7 @@ export function StageBar({
               style={{ background: STAGE_TINTS[i % STAGE_TINTS.length] }}
             />
             <span className="whitespace-nowrap">
-              {s.label} <span className="tabular-nums text-[var(--sa-text-tertiary)]">{s.count}</span>
+              {s.label} <span className="sa-nums text-[var(--sa-text-tertiary)]">{s.count}</span>
             </span>
           </Link>
         ))}
@@ -206,13 +210,13 @@ export function StageBar({
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[var(--sa-border)] pt-3 text-[12px]">
         <span className="text-[var(--sa-text-secondary)]">
-          <strong className="font-semibold tabular-nums text-[var(--sa-text-primary)]">{total}</strong> styles
+          <strong className="sa-nums font-semibold text-[var(--sa-text-primary)]">{total}</strong> styles
         </span>
         <span className="text-[var(--sa-text-secondary)]">
-          <strong className="font-semibold tabular-nums text-[var(--sa-text-primary)]">{movedThisWeek}</strong> moved this week
+          <strong className="sa-nums font-semibold text-[var(--sa-text-primary)]">{movedThisWeek}</strong> moved this week
         </span>
         <span className={cn(notMovedIn > 0 ? "text-[var(--sa-warning)]" : "text-[var(--sa-text-secondary)]")}>
-          <strong className="font-semibold tabular-nums">{notMovedIn}</strong> not moved in 14 days
+          <strong className="sa-nums font-semibold">{notMovedIn}</strong> not moved in 14 days
         </span>
       </div>
     </div>
@@ -246,7 +250,7 @@ export function ProductCard({
   return (
     <Link
       href={href}
-      className="group relative flex aspect-[3/4] shrink-0 flex-col justify-end overflow-hidden rounded-xl border border-[var(--sa-border)] bg-[var(--sa-hover)]"
+      className="group relative flex aspect-[3/4] shrink-0 flex-col justify-end overflow-hidden rounded-[var(--sa-r-card)] border border-[var(--sa-border)] bg-[var(--sa-chip)] focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:outline-none"
     >
       {image ? (
         <img
@@ -259,12 +263,12 @@ export function ProductCard({
       ) : (
         // Most styles have no photograph at first. A deliberate mark
         // reads better than a broken frame.
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--sa-hover)]">
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--sa-chip)]">
           <ImageIcon size={22} className="text-[var(--sa-text-tertiary)]" />
         </div>
       )}
 
-      {/* Milky in day, smoky at night — the brief's two tints. The
+      {/* Milky in day, smoky at night — the handoff's two tints. The
           gradient under the blur is what carries the contrast: backdrop
           blur alone does not survive a bright or busy photograph, and
           these are phone pictures taken on a factory floor. */}
@@ -272,7 +276,7 @@ export function ProductCard({
         {stageLabel}
       </span>
 
-      <div className="relative z-10 bg-gradient-to-t from-white/90 via-white/65 to-transparent px-2.5 pt-6 pb-2.5 backdrop-blur-[3px] dark:from-black/80 dark:via-black/50 dark:to-transparent">
+      <div className="relative z-10 bg-gradient-to-t from-white/92 via-white/70 to-transparent px-2.5 pt-7 pb-2.5 backdrop-blur-[6px] dark:from-black/85 dark:via-black/55 dark:to-transparent">
         <p className="truncate text-[12.5px] font-semibold text-[#1D1D1F] dark:text-white">{name}</p>
         {waited && (
           <p className="truncate text-[11px] text-[#1D1D1F]/70 dark:text-white/75">{waited}</p>
@@ -299,13 +303,16 @@ export function ActionRow({
   href: string;
   action?: string;
 }) {
+  // Red is the only alarm colour the handoff allows, so it is spent on
+  // overdue alone. Today is the brand blue, and everything further out
+  // steps down through grey rather than through amber.
   const dot =
     urgency === "overdue"
-      ? "var(--sa-danger)"
+      ? "var(--sa-warning)"
       : urgency === "today"
-        ? "var(--sa-warning)"
+        ? "var(--sa-accent)"
         : urgency === "soon"
-          ? "var(--sa-accent)"
+          ? "var(--sa-text-secondary)"
           : "var(--sa-text-tertiary)";
 
   return (
@@ -324,7 +331,7 @@ export function ActionRow({
 
       <Link
         href={href}
-        className="shrink-0 rounded-lg border border-[var(--sa-border)] px-2.5 py-1 text-[11.5px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-window)] hover:text-[var(--sa-text-primary)]"
+        className="sa-glass-btn inline-flex h-[30px] shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-[var(--sa-text-primary)] hover:bg-[var(--sa-hover)]"
       >
         {action}
       </Link>

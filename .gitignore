@@ -27,3 +27,6 @@ out/
 
 # Written by scripts/backfill-payment-labels.ts --apply, so a relabel can be undone.
 scripts/.backfill-payment-labels.json
+
+# Local render harness for design checks — not part of the app.
+.harness/

@@ -33,15 +33,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     (s) => s.status === "received" && !s.approved_at
   ).length;
 
+  // The sidebar floats 10px off the edges, so the shell carries the gap
+  // rather than each panel faking it with a margin.
   return (
-    <div className="app-shell flex overflow-hidden bg-[var(--sa-bg)]">
+    <div className="app-shell flex gap-2.5 overflow-hidden bg-[var(--sa-bg)] md:p-2.5">
       <Sidebar
         clients={clients}
         overdueMilestones={overdueMilestones}
         pendingApprovals={pendingApprovals}
         userEmail={user?.emailAddresses[0]?.emailAddress ?? null}
       />
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden pt-12 md:pt-0">
+      {/* The phone bar floats at top:10px and is 48px tall, so the page
+          needs 58px of clearance plus a little air. On a desktop the
+          sidebar sits beside the page and nothing overlaps. */}
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden pt-[66px] md:pt-0">
         {children}
       </main>
     </div>
