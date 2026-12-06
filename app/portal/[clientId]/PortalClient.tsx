@@ -3,15 +3,12 @@
 import { useState, useMemo, useRef, useEffect, useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Clock, CheckCircle2, Upload, FileText, Download, ChevronUp, ChevronDown, Send, Sun, Moon, Plus, Trash2, X, CreditCard, Play, ChevronLeft } from "lucide-react";
+import { Clock, CheckCircle2, Upload, FileText, Download, Sun, Moon, Trash2, CreditCard, ChevronLeft } from "lucide-react";
 import { uploadFile } from "@/lib/storage";
 import { MoodboardCanvas } from "./moodboard/MoodboardCanvas";
 import { ProductBriefTool } from "./brief/ProductBriefTool";
 import { getOrCreateBoard, listLinkableProducts } from "./moodboard-actions";
 import type { MoodboardItem, MoodboardLink } from "@/lib/moodboard";
-import { mediaKindFor, type ProductMediaItem } from "@/lib/product-media";
-import { STAGE_LABEL as WORK_LABEL, groupByDate } from "@/lib/production-log";
-import { STAGE_LABEL as PRODUCT_STAGE_LABEL } from "@/lib/stages";
 import type { Client, Contract, PortalFile, AgencySettings, SavedInvoice } from "@/lib/data";
 import {
   updateInvoiceStatus,
@@ -19,17 +16,15 @@ import {
   logPortalVisit,
   updateVisitDuration,
   createInvoiceCheckout,
-  approveSampleFromPortal,
-  submitPortalFeedback,
-  setProductImages,
-  addPortalProductMedia,
-  deletePortalProductMedia,
   listReferenceSamplesForPortal,
   submitReferenceSampleFromPortal,
 } from "./actions";
 import { downloadInvoicePDF } from "@/lib/invoice-pdf";
 import { Overview } from "./screens/Overview";
 import { Approvals } from "./screens/Approvals";
+import { ProductPage } from "./screens/ProductPage";
+import { Collection, type CollectionTab } from "./screens/Collection";
+import { ProductPreview } from "./screens/ProductPreview";
 import {
   approvalItems,
   attentionItems,
@@ -38,12 +33,7 @@ import {
   upcomingItems,
   type AttentionItem,
 } from "./shell/attention";
-import { PortalShell, RightRailToggle, useRightRail, RailSection, Segmented } from "./shell/PortalShell";
-import {
-  GalleryView, TableView, KanbanView, TimelineView,
-  COLLECTION_VIEWS, type CollectionView,
-} from "./shell/CollectionViews";
-import { CostingInspector, SampleTimeline } from "./shell/CostingInspector";
+import { PortalShell, SidebarToggle, useSidebar } from "./shell/PortalShell";
 import { StageSelector } from "@/app/(app)/products/[id]/StageSelector";
 import {
   LeftRail,
@@ -52,18 +42,31 @@ import {
   TopbarMenu,
 } from "./shell/Rails";
 import { Sun as SunIcon, Moon as MoonIcon, Search } from "lucide-react";
-import type { Stage } from "@/lib/mock-data";
-import { stageTint } from "@/lib/stage-tints";
 import type { PortalProject, PortalProduct } from "./page";
 import { imageUrl as sizedImage } from "@/lib/image-url";
-import { Lightbox } from "@/components/shared/Lightbox";
-import { PricingPanel } from "./shell/Pricing";
-import { TechPackSignOff } from "./shell/TechPackSignOff";
 import type { ClientTechPack } from "./techpack-actions";
 import { MAX_UPLOAD_BYTES } from "@/lib/storage";
 import { uploadPortalFile } from "./file-actions";
 import { FileUploadPrompt, type UploadChoice } from "./shell/FileUploadPrompt";
 import { FILE_TAG_LABEL } from "@/lib/portal-file-tags";
+
+/**
+ * Whether there is room for a dialog over the page.
+ *
+ * On a phone a preview is the product page with less room, so
+ * the card opens the page instead, which is what the handoff says.
+ */
+function useRoomForPreview(): boolean {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return wide;
+}
 
 function usePortalTheme() {
   const [dark, setDark] = useState(false);
@@ -103,35 +106,6 @@ interface Props {
   canChangeStage?: boolean;
   savedInvoices: SavedInvoice[];
   techpacks: ClientTechPack[];
-}
-
-// ── Stage config (from spec Prompt 3) ────────────────────────
-const STAGE_CFG: Record<Stage, { bg: string; fg: string; label: string }> = {
-  brief:      { bg: "#F1EFE8", fg: "#444441", label: "Concept & design" },
-  pattern:    { bg: "#E7ECFB", fg: "#2B3F7A", label: "Pattern making" },
-  sourcing:   { bg: "#E1F5EE", fg: "#085041", label: "Finding manufacturer" },
-  sampling:   { bg: "#E1F5EE", fg: "#085041", label: "Sampling" },
-  review:     { bg: "#FBE9F1", fg: "#7A2348", label: "With you for review" },
-  approved:   { bg: "#EAF3DE", fg: "#27500A", label: "Sample approved" },
-  revision:   { bg: "#FDE8E8", fg: "#8A2020", label: "Revision sample" },
-  production: { bg: "#FAEEDA", fg: "#633806", label: "In production" },
-  qc:         { bg: "#FAEEDA", fg: "#633806", label: "Quality inspection" },
-  shipped:    { bg: "#EEEDFE", fg: "#3C3489", label: "Item complete" },
-};
-const STAGE_ORDER: Stage[] = ["brief", "pattern", "sourcing", "sampling", "review", "approved", "revision", "production", "qc", "shipped"];
-
-function StagePill({ stage }: { stage: Stage }) {
-  // Same guard as the dashboard: an unknown stage must not break a client's
-  // portal.
-  const c = STAGE_CFG[stage] ?? { bg: "#F1EFE8", fg: "#444441", label: String(stage) };
-  return (
-    <span
-      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium leading-none whitespace-nowrap"
-      style={{ backgroundColor: c.bg, color: c.fg }}
-    >
-      {c.label}
-    </span>
-  );
 }
 
 function relativeTime(dateStr: string): string {
@@ -206,546 +180,6 @@ function PortalGate({ client, agencySettings }: { client: Client; agencySettings
         </motion.div>
       </div>
     </div>
-  );
-}
-
-// ── Lightbox ─────────────────────────────────────────────────
-
-function ProductDetailView({ product, files, client, agencyLabel, onClose }: {
-  agencyLabel: string;
-  product: PortalProduct;
-  files: PortalFile[];
-  client: Client;
-  onClose: () => void;
-}) {
-  const productFiles = files.filter((f) => f.project_id !== null);
-  const sorted = [...product.milestones].sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime());
-  const [updates, setUpdates] = useState(product.updates.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-  const [media, setMedia] = useState<ProductMediaItem[]>(product.media ?? []);
-  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [feedback, setFeedback] = useState("");
-  const [sendingFeedback, setSendingFeedback] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [stage, setStage] = useState<Stage>(product.stage);
-  const [approving, setApproving] = useState(false);
-  const [approveError, setApproveError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const now = new Date();
-
-  async function handleApproveSample() {
-    if (approving) return;
-    if (!window.confirm("Approve this sample and move it to the next stage? Your agency will be notified.")) return;
-    setApproving(true);
-    setApproveError(null);
-
-    const res = await approveSampleFromPortal({
-      product_id: product.id,
-      client_id: client.id,
-      client_name: client.name,
-      client_initial: client.logo_initial ?? client.name[0].toUpperCase(),
-    });
-    if (!res.success) { setApproveError(res.error); setApproving(false); return; }
-
-    const approvalNote = {
-      id: "upd-" + Date.now(),
-      product_id: product.id,
-      author: client.name,
-      author_initials: client.logo_initial ?? client.name[0].toUpperCase(),
-      text: `Sample approved by ${client.name}.`,
-      author_role: "client" as const,
-      visible_to_client: true,
-      created_at: res.created_at,
-    };
-    setUpdates((prev) => [approvalNote, ...prev]);
-    setStage("approved");
-    setApproving(false);
-  }
-
-  async function submitFeedback() {
-    if (!feedback.trim()) return;
-    setSendingFeedback(true);
-    const res = await submitPortalFeedback({
-      product_id: product.id,
-      client_id: client.id,
-      client_name: client.name,
-      client_initial: client.logo_initial ?? client.name[0].toUpperCase(),
-      text: feedback.trim(),
-    });
-    if (res.success) {
-      const newUpdate = {
-        id: res.id,
-        product_id: product.id,
-        author: client.name,
-        author_initials: client.logo_initial ?? client.name[0].toUpperCase(),
-        text: feedback.trim(),
-        author_role: "client" as const,
-        visible_to_client: true,
-        created_at: res.created_at,
-      };
-      setUpdates((prev) => [newUpdate, ...prev]);
-      setFeedback("");
-    }
-    setSendingFeedback(false);
-  }
-
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
-    setUploadingPhoto(true);
-    setPhotoError(null);
-
-    const uploaded: { url: string; kind: "image" | "video" }[] = [];
-    for (const file of files) {
-      const path = `${product.id}/client-${Date.now()}-${file.name}`;
-      const { url, error } = await uploadFile("product-media", path, file);
-      if (error) { setPhotoError(error); }
-      else if (url) { uploaded.push({ url, kind: mediaKindFor(file.name, file.type) }); }
-    }
-
-    if (uploaded.length) {
-      const res = await addPortalProductMedia({
-        product_id: product.id,
-        client_id: client.id,
-        uploaded_by_name: client.name,
-        items: uploaded,
-      });
-      if (res.success) setMedia((prev) => [...prev, ...res.media]);
-      else setPhotoError(res.error);
-    }
-
-    setUploadingPhoto(false);
-    if (fileRef.current) fileRef.current.value = "";
-  }
-
-  async function handleDeletePhoto(item: ProductMediaItem) {
-    // Clients may only remove what they added; ours is not theirs to delete.
-    if (item.uploaded_by_role !== "client") return;
-    const res = await deletePortalProductMedia({
-      id: item.id,
-      product_id: product.id,
-      client_id: client.id,
-    });
-    if (res.success) setMedia((prev) => prev.filter((m) => m.id !== item.id));
-    else setPhotoError(res.error ?? "Could not remove that file");
-  }
-
-  return (
-    <>
-    <div className="mac-card overflow-hidden">
-        {/* Header */}
-        <div className="flex items-start justify-between px-5 pt-5 pb-4" style={{ boxShadow: "inset 0 -0.5px 0 var(--sep)" }}>
-          <div>
-            <h2 className="text-[17px] font-semibold tight" style={{ color: "var(--label)" }}>{product.name}</h2>
-            <p className="mt-0.5 text-[13px]" style={{ color: "var(--label-2)" }}>{product.category}</p>
-          </div>
-          <button onClick={onClose} className="mac-button" style={{ color: "var(--label-2)" }}>Close</button>
-        </div>
-
-        <div>
-          {/* Stage */}
-          <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-            <StagePill stage={product.stage} />
-            {/* The ramp from lib/stage-tints.ts. This bar was hard-coded
-                gold, which is a colour the system no longer spends and
-                which disagreed with the same style's bar in the gallery. */}
-            <div className="mt-3 flex h-1.5 gap-1">
-              {(["brief","sourcing","sampling","approved","production","qc","shipped"] as Stage[]).map((s, i) => {
-                const idx = STAGE_ORDER.indexOf(product.stage);
-                return (
-                  <div
-                    key={s}
-                    className="flex-1 rounded-full"
-                    style={{
-                      backgroundColor: idx >= 0 && i <= idx ? stageTint(s) : "var(--sa-chip)",
-                      boxShadow: i === idx ? "0 0 0 2.5px var(--sa-selected)" : undefined,
-                    }}
-                  />
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Images / media */}
-          <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--portal-text-muted)" }}>Photos</p>
-              <button
-                onClick={() => fileRef.current?.click()}
-                disabled={uploadingPhoto}
-                className="flex items-center gap-1 text-[11px] rounded-lg px-2.5 py-1 transition-colors disabled:opacity-50"
-                style={{ color: "var(--portal-text-primary)", border: "1px solid var(--portal-border)" }}
-              >
-                <Upload size={11} /> {uploadingPhoto ? "Uploading…" : "Add photo or video"}
-              </button>
-              <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handlePhotoUpload} />
-            </div>
-            {photoError && <p className="mt-2 text-[11px] text-red-500">Upload failed: {photoError}</p>}
-            {media.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                {/* Hero — the product should lead with its own photograph */}
-                {(() => {
-                  const hero = media[heroIdx] ?? media[0];
-                  const heroPos = media.findIndex((m) => m.id === hero.id);
-                  const mine = hero.uploaded_by_role === "client";
-                  return (
-                    /* A fixed 4:5 box cropped with object-cover turned a
-                       flat technical sketch into a close-up of one cuff:
-                       on a wide display the panel is ~1600px across, so
-                       the box was 2000px tall and you scrolled through a
-                       sleeve. The box is capped against the window now
-                       and the image is contained inside it, so whatever
-                       its shape you see the whole garment. */
-                    <div
-                      className="group relative flex w-full items-center justify-center overflow-hidden rounded-[var(--sa-r-card)]"
-                      style={{
-                        minHeight: 240,
-                        maxHeight: "min(62vh, 560px)",
-                        background: "var(--portal-surface-raised)",
-                        border: "1px solid var(--portal-border)",
-                      }}
-                    >
-                      <button className="flex h-full w-full items-center justify-center" onClick={() => setLightboxIdx(heroPos)}>
-                        {hero.kind === "video" ? (
-                          <>
-                            <video src={hero.url} className="max-h-[min(62vh,560px)] w-auto max-w-full object-contain" muted playsInline preload="metadata" />
-                            <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                              <span className="flex h-14 w-14 items-center justify-center rounded-full text-white backdrop-blur-sm" style={{ background: "rgba(0,0,0,0.45)" }}>
-                                <Play size={20} fill="currentColor" />
-                              </span>
-                            </span>
-                          </>
-                        ) : (
-                          <img
-                            src={hero.url}
-                            alt={hero.caption ?? ""}
-                            className="max-h-[min(62vh,560px)] w-auto max-w-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
-                          />
-                        )}
-                      </button>
-                      <span
-                        className="absolute bottom-2.5 left-2.5 rounded-lg px-2 py-1 text-[10px] font-semibold backdrop-blur-sm pointer-events-none"
-                        style={{ background: mine ? "rgba(37,99,235,0.85)" : "rgba(0,0,0,0.45)", color: "#fff" }}
-                      >
-                        {mine ? "Added by you" : `From ${agencyLabel}`}
-                      </span>
-                      {mine && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleDeletePhoto(hero); }}
-                          className="absolute right-2.5 top-2.5 hidden h-7 w-7 items-center justify-center rounded-full text-white group-hover:flex"
-                          style={{ background: "rgba(0,0,0,0.5)" }}
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Thumbnails — only worth showing when there's a choice */}
-                {media.length > 1 && (
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {media.map((item, i) => {
-                      const active = i === heroIdx;
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => setHeroIdx(i)}
-                          onDoubleClick={() => setLightboxIdx(i)}
-                          className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl transition-all"
-                          style={{
-                            border: active ? "2px solid var(--portal-brand)" : "1px solid var(--portal-border)",
-                            opacity: active ? 1 : 0.65,
-                          }}
-                          title={item.kind === "video" ? "Video" : "Photo"}
-                        >
-                          {item.kind === "video" ? (
-                            <video src={item.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
-                          ) : (
-                            <img loading="lazy" decoding="async" src={sizedImage(item.url, 80)} alt="" className="h-full w-full object-cover" />
-                          )}
-                          {item.uploaded_by_role === "client" && (
-                            <span className="absolute bottom-0 left-0 right-0 h-1" style={{ background: "rgba(37,99,235,0.9)" }} />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="flex w-full flex-col items-center gap-2 rounded-2xl border-dashed py-10"
-                style={{ border: "1px dashed var(--portal-border)", background: "var(--portal-surface-raised)" }}
-              >
-                <Upload size={18} strokeWidth={1.5} style={{ color: "var(--portal-text-muted)" }} />
-                <p className="text-[11px]" style={{ color: "var(--portal-text-muted)" }}>Upload photos or video for this product</p>
-              </button>
-            )}
-          </div>
-
-          {product.needs_techpack && (
-            <TechPackSignOff
-              productId={product.id}
-              clientId={client.id}
-              clientName={client.contact_name || client.name}
-            />
-          )}
-
-          <PricingPanel
-            compositionTiers={product.composition_tiers ?? []}
-            volumeTiers={product.price_tiers ?? []}
-            quotedPrice={product.client_unit_price_usd ?? null}
-            sampleFee={product.sample_fee_usd ?? null}
-            moq={product.moq ?? null}
-          />
-
-          {/* Feedback & updates */}
-          <div className="px-6 py-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--portal-text-muted)" }}>Updates & Feedback</p>
-            <div className="rounded-xl mb-4 transition-colors"
-              style={{ border: "1px solid var(--portal-border)", background: "var(--portal-input-bg)" }}
-            >
-              <textarea
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    submitFeedback();
-                  }
-                }}
-                placeholder="Leave feedback or a comment — e.g. 'the stitching on the cuff is uneven', 'colour is a touch too warm'…"
-                rows={3}
-                className="block w-full resize-y rounded-t-xl px-3 py-2.5 text-[13px] outline-none leading-relaxed bg-transparent"
-                style={{ color: "var(--portal-text-primary)", minHeight: "76px" }}
-              />
-              <div className="flex items-center justify-between px-3 py-2"
-                style={{ borderTop: "1px solid var(--portal-border-subtle)" }}
-              >
-                <span className="text-[10px]" style={{ color: "var(--portal-text-muted)" }}>
-                  ⌘/Ctrl + Enter to send
-                </span>
-                <button
-                  onClick={submitFeedback}
-                  disabled={!feedback.trim() || sendingFeedback}
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-30 transition-opacity shrink-0"
-                  style={{ background: "var(--portal-brand)" }}
-                >
-                  <Send size={11} />
-                  {sendingFeedback ? "Sending…" : "Send comment"}
-                </button>
-              </div>
-            </div>
-            {(product.stageHistory.length > 0 || product.productionLog.length > 0) && (
-              <div className="px-5 py-4" style={{ boxShadow: "inset 0 -0.5px 0 var(--sep)" }}>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.04em]" style={{ color: "var(--label-3)" }}>
-                  Progress
-                </p>
-                <div className="flex flex-col gap-3">
-                  {product.stageHistory.map((ev) => (
-                    <div key={ev.id} className="flex gap-3">
-                      <div className="flex flex-col items-center">
-                        <span className="mt-1 h-[9px] w-[9px] rounded-full" style={{ background: "var(--green)" }} />
-                        <span className="mt-1 w-px flex-1" style={{ background: "var(--sep)" }} />
-                      </div>
-                      <div className="min-w-0 flex-1 pb-1">
-                        <p className="text-[13px]" style={{ color: "var(--label)" }}>
-                          Moved to <strong>{PRODUCT_STAGE_LABEL[ev.to_stage] ?? ev.to_stage}</strong>
-                          {ev.from_stage && (
-                            <span style={{ color: "var(--label-3)" }}>
-                              {" "}from {PRODUCT_STAGE_LABEL[ev.from_stage] ?? ev.from_stage}
-                            </span>
-                          )}
-                        </p>
-                        {ev.note && (
-                          <p className="mt-0.5 text-[12.5px]" style={{ color: "var(--label-2)" }}>{ev.note}</p>
-                        )}
-                        <p className="tnum mt-0.5 text-[11.5px]" style={{ color: "var(--label-3)" }}>
-                          {new Date(ev.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long" })}
-                          {ev.changed_by_name ? ` · ${ev.changed_by_name}` : ""}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {product.productionLog.length > 0 && (
-              <div className="px-5 py-4" style={{ boxShadow: "inset 0 -0.5px 0 var(--sep)" }}>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.04em]" style={{ color: "var(--label-3)" }}>
-                  How it&apos;s being made
-                </p>
-                <div className="flex flex-col gap-3">
-                  {groupByDate(product.productionLog).map((day) => (
-                    <div key={day.date} className="flex gap-3">
-                      <div className="flex flex-col items-center">
-                        <span className="mt-1 h-[7px] w-[7px] rounded-full" style={{ background: "var(--accent)" }} />
-                        <span className="mt-1 w-px flex-1" style={{ background: "var(--sep)" }} />
-                      </div>
-                      <div className="min-w-0 flex-1 pb-1">
-                        <p className="tnum text-[11.5px]" style={{ color: "var(--label-3)" }}>
-                          {new Date(day.date).toLocaleDateString(undefined, { day: "numeric", month: "long" })}
-                        </p>
-                        {day.entries.map((e) => (
-                          <div key={e.id} className="mt-1">
-                            <span className="mr-1.5 rounded-[5px] px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: "var(--fill)", color: "var(--label-2)" }}>
-                              {WORK_LABEL[e.stage]}
-                            </span>
-                            <span className="text-[12.5px]" style={{ color: "var(--label)" }}>{e.summary}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {updates.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                {updates.map((u) => {
-                  // author_role is authoritative; the name check is a fallback
-                  // for notes written before migration 011 added the column.
-                  const isClientMessage = u.author_role === "client" || u.author === client.name;
-                  return (
-                    <div key={u.id} className="flex items-start gap-2.5">
-                      <div className={`mt-1 h-5 w-5 shrink-0 rounded-full flex items-center justify-center text-[8px] font-bold text-white`}
-                        style={{ background: isClientMessage ? "#C8963C" : "var(--portal-brand)" }}>
-                        {u.author_initials}
-                      </div>
-                      <div>
-                        <p className="text-[12px] leading-relaxed" style={{ color: "var(--portal-text-primary)" }}>{u.text}</p>
-                        <p className="mt-0.5 text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>
-                          {u.author}
-                          <span
-                            className="ml-1.5 rounded px-1 py-0.5 text-[9px] font-semibold align-middle"
-                            style={{
-                              background: isClientMessage ? "rgba(200,150,60,0.16)" : "rgba(120,120,128,0.16)",
-                              color: isClientMessage ? "#C8963C" : "var(--portal-text-secondary)",
-                            }}
-                          >
-                            {isClientMessage ? "You" : agencyLabel}
-                          </span>
-                          {" · "}{relativeTime(u.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-[12px] text-center py-4" style={{ color: "var(--portal-text-muted)" }}>No updates yet. Be the first to leave feedback.</p>
-            )}
-          </div>
-        </div>
-
-          {/* Product info */}
-          <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-            <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--portal-text-muted)" }}>Product details</p>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                ["Category", product.category],
-                ["MOQ", product.moq != null ? product.moq.toLocaleString() + " units" : "TBC"],
-                ["Order qty", product.order_qty ? product.order_qty.toLocaleString() + " units" : "TBC"],
-                ["Lead time", product.lead_time_days != null ? `${product.lead_time_days} days` : "TBC"],
-              ].map(([k, v]) => (
-                <div key={k} className="rounded-lg p-3" style={{ background: "var(--portal-surface-raised)" }}>
-                  <p className="text-[10px] mb-0.5" style={{ color: "var(--portal-text-muted)" }}>{k}</p>
-                  <p className="text-[13px] font-medium" style={{ color: "var(--portal-text-primary)" }}>{v}</p>
-                </div>
-              ))}
-            </div>
-            {product.colorways.length > 0 && (
-              <div className="mt-3">
-                <p className="text-[10px] mb-2" style={{ color: "var(--portal-text-muted)" }}>Colourways</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {product.colorways.map((c) => (
-                    <span key={c} className="rounded-full px-2.5 py-1 text-[11px]" style={{ border: "1px solid var(--portal-border)", color: "var(--portal-text-secondary)", background: "var(--portal-surface)" }}>{c}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Milestone timeline */}
-          {sorted.length > 0 && (
-            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--portal-text-muted)" }}>Timeline</p>
-              <div className="flex flex-col gap-0">
-                {sorted.map((m, i) => {
-                  const done = !!m.completed_at;
-                  return (
-                    <div key={m.id} className="flex items-start gap-3">
-                      <div className="flex flex-col items-center">
-                        <div className={`mt-0.5 h-4 w-4 shrink-0 rounded-full flex items-center justify-center ${done ? "bg-emerald-500" : new Date(m.due_date) < now ? "bg-red-400" : "border-2 border-[#C8963C]"}`}
-                          style={!done && new Date(m.due_date) >= now ? { background: "var(--portal-surface)" } : {}}>
-                          {done && <CheckCircle2 size={10} className="text-white" />}
-                        </div>
-                        {i < sorted.length - 1 && <div className="w-px flex-1 min-h-[20px] mt-0.5" style={{ background: "var(--portal-border)" }} />}
-                      </div>
-                      <div className="pb-4">
-                        <p className={`text-[12px] font-medium ${done ? "line-through" : ""}`} style={{ color: done ? "var(--portal-text-muted)" : "var(--portal-text-primary)" }}>{m.title}</p>
-                        <p className="text-[11px] mt-0.5" style={{ color: "var(--portal-text-muted)" }}>
-                          {new Date(m.due_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Files */}
-          {productFiles.length > 0 && (
-            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--portal-text-muted)" }}>Files & documents</p>
-              {productFiles.map((f) => (
-                <div key={f.id} className="flex items-center gap-2.5 py-2 last:border-0" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-                  <FileText size={13} className="shrink-0" style={{ color: "var(--portal-text-muted)" }} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[12px] font-medium truncate" style={{ color: "var(--portal-text-primary)" }}>{f.filename}</p>
-                    <p className="text-[11px]" style={{ color: "var(--portal-text-muted)" }}>{f.source === "agency" ? "Shared by agency" : "Your upload"}</p>
-                  </div>
-                  <button className="shrink-0 text-[11px]" style={{ color: "#0066CC" }}>Download</button>
-                </div>
-              ))}
-            </div>
-          )}
-
-        {/* Sample approval CTA */}
-        {stage === "sampling" && (
-          <div className="px-6 py-4" style={{ borderTop: "1px solid var(--portal-border-subtle)" }}>
-            <button
-              onClick={handleApproveSample}
-              disabled={approving}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C8963C] py-3 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-60 transition-opacity"
-            >
-              <CheckCircle2 size={14} strokeWidth={2.5} />
-              {approving ? "Approving…" : "Approve Sample"}
-            </button>
-            {approveError && (
-              <p className="mt-2 text-[11px] text-red-500">{approveError}</p>
-            )}
-          </div>
-        )}
-        {stage === "approved" && product.stage === "sampling" && (
-          <div className="px-6 py-3 flex items-center justify-center gap-2 text-[12px] font-medium text-emerald-700"
-            style={{ borderTop: "1px solid var(--portal-border-subtle)", background: "rgba(16,185,129,0.06)" }}
-          >
-            <CheckCircle2 size={13} /> Sample approved · the agency has been notified
-          </div>
-        )}
-    </div>
-
-    {lightboxIdx !== null && (
-      <Lightbox items={media} startIndex={lightboxIdx} onClose={() => setLightboxIdx(null)} />
-    )}
-    </>
   );
 }
 
@@ -1825,27 +1259,17 @@ function usePortalVisitTracker(clientId: string, tab: Tab, enabled: boolean) {
   }, [clientId, tab, enabled]);
 }
 
-function CollectionBody({ view, projects, onSelect, exportName }: {
-  view: CollectionView;
-  projects: PortalProject[];
-  onSelect: (p: PortalProduct) => void;
-  exportName?: string;
-}) {
-  if (view === "table") return <TableView projects={projects} onSelect={onSelect} exportName={exportName} />;
-  if (view === "kanban") return <KanbanView projects={projects} onSelect={onSelect} />;
-  if (view === "timeline") return <TimelineView projects={projects} onSelect={onSelect} />;
-  return <GalleryView projects={projects} onSelect={onSelect} />;
-}
-
 // ── Main portal ──────────────────────────────────────────────
 export function PortalClient({ client, locked, projects, contracts, files, agencySettings, isAgency, canChangeStage, savedInvoices, techpacks }: Props) {
   const [route, setRoute] = useState<PortalRoute>("overview");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [view, setView] = useState<CollectionView>("gallery");
+  const [tab, setTab] = useState<CollectionTab>("gallery");
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<PortalProduct | null>(null);
   const [openInvoiceRound, setOpenInvoiceRound] = useState<number | null>(null);
   const { dark, toggle } = usePortalTheme();
-  const [rightOpen, toggleRight] = useRightRail();
+  const roomForPreview = useRoomForPreview();
+  const [sidebarOpen, toggleSidebar] = useSidebar();
 
   usePortalVisitTracker(client.id, route as Tab, !locked && !isAgency);
 
@@ -1895,17 +1319,24 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
 
   if (locked) return <PortalGate client={client} agencySettings={agencySettings} />;
 
-  // Only the product view still has a rail. Overview and Approvals carry
-  // their own second column inside the page, where the handoff puts
-  // Updates, Coming up and Dates, so the floating rail would be a third
-  // column holding a copy of the second.
-  const hasRail = Boolean(selectedProduct);
 
+  // Landing on Collections without having picked one used to show
+  // every style from every collection under the heading "All
+  // collections", which is not a collection and has no season, no
+  // dates and no status to put in the header.
+  const openProject =
+    projects.find((p) => p.id === selectedProjectId) ??
+    [...projects].sort((a, b) => b.products.length - a.products.length)[0] ??
+    null;
 
-  const visibleProjects =
-    route === "projects" && selectedProjectId
-      ? projects.filter((p) => p.id === selectedProjectId)
-      : projects;
+  const previewProducts = openProject?.products ?? [];
+  const previewIndex = previewProducts.findIndex((p) => p.id === previewId);
+  const previewProduct = previewIndex >= 0 ? previewProducts[previewIndex] : null;
+
+  const openStyle = (product: PortalProduct) => {
+    if (roomForPreview) setPreviewId(product.id);
+    else setSelectedProduct(product);
+  };
 
   const ROUTE_TITLE: Record<PortalRoute, string> = {
     overview: "Overview",
@@ -1945,14 +1376,14 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
       {/* breadcrumb — dropped on a phone, where the tab bar already names the route */}
       <span className="hidden shrink-0 text-[13px] sm:inline" style={{ color: "var(--label-3)" }}>/</span>
       <span className="hidden shrink-0 truncate text-[13px] sm:inline" style={{ color: "var(--label-2)" }}>
-        {ROUTE_TITLE[route]}
+        {/* On a collection or a style the crumb names the collection, not
+            the word "Collections" — the sidebar already says which section
+            you are in, and the crumb is the only place the collection's
+            name appears in the chrome. */}
+        {(route === "projects" || selectedProduct) && openProject
+          ? openProject.name
+          : ROUTE_TITLE[route]}
       </span>
-
-      {!selectedProduct && route === "projects" && (
-        <div className="ml-2 hidden md:block">
-          <Segmented options={COLLECTION_VIEWS} value={view} onChange={setView} />
-        </div>
-      )}
 
       <div className="min-w-0 flex-1" />
 
@@ -1970,7 +1401,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
       >
         {dark ? <SunIcon size={15} strokeWidth={1.6} /> : <MoonIcon size={15} strokeWidth={1.6} />}
       </button>
-      {hasRail && <RightRailToggle open={rightOpen} onToggle={toggleRight} />}
+      <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
     </>
   );
 
@@ -2025,56 +1456,16 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
       attentionCount={approvals.length}
       agencySettings={agencySettings}
       onSelectProject={(id) => { setSelectedProduct(null); setSelectedProjectId(id); }}
-      selectedProjectId={selectedProjectId}
+      selectedProjectId={selectedProduct ? null : selectedProjectId}
     />
   );
-
-  const productActivity = selectedProduct
-    ? selectedProduct.updates.slice().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    : [];
-
-  const right = selectedProduct ? (
-    <>
-      {isAgency && canChangeStage && (
-        <RailSection title="Move this product">
-          <div className="mac-card p-3">
-            <StageSelector
-              key={selectedProduct.id}
-              productId={selectedProduct.id}
-              stage={selectedProduct.stage}
-              canChange
-              needsDesign={selectedProduct.needs_design}
-              needsTechpack={selectedProduct.needs_techpack}
-            />
-          </div>
-        </RailSection>
-      )}
-      <CostingInspector key={selectedProduct.id} product={selectedProduct} />
-      <SampleTimeline product={selectedProduct} />
-      <RailSection title="Activity">
-        {productActivity.length === 0 ? (
-          <p className="text-[12px]" style={{ color: "var(--label-3)" }}>No activity yet.</p>
-        ) : (
-          <div className="flex flex-col gap-2.5">
-            {productActivity.slice(0, 8).map((u) => (
-              <div key={u.id}>
-                <p className="text-[12px] leading-snug" style={{ color: "var(--label)" }}>{u.text}</p>
-                <p className="mt-0.5 text-[11px]" style={{ color: "var(--label-3)" }}>{u.author} · {relativeTime(u.created_at)}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </RailSection>
-    </>
-  ) : null;
 
   return (
     <>
       <PortalShell
         topbar={topbar}
         left={left}
-        right={hasRail ? right : undefined}
-        rightOpen={hasRail && rightOpen}
+        sidebarOpen={sidebarOpen}
         tabbar={
           <MobileTabBar
             route={route}
@@ -2088,17 +1479,35 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         }
       >
         {selectedProduct && (
-          <ProductDetailView
+          <ProductPage
             // Remount per product. This component seeds media, updates, stage
             // and more from props, and React only runs a useState initialiser
             // on mount — without a key, switching products in the left rail
             // kept the previous product's photos, notes and stage on screen.
             key={selectedProduct.id}
             product={selectedProduct}
-            files={files}
+            siblings={siblings}
+            collectionName={
+              projects.find((p) => p.products.some((x) => x.id === selectedProduct.id))?.name ??
+              "this collection"
+            }
             client={client}
-            agencyLabel={agencySettings.site_title || "Us"}
-            onClose={() => setSelectedProduct(null)}
+            agencyLabel={agencySettings.site_title || "us"}
+            files={files}
+            packs={techpacks}
+            stageSelector={
+              isAgency && canChangeStage ? (
+                <StageSelector
+                  key={selectedProduct.id}
+                  productId={selectedProduct.id}
+                  stage={selectedProduct.stage}
+                  canChange
+                  needsDesign={selectedProduct.needs_design}
+                  needsTechpack={selectedProduct.needs_techpack}
+                />
+              ) : undefined
+            }
+            onOpenSibling={setSelectedProduct}
           />
         )}
 
@@ -2131,17 +1540,33 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         )}
 
         {!selectedProduct && route === "projects" && (
-          <div className="flex flex-col gap-4">
-            <h2 className="text-[17px] font-semibold tight" style={{ color: "var(--label)" }}>
-              {projects.find((p) => p.id === selectedProjectId)?.name ?? "All collections"}
-            </h2>
-            <CollectionBody
-              view={view}
-              projects={visibleProjects}
-              onSelect={setSelectedProduct}
-              exportName={projects.find((p) => p.id === selectedProjectId)?.name ?? client.name}
+          openProject ? (
+            <Collection
+              project={openProject}
+              tab={tab}
+              onTab={setTab}
+              onSelect={openStyle}
+              files={files}
+              filesPane={(scoped) => (
+                <FilesSection
+                  files={scoped}
+                  packs={techpacks.filter((pk) =>
+                    openProject.products.some((pd) => pd.id === pk.product_id),
+                  )}
+                  clientId={client.id}
+                  products={openProject.products.map((pd) => ({
+                    id: pd.id,
+                    name: pd.name,
+                    collection: openProject.name,
+                  }))}
+                />
+              )}
             />
-          </div>
+          ) : (
+            <p className="text-[13px]" style={{ color: "var(--label-2)" }}>
+              No collections yet.
+            </p>
+          )
         )}
 
         {!selectedProduct && route === "files" && (
@@ -2174,6 +1599,24 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         {!selectedProduct && route === "references" && <ReferencesTab client={client} projects={projects} />}
       </PortalShell>
 
+      {previewProduct && !selectedProduct && (
+        <ProductPreview
+          product={previewProduct}
+          index={previewIndex}
+          total={previewProducts.length}
+          onPrev={() =>
+            setPreviewId(
+              previewProducts[(previewIndex - 1 + previewProducts.length) % previewProducts.length].id,
+            )
+          }
+          onNext={() =>
+            setPreviewId(previewProducts[(previewIndex + 1) % previewProducts.length].id)
+          }
+          onClose={() => setPreviewId(null)}
+          onOpen={() => { setSelectedProduct(previewProduct); setPreviewId(null); }}
+          onComment={() => { setSelectedProduct(previewProduct); setPreviewId(null); }}
+        />
+      )}
     </>
   );
 }

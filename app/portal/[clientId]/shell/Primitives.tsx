@@ -24,19 +24,25 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 
 export function PageHead({
   title,
+  badges,
   sub,
   actions,
 }: {
   title: string;
+  /** Chips that qualify the title — a season, a status. Inline with it. */
+  badges?: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-[24px] font-semibold tighter" style={{ color: "var(--label)" }}>
-          {title}
-        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-[24px] font-semibold tighter" style={{ color: "var(--label)" }}>
+            {title}
+          </h1>
+          {badges}
+        </div>
         {sub ? (
           <p className="mt-1 text-[13px]" style={{ color: "var(--label-2)" }}>
             {sub}
@@ -358,41 +364,56 @@ export function StageBar({
   dates?: Record<string, string | undefined>;
 }) {
   const steps = stageSteps(product);
+  const at = steps.findIndex((s) => s.current);
   return (
-    <div
-      className="grid gap-1.5"
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-    >
-      {steps.map((s) => (
-        <div key={s.id} className="min-w-0">
-          <span
-            aria-hidden="true"
-            className="block h-[3px] w-full rounded-full"
-            style={{
-              background: s.done || s.current ? "var(--accent)" : "var(--fill)",
-              opacity: s.current ? 0.45 : 1,
-              boxShadow: s.current ? "0 0 0 1px var(--accent)" : undefined,
-            }}
-          />
-          {labelled ? (
-            <>
-              <p
-                className="mt-2 truncate text-center text-[11.5px] font-medium"
-                style={{ color: s.current ? "var(--accent)" : "var(--label-2)" }}
-              >
-                {s.label}
-              </p>
-              <p
-                className="mt-0.5 truncate text-center text-[11px]"
-                style={{ color: "var(--label-3)" }}
-              >
-                {dates?.[s.id] ?? (s.done ? "Done" : "")}
-              </p>
-            </>
-          ) : null}
-        </div>
-      ))}
-    </div>
+    <>
+      <div
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+      >
+        {steps.map((s) => (
+          <div key={s.id} className="min-w-0">
+            <span
+              aria-hidden="true"
+              className="block h-[3px] w-full rounded-full"
+              style={{
+                background: s.done || s.current ? "var(--accent)" : "var(--fill)",
+                opacity: s.current ? 0.45 : 1,
+                boxShadow: s.current ? "0 0 0 1px var(--accent)" : undefined,
+              }}
+            />
+            {/* Seven words do not fit across a phone. They truncate to
+                "Revi…" twice over, which is worse than no label at all,
+                so below sm the bar carries the line underneath instead. */}
+            {labelled ? (
+              <div className="hidden sm:block">
+                <p
+                  className="mt-2 truncate text-center text-[11.5px] font-medium"
+                  style={{ color: s.current ? "var(--accent)" : "var(--label-2)" }}
+                >
+                  {s.label}
+                </p>
+                <p
+                  className="mt-0.5 truncate text-center text-[11px]"
+                  style={{ color: "var(--label-3)" }}
+                >
+                  {dates?.[s.id] ?? (s.done ? "Done" : "")}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      {labelled && at >= 0 ? (
+        <p className="mt-2 text-[12px] sm:hidden" style={{ color: "var(--label-2)" }}>
+          <span style={{ color: "var(--accent)" }}>{steps[at].label}</span>
+          <span style={{ color: "var(--label-3)" }}>
+            {" "}· step {at + 1} of {steps.length}
+            {dates?.[steps[at].id] ? ` · ${dates[steps[at].id]}` : ""}
+          </span>
+        </p>
+      ) : null}
+    </>
   );
 }
 

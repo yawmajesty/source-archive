@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RailSection } from "./PortalShell";
+import { Card } from "./Primitives";
 import type { PortalProduct } from "../page";
 
 // ─────────────────────────────────────────────────────────────
@@ -74,13 +74,13 @@ export function CostingInspector({ product }: { product: PortalProduct }) {
 
   return (
     <>
-      <RailSection title="Costing">
+      <Card title="Work out your margin">
         {unitCost === 0 ? (
           <p className="text-[12px]" style={{ color: "var(--label-3)" }}>
-            No price yet. Figures appear once we've quoted this style.
+            No price yet. Figures appear once we&apos;ve quoted this style.
           </p>
         ) : (
-          <div className="mac-card p-3">
+          <div>
             <Figure label="Unit cost" value={money(unitCost)} />
             <NumberField label="Retail price" value={retail} onChange={setRetail} prefix="$" />
             <NumberField label="Quantity" value={qty} onChange={setQty} />
@@ -100,10 +100,10 @@ export function CostingInspector({ product }: { product: PortalProduct }) {
             )}
           </div>
         )}
-      </RailSection>
+      </Card>
 
       {product.price_tiers?.length > 0 && (
-        <RailSection title="Price breaks">
+        <Card title="Price breaks">
           <div className="flex flex-col gap-1">
             {product.price_tiers.map((t) => (
               <button
@@ -117,7 +117,7 @@ export function CostingInspector({ product }: { product: PortalProduct }) {
               </button>
             ))}
           </div>
-        </RailSection>
+        </Card>
       )}
     </>
   );
@@ -126,7 +126,7 @@ export function CostingInspector({ product }: { product: PortalProduct }) {
 export function SampleTimeline({ product }: { product: PortalProduct }) {
   const rounds = Array.from({ length: Math.max(product.sample_round, 1) }, (_, i) => i + 1);
   return (
-    <RailSection title="Sample rounds">
+    <Card title="Sample rounds">
       <div className="flex flex-col gap-1.5">
         {rounds.map((r) => {
           const current = r === product.sample_round;
@@ -153,6 +153,6 @@ export function SampleTimeline({ product }: { product: PortalProduct }) {
           </p>
         )}
       </div>
-    </RailSection>
+    </Card>
   );
 }

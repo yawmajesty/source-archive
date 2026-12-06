@@ -8,21 +8,18 @@ import type { PortalProduct, PortalProject } from "../page";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 
 // ─────────────────────────────────────────────────────────────
-// Four views of the same collection. One dataset, four mental modes:
+// Views of the same collection. One dataset, four mental modes:
 //   Gallery  — "see my collection"    (the line-sheet moment)
 //   Table    — "check my numbers"     (the spreadsheet they keep in Excel)
 //   Kanban   — "move my work"         (lifecycle stages)
 //   Timeline — "will I hit my date"   (dates, backwards from delivery)
+//
+// Gallery is not here: it is a grid of the shared ProductCard and
+// nothing else, so screens/Collection.tsx draws it directly rather
+// than keeping a second card in this file.
 // ─────────────────────────────────────────────────────────────
 
 export type CollectionView = "gallery" | "table" | "kanban" | "timeline";
-
-export const COLLECTION_VIEWS: { id: CollectionView; label: string }[] = [
-  { id: "gallery",  label: "Gallery" },
-  { id: "table",    label: "Table" },
-  { id: "kanban",   label: "Kanban" },
-  { id: "timeline", label: "Timeline" },
-];
 
 /**
  * The stage track shown to clients, taken from lib/stages.ts rather than
@@ -46,53 +43,6 @@ const STAGES: { id: string; label: string; hint?: string }[] = PRODUCT_STAGES.ma
 
 const money = (n: number | null) =>
   n == null ? "—" : n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-
-/**
- * Where a product has got to, at a glance.
- *
- * Seven segments, one per stage: the ones behind you fill in, the one you're
- * on breathes. It turns "sampling" from a word into visible progress, which is
- * the thing a brand actually wants to know when they open the portal.
- */
-function StageProgress({ stage }: { stage: string }) {
-  const idx = STAGES.findIndex((s) => s.id === stage);
-  const current = STAGES[idx];
-  const done = idx >= STAGES.length - 1;
-
-  return (
-    <div className="mt-2">
-      <div className="flex items-center gap-1" aria-label={`Stage: ${current?.label ?? stage}`}>
-        {STAGES.map((s, i) => {
-          const passed = idx >= 0 && i < idx;
-          const isCurrent = i === idx;
-          return (
-            <span
-              key={s.id}
-              className={`h-[3px] flex-1 rounded-full transition-all duration-500 ${isCurrent ? "stage-pulse" : ""}`}
-              style={{
-                background: passed || isCurrent ? STAGE_TINT[s.id] ?? "var(--accent)" : "var(--fill)",
-                opacity: passed ? 0.55 : isCurrent ? 1 : 1,
-              }}
-            />
-          );
-        })}
-      </div>
-      <p className="mt-1.5 flex items-center gap-1.5 text-[11px]" style={{ color: "var(--label-2)" }}>
-        <span
-          className="inline-block h-[6px] w-[6px] rounded-full"
-          style={{ background: STAGE_TINT[stage] ?? "var(--accent)" }}
-        />
-        {current?.label ?? stage}
-        {!done && idx >= 0 && (
-          <span className="tnum" style={{ color: "var(--label-3)" }}>
-            · {idx + 1} of {STAGES.length}
-          </span>
-        )}
-        {done && <span style={{ color: "var(--green)" }}>· done</span>}
-      </p>
-    </div>
-  );
-}
 
 // The stage ramp, from lib/stage-tints.ts — the one place it is defined.
 // The portal used to carry a fifth copy of this map with a purple brief,
@@ -155,42 +105,6 @@ function exportCsv(projects: PortalProject[], filenameHint: string) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-}
-
-// ── Gallery ──────────────────────────────────────────────────
-
-export function GalleryView({ projects, onSelect }: {
-  projects: PortalProject[]; onSelect: (p: PortalProduct) => void;
-}) {
-  const products = productsOf(projects);
-  if (!products.length) return <Empty text="No products in this collection yet." />;
-
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-      {products.map((p) => (
-        <button key={p.id} onClick={() => onSelect(p)} className="mac-card mac-card-hover block w-full min-w-0 overflow-hidden text-left">
-          {/* Contained, not cropped. A technical flat is wide and mostly
-              white, so a 4:5 crop of one shows a sleeve and nothing
-              that identifies the garment. The tile keeps its shape so
-              the grid stays even; the drawing sits inside it whole. */}
-          <div className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden" style={{ background: "var(--fill)" }}>
-            {p.images?.[0] ? (
-              <img loading="lazy" decoding="async" src={sizedImage(p.images[0], 400)} alt={p.name} className="max-h-full max-w-full object-contain" />
-            ) : (
-              <div className="flex h-full items-center justify-center text-[11px]" style={{ color: "var(--label-3)" }}>
-                No photo
-              </div>
-            )}
-          </div>
-          <div className="w-full min-w-0 overflow-hidden p-3">
-            <p className="truncate text-[13px] font-medium tight" style={{ color: "var(--label)" }}>{p.name}</p>
-            <p className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--label-2)" }}>{p.category}</p>
-            <StageProgress stage={p.stage} />
-          </div>
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // ── Table ────────────────────────────────────────────────────

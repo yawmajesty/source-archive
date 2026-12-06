@@ -590,7 +590,7 @@
 
 .portal-app {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr) 340px;
+  grid-template-columns: 264px minmax(0, 1fr);
   grid-template-rows: 52px minmax(0, 1fr);
   gap: 10px;
   padding: 10px;
@@ -599,40 +599,39 @@
   overflow: hidden;
   background: var(--canvas);
 }
-/* A closed rail is a track that is not there at all, rather than a zero
-   width one — otherwise the grid gap leaves a strip of dead canvas down
-   the right of every page. */
-.portal-app[data-right="closed"] { grid-template-columns: 264px minmax(0, 1fr); }
-.portal-app[data-left="icons"]   { grid-template-columns: 60px minmax(0, 1fr) 340px; }
-.portal-app[data-left="icons"][data-right="closed"] { grid-template-columns: 60px minmax(0, 1fr); }
+
+/* The sidebar collapses to an icon rail rather than to nothing, so the
+   toggle never leaves someone on a page with no way out of it. */
+.portal-app[data-left="icons"] { grid-template-columns: 60px minmax(0, 1fr); }
+.portal-app[data-left="icons"] .rail-label { display: none; }
+.portal-app[data-left="icons"] .mac-nav-group { display: none; }
+.portal-app[data-left="icons"] .mac-nav-item { justify-content: center; padding: 6px; }
 
 .portal-topbar { grid-column: 1 / -1; grid-row: 1; min-width: 0; overflow: hidden; }
 .portal-left   { grid-column: 1; grid-row: 2; overflow-y: auto; overflow-x: hidden; }
 .portal-center { grid-column: 2; grid-row: 2; overflow-y: auto; overflow-x: hidden; min-width: 0; }
-.portal-right  { grid-column: 3; grid-row: 2; overflow-y: auto; overflow-x: hidden; min-width: 0; }
-.portal-app[data-right="closed"] .portal-right { display: none; }
 
 .portal-center-inner { max-width: 1180px; margin: 0 auto; width: 100%; }
 
-/* 980–1179: right rail becomes a toggle only */
-@media (max-width: 1179px) {
-  .portal-app { grid-template-columns: 264px minmax(0, 1fr); }
-  .portal-app .portal-right { display: none; }
-  .portal-app[data-right="open"] { grid-template-columns: 264px minmax(0, 1fr) 340px; }
-  .portal-app[data-right="open"] .portal-right { display: block; }
-}
+/* There was a third zone here, and a data-right attribute driving four
+   more grid rules. Every screen carries its own second column now, so
+   the rail had nothing left to hold. Its rules outlived it by one
+   commit and broke the phone layout while they did: a media query adds
+   no specificity, so `.portal-app[data-left="icons"]` out-ranked the
+   mobile rule below and kept a 60px sidebar track on a screen where
+   the sidebar is not drawn at all. Every width-specific rule from here
+   down therefore repeats the attribute selectors it needs to beat. */
 
-/* 720–979: left rail collapses to an icon rail */
+/* 720–979: the sidebar is an icon rail whether or not you asked. */
 @media (max-width: 979px) {
   .portal-app,
-  .portal-app[data-right="closed"] { grid-template-columns: 60px minmax(0, 1fr); }
-  .portal-app[data-right="open"] { grid-template-columns: 60px minmax(0, 1fr) 320px; }
-  .portal-left .rail-label { display: none; }
-  .mac-nav-group { display: none; }
-  .mac-nav-item { justify-content: center; padding: 6px; }
+  .portal-app[data-left="icons"] { grid-template-columns: 60px minmax(0, 1fr); }
+  .portal-app .rail-label { display: none; }
+  .portal-app .mac-nav-group { display: none; }
+  .portal-app .mac-nav-item { justify-content: center; padding: 6px; }
 }
 
-/* <720: bottom tab bar, rails become sheets */
+/* <720: no sidebar, a bottom tab bar instead. */
 /* Declared BEFORE the mobile query on purpose. It used to sit after it
    with the same specificity, so the later rule won the cascade and the
    bottom tab bar was hidden at every width — including the one it exists
@@ -641,24 +640,12 @@
 
 @media (max-width: 719px) {
   .portal-app,
-  .portal-app[data-right="closed"],
-  .portal-app[data-right="open"] {
+  .portal-app[data-left="icons"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 52px minmax(0, 1fr) 56px;
   }
   .portal-left { display: none; }
   .portal-center { grid-column: 1; grid-row: 2; }
-  /* On a phone the rail is a sheet over the page, so it has to be
-     opaque — glass over the product grid is unreadable. */
-  .portal-app[data-right="open"] .portal-right {
-    display: block;
-    position: fixed;
-    inset: 72px 10px 72px 10px;
-    z-index: 40;
-    background: var(--sa-window);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
   .portal-tabbar { display: flex; }
 }
 
