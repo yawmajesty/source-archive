@@ -23,6 +23,7 @@ import {
   StageBar,
   StatTile,
 } from "@/components/dashboard/Primitives";
+import { Toolbar } from "@/components/surface";
 
 /**
  * The agency dashboard.
@@ -87,38 +88,91 @@ export function AgencyDashboard({
       ? "Nothing waiting on you."
       : `${groups.today.length} to deal with today · ${data.work.total} styles in flight`;
 
+  const todayRows = groups.today;
+  const todayShown = showAll.today ? todayRows : todayRows.slice(0, ROWS_PER_GROUP);
+
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-[var(--sa-bg)]">
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 px-4 py-5 pb-24 sm:px-6 md:pb-8">
-        {/* 1 — header and dump bar */}
-        <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-[19px] leading-tight font-semibold text-[var(--sa-text-primary)]">
-              Command Centre
-            </h1>
-            <p className="truncate text-[12.5px] text-[var(--sa-text-tertiary)]">{status}</p>
-          </div>
-          <div className="w-full md:max-w-[420px]">
+      <Toolbar
+        crumbs={[{ label: "Command Centre" }]}
+        actions={
+          <div className="w-[190px] sm:w-[300px] lg:w-[380px]">
             <DumpBar />
           </div>
+        }
+      />
+
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 px-4 pt-4 pb-24 sm:px-6 md:pb-8">
+        {/* 1 — title block */}
+        <header className="min-w-0">
+          <h1 className="text-[22px] leading-tight font-semibold text-[var(--sa-text-primary)]">
+            Command Centre
+          </h1>
+          <p className="truncate text-[12.5px] text-[var(--sa-text-tertiary)]">{status}</p>
         </header>
 
-        {/* 2 — the line */}
-        {data.seesMoney && data.money.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            {data.money.map((tile, i) => (
-              <div
-                key={tile.key}
-                // Five tiles never divide evenly into two columns. The
-                // last one takes the full width rather than sitting
-                // half-empty beside a gap.
-                className={cn(i === 4 && "col-span-2 md:col-span-1")}
-              >
-                <StatTile tile={tile} />
-              </div>
-            ))}
-          </div>
-        )}
+        {/*
+          2 — the hero row: the money on the left, what needs you today
+          on the right.
+
+          The handoff's home screens all open this way, and it fixes the
+          real problem with the old order: "to deal with today" was the
+          fifth panel down, below a stage bar and a board of cards, so
+          the one list that is actually a to-do list was the last thing
+          you reached. It is now beside the money, above the fold.
+        */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          {data.seesMoney && data.money.length > 0 && (
+            <div className="grid auto-rows-min grid-cols-2 content-start gap-3 xl:grid-cols-3">
+              {data.money.map((tile, i) => (
+                <div
+                  key={tile.key}
+                  // Five tiles never divide evenly into two or three
+                  // columns. The last one takes the full width rather
+                  // than sitting half-empty beside a gap.
+                  className={cn(i === 4 && "col-span-2 xl:col-span-1")}
+                >
+                  <StatTile tile={tile} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Panel className="flex flex-col">
+            <PanelHeader
+              title={GROUP_META.today.label}
+              count={todayRows.length}
+              hint={GROUP_META.today.hint}
+            />
+            {todayRows.length === 0 ? (
+              <EmptyLine>Nothing here. That is the good outcome.</EmptyLine>
+            ) : (
+              <>
+                <div className="border-t border-[var(--sa-border)]">
+                  {todayShown.map(({ kind, item }) => (
+                    <ActionRow
+                      key={`${kind}-${item.id}`}
+                      title={item.title}
+                      subtitle={item.subtitle ?? QUEUE_META[kind as keyof typeof QUEUE_META]?.label}
+                      age={item.age}
+                      urgency={item.urgency}
+                      href={item.href}
+                    />
+                  ))}
+                </div>
+                {todayRows.length > ROWS_PER_GROUP && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll((s) => ({ ...s, today: !s.today }))}
+                    className="w-full border-t border-[var(--sa-border)] py-2 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]"
+                  >
+                    {showAll.today ? "Show fewer" : `Show all ${todayRows.length}`}
+                  </button>
+                )}
+              </>
+            )}
+          </Panel>
+        </div>
 
         {/* 3 — where the work is */}
         <Panel>
@@ -191,10 +245,11 @@ export function AgencyDashboard({
           </Panel>
         )}
 
-        {/* 5 — everything else, by when rather than by what */}
-        {(["today", "week", "drifting"] as WhenGroup[]).map((key) => {
+        {/* 5 — everything else, by when rather than by what. Today is in
+            the hero above, so it is not repeated here. */}
+        {(["week", "drifting"] as WhenGroup[]).map((key) => {
           const rows = groups[key];
-          if (rows.length === 0 && key !== "today") return null;
+          if (rows.length === 0) return null;
           const expanded = openGroup[key];
           const shown = showAll[key] ? rows : rows.slice(0, ROWS_PER_GROUP);
 
