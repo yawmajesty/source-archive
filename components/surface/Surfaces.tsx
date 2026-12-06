@@ -228,10 +228,13 @@ export function ActionRow({
 export function Toolbar({
   back,
   crumbs,
+  count,
   actions,
 }: {
   back?: string;
   crumbs: Array<{ label: string; href?: string }>;
+  /** Sits with the last crumb and never wraps away from it. */
+  count?: number | string | null;
   actions?: React.ReactNode;
 }) {
   return (
@@ -259,6 +262,11 @@ export function Toolbar({
                 </Link>
               ) : (
                 <span className="truncate font-semibold text-[var(--sa-text-primary)]">{c.label}</span>
+              )}
+              {i === crumbs.length - 1 && count !== undefined && count !== null && (
+                <span className="sa-nums shrink-0 text-[12px] text-[var(--sa-text-tertiary)]">
+                  {count}
+                </span>
               )}
             </span>
           ))}

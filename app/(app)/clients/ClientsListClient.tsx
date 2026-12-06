@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, ExternalLink, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { Button, Chip, Toolbar } from "@/components/surface";
 import { InlineClientName } from "@/components/clients/InlineClientName";
 import { SharePortalModal } from "./SharePortalModal";
 import { createClient as createClientAction, createProjectForClient, deleteClientCascade } from "./actions";
@@ -13,11 +13,14 @@ import type { Client, Project, Product } from "@/lib/data";
 
 interface Props { clients: Client[]; projects: Project[]; products: Product[] }
 
-const STATUS_COLORS: Record<Client["status"], string> = {
-  active:     "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400",
-  onboarding: "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400",
-  paused:     "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400",
-  inactive:   "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400",
+// Amber is out under the handoff, and emerald was never a token. A
+// client's status is a state, not an alarm: active is the success
+// green, onboarding is the brand blue, and dormant is simply quiet.
+const STATUS_TONE: Record<Client["status"], "neutral" | "good" | "info"> = {
+  active: "good",
+  onboarding: "info",
+  paused: "neutral",
+  inactive: "neutral",
 };
 
 function AddClientModal({ onClose }: { onClose: () => void }) {
@@ -31,8 +34,8 @@ function AddClientModal({ onClose }: { onClose: () => void }) {
   const countryRef = useRef<HTMLInputElement>(null);
   const statusRef = useRef<HTMLSelectElement>(null);
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
-  const labelCls = "block text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-1";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const labelCls = "block text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--sa-text-tertiary)] mb-1";
 
   async function handleSave() {
     const name = nameRef.current?.value.trim();
@@ -58,11 +61,11 @@ function AddClientModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]">
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md rounded-2xl bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-xl p-6"
+        className="w-full max-w-md rounded-[var(--sa-r-dialog)] bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-xl p-6"
       >
         <h2 className="text-[15px] font-semibold text-[var(--sa-text-primary)] mb-4">Add new client</h2>
         <div className="flex flex-col gap-3">
@@ -85,10 +88,10 @@ function AddClientModal({ onClose }: { onClose: () => void }) {
               </select>
             </div>
           </div>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-danger)]">{error}</p>}
           <div className="flex gap-2 pt-1">
-            <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-lg bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 transition-opacity disabled:opacity-60">
+            <button onClick={onClose} className="sa-glass-btn h-[34px] flex-1 rounded-full text-[13px] font-medium text-[var(--sa-text-primary)] transition-colors hover:bg-[var(--sa-hover)]">Cancel</button>
+            <button onClick={handleSave} disabled={saving} className="h-[34px] flex-1 rounded-full bg-[var(--sa-accent)] text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40">
               {saving ? "Saving…" : "Add Client"}
             </button>
           </div>
@@ -108,8 +111,8 @@ function AddProjectModal({ clientId, onClose }: { clientId: string; onClose: () 
   const targetRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
-  const labelCls = "block text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-1";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const labelCls = "block text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--sa-text-tertiary)] mb-1";
 
   async function handleSave() {
     const name = nameRef.current?.value.trim();
@@ -131,11 +134,11 @@ function AddProjectModal({ clientId, onClose }: { clientId: string; onClose: () 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]">
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md rounded-2xl bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-xl p-6"
+        className="w-full max-w-md rounded-[var(--sa-r-dialog)] bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-xl p-6"
       >
         <h2 className="text-[15px] font-semibold text-[var(--sa-text-primary)] mb-4">Add new collection</h2>
         <div className="flex flex-col gap-3">
@@ -146,10 +149,10 @@ function AddProjectModal({ clientId, onClose }: { clientId: string; onClose: () 
           </div>
           <div><label className={labelCls}>Target completion</label><input ref={targetRef} type="date" className={inputCls} /></div>
           <div><label className={labelCls}>Notes</label><textarea ref={notesRef} className={inputCls + " resize-none"} rows={2} placeholder="Optional notes…" /></div>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-danger)]">{error}</p>}
           <div className="flex gap-2 pt-1">
-            <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-lg bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 transition-opacity disabled:opacity-60">
+            <button onClick={onClose} className="sa-glass-btn h-[34px] flex-1 rounded-full text-[13px] font-medium text-[var(--sa-text-primary)] transition-colors hover:bg-[var(--sa-hover)]">Cancel</button>
+            <button onClick={handleSave} disabled={saving} className="h-[34px] flex-1 rounded-full bg-[var(--sa-accent)] text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40">
               {saving ? "Saving…" : "Add Collection"}
             </button>
           </div>
@@ -181,20 +184,20 @@ function DeleteClientModal({ client, onClose }: { client: Client; onClose: () =>
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.96 }}
-        className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-2xl p-6"
+        className="relative z-10 w-full max-w-sm rounded-[var(--sa-r-dialog)] bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-2xl p-6"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[15px] font-semibold text-[var(--sa-text-primary)]">Delete client?</h2>
-          <button onClick={onClose} className="rounded-lg p-1 hover:bg-[var(--sa-hover)]"><X size={16} className="text-[var(--sa-text-tertiary)]" /></button>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[var(--sa-hover)]"><X size={16} className="text-[var(--sa-text-tertiary)]" /></button>
         </div>
         <p className="text-[13px] text-[var(--sa-text-secondary)] mb-2">
           This will permanently delete <span className="font-semibold text-[var(--sa-text-primary)]">{client.name}</span> and all their collections and products.
         </p>
         <p className="text-[12px] text-[var(--sa-danger)] mb-4">This cannot be undone.</p>
-        {error && <p className="text-[12px] text-red-500 mb-3">{error}</p>}
+        {error && <p className="text-[12px] text-[var(--sa-danger)] mb-3">{error}</p>}
         <div className="flex gap-2">
-          <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
-          <button onClick={handleDelete} disabled={deleting} className="flex-1 rounded-lg bg-[var(--sa-danger)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity">
+          <button onClick={onClose} className="sa-glass-btn h-[34px] flex-1 rounded-full text-[13px] font-medium text-[var(--sa-text-primary)] transition-colors hover:bg-[var(--sa-hover)]">Cancel</button>
+          <button onClick={handleDelete} disabled={deleting} className="h-[34px] flex-1 rounded-full bg-[var(--sa-danger)] text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40">
             {deleting ? "Deleting…" : "Delete"}
           </button>
         </div>
@@ -220,21 +223,21 @@ export function ClientsListClient({ clients, projects, products }: Props) {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex items-center justify-between px-6 py-4 panel-border-b bg-[var(--sa-window)]">
-        <div>
-          <h1 className="text-[15px] font-semibold text-[var(--sa-text-primary)]">Clients</h1>
-          <p className="text-[12px] text-[var(--sa-text-tertiary)]">{clients.length} clients</p>
-        </div>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="flex items-center gap-1.5 rounded-lg bg-[var(--sa-accent)] px-3 py-1.5 text-[12px] font-medium text-white hover:opacity-90 transition-opacity"
-        >
-          <Plus size={13} strokeWidth={2.5} /> Add Client
-        </button>
-      </div>
+    // One scroll container, with the toolbar floating inside it: the
+    // handoff has the page run underneath the bar rather than beside a
+    // fixed header strip.
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--sa-bg)]">
+      <Toolbar
+        crumbs={[{ label: "Clients" }]}
+        count={clients.length}
+        actions={
+          <Button kind="primary" onClick={() => setShowAdd(true)}>
+            <Plus size={13} strokeWidth={2.5} /> Add client
+          </Button>
+        }
+      />
 
-      <div className="flex-1 overflow-y-auto px-6 py-5 bg-[var(--sa-bg)]">
+      <div className="px-4 pt-4 pb-24 sm:px-6 md:pb-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {clients.map((client) => {
             const stats = getStats(client.id);
@@ -243,11 +246,11 @@ export function ClientsListClient({ clients, projects, products }: Props) {
                 key={client.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)] p-5 hover:border-[var(--sa-border-strong)] transition-colors"
+                className="sa-glass rounded-[var(--sa-r-card)] p-5 transition-colors hover:bg-[var(--sa-hover)]"
               >
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--sa-accent)] text-white text-[16px] font-bold">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[var(--sa-accent)] text-[16px] font-bold text-white">
                       {client.logo_initial}
                     </div>
                     <div>
@@ -255,18 +258,18 @@ export function ClientsListClient({ clients, projects, products }: Props) {
                       <p className="text-[11px] text-[var(--sa-text-tertiary)]">{client.industry} · {client.country}</p>
                     </div>
                   </div>
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-medium capitalize", STATUS_COLORS[client.status])}>
+                  <Chip tone={STATUS_TONE[client.status]} className="capitalize">
                     {client.status}
-                  </span>
+                  </Chip>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 mb-4">
-                  <div className="rounded-lg bg-[var(--sa-bg)] p-2.5 text-center">
-                    <p className="font-mono text-[16px] font-semibold text-[var(--sa-text-primary)]">{stats.projects}</p>
+                  <div className="rounded-[var(--sa-r-panel)] bg-[var(--sa-bg)] p-2.5 text-center">
+                    <p className="sa-nums text-[17px] font-semibold text-[var(--sa-text-primary)]">{stats.projects}</p>
                     <p className="text-[10px] text-[var(--sa-text-tertiary)]">Active collections</p>
                   </div>
-                  <div className="rounded-lg bg-[var(--sa-bg)] p-2.5 text-center">
-                    <p className="font-mono text-[16px] font-semibold text-[var(--sa-text-primary)]">{stats.products}</p>
+                  <div className="rounded-[var(--sa-r-panel)] bg-[var(--sa-bg)] p-2.5 text-center">
+                    <p className="sa-nums text-[17px] font-semibold text-[var(--sa-text-primary)]">{stats.products}</p>
                     <p className="text-[10px] text-[var(--sa-text-tertiary)]">Products</p>
                   </div>
                 </div>
@@ -279,26 +282,26 @@ export function ClientsListClient({ clients, projects, products }: Props) {
                 <div className="flex items-center gap-2 pt-3 border-t border-[var(--sa-border)]">
                   <Link
                     href={`/clients/${client.id}`}
-                    className="flex-1 rounded-lg bg-[var(--sa-selected)] py-1.5 text-center text-[12px] font-medium text-[var(--sa-accent)] hover:opacity-80 transition-opacity"
+                    className="inline-flex h-[30px] flex-1 items-center justify-center rounded-full bg-[var(--sa-selected)] text-[12px] font-medium text-[var(--sa-selected-text)] transition-opacity hover:opacity-80"
                   >
                     Open
                   </Link>
                   <button
                     onClick={() => setAddProjectFor(client.id)}
-                    className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
+                    className="sa-glass-btn inline-flex h-[30px] items-center gap-1 rounded-full px-3 text-[12px] font-medium text-[var(--sa-text-primary)] transition-colors hover:bg-[var(--sa-hover)]"
                   >
                     <Plus size={11} strokeWidth={2.5} /> Collection
                   </button>
                   <button
                     onClick={() => setSharePortalFor({ id: client.id, name: client.name })}
-                    className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
+                    className="sa-glass-btn inline-flex h-[30px] items-center gap-1 rounded-full px-3 text-[12px] font-medium text-[var(--sa-text-primary)] transition-colors hover:bg-[var(--sa-hover)]"
                     title="Copy the portal link and choose who can open it"
                   >
                     <ExternalLink size={11} /> Share portal
                   </button>
                   <button
                     onClick={() => setDeleteClient(client)}
-                    className="flex items-center justify-center rounded-lg border border-[var(--sa-border)] p-1.5 text-[var(--sa-text-tertiary)] hover:border-[var(--sa-danger)] hover:text-[var(--sa-danger)] transition-colors"
+                    className="sa-glass-btn flex h-[30px] w-[30px] items-center justify-center rounded-full text-[var(--sa-text-tertiary)] transition-colors hover:text-[var(--sa-danger)]"
                     title="Delete client"
                   >
                     <Trash2 size={13} />
