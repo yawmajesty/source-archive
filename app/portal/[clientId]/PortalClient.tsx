@@ -46,6 +46,7 @@ import {
 } from "./shell/Rails";
 import { Sun as SunIcon, Moon as MoonIcon, Search } from "lucide-react";
 import type { Stage } from "@/lib/mock-data";
+import { stageTint } from "@/lib/stage-tints";
 import type { PortalProject, PortalProduct } from "./page";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 import { Lightbox } from "@/components/shared/Lightbox";
@@ -452,12 +453,21 @@ function ProductDetailView({ product, files, client, agencyLabel, onClose }: {
           {/* Stage */}
           <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
             <StagePill stage={product.stage} />
-            <div className="mt-3 flex gap-0.5 h-1.5">
+            {/* The ramp from lib/stage-tints.ts. This bar was hard-coded
+                gold, which is a colour the system no longer spends and
+                which disagreed with the same style's bar in the gallery. */}
+            <div className="mt-3 flex h-1.5 gap-1">
               {(["brief","sourcing","sampling","approved","production","qc","shipped"] as Stage[]).map((s, i) => {
                 const idx = STAGE_ORDER.indexOf(product.stage);
                 return (
-                  <div key={s} className="flex-1 rounded-sm first:rounded-l last:rounded-r"
-                    style={{ backgroundColor: i < idx ? "#C8963C" : i === idx ? "transparent" : "var(--portal-border)", border: i === idx ? "1.5px solid #C8963C" : undefined }} />
+                  <div
+                    key={s}
+                    className="flex-1 rounded-full"
+                    style={{
+                      backgroundColor: idx >= 0 && i <= idx ? stageTint(s) : "var(--sa-chip)",
+                      boxShadow: i === idx ? "0 0 0 2.5px var(--sa-selected)" : undefined,
+                    }}
+                  />
                 );
               })}
             </div>
@@ -486,18 +496,26 @@ function ProductDetailView({ product, files, client, agencyLabel, onClose }: {
                   const heroPos = media.findIndex((m) => m.id === hero.id);
                   const mine = hero.uploaded_by_role === "client";
                   return (
+                    /* A fixed 4:5 box cropped with object-cover turned a
+                       flat technical sketch into a close-up of one cuff:
+                       on a wide display the panel is ~1600px across, so
+                       the box was 2000px tall and you scrolled through a
+                       sleeve. The box is capped against the window now
+                       and the image is contained inside it, so whatever
+                       its shape you see the whole garment. */
                     <div
-                      className="group relative w-full overflow-hidden rounded-2xl"
+                      className="group relative flex w-full items-center justify-center overflow-hidden rounded-[var(--sa-r-card)]"
                       style={{
-                        aspectRatio: "4 / 5",
+                        minHeight: 240,
+                        maxHeight: "min(62vh, 560px)",
                         background: "var(--portal-surface-raised)",
                         border: "1px solid var(--portal-border)",
                       }}
                     >
-                      <button className="h-full w-full" onClick={() => setLightboxIdx(heroPos)}>
+                      <button className="flex h-full w-full items-center justify-center" onClick={() => setLightboxIdx(heroPos)}>
                         {hero.kind === "video" ? (
                           <>
-                            <video src={hero.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                            <video src={hero.url} className="max-h-[min(62vh,560px)] w-auto max-w-full object-contain" muted playsInline preload="metadata" />
                             <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
                               <span className="flex h-14 w-14 items-center justify-center rounded-full text-white backdrop-blur-sm" style={{ background: "rgba(0,0,0,0.45)" }}>
                                 <Play size={20} fill="currentColor" />
@@ -508,7 +526,7 @@ function ProductDetailView({ product, files, client, agencyLabel, onClose }: {
                           <img
                             src={hero.url}
                             alt={hero.caption ?? ""}
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                            className="max-h-[min(62vh,560px)] w-auto max-w-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
                           />
                         )}
                       </button>

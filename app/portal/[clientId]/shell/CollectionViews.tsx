@@ -168,17 +168,21 @@ export function GalleryView({ projects, onSelect }: {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
       {products.map((p) => (
-        <button key={p.id} onClick={() => onSelect(p)} className="mac-card mac-card-hover min-w-0 overflow-hidden text-left">
-          <div className="aspect-[4/5] w-full overflow-hidden" style={{ background: "var(--fill)" }}>
+        <button key={p.id} onClick={() => onSelect(p)} className="mac-card mac-card-hover block w-full min-w-0 overflow-hidden text-left">
+          {/* Contained, not cropped. A technical flat is wide and mostly
+              white, so a 4:5 crop of one shows a sleeve and nothing
+              that identifies the garment. The tile keeps its shape so
+              the grid stays even; the drawing sits inside it whole. */}
+          <div className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden" style={{ background: "var(--fill)" }}>
             {p.images?.[0] ? (
-              <img loading="lazy" decoding="async" src={sizedImage(p.images[0], 400)} alt={p.name} className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={sizedImage(p.images[0], 400)} alt={p.name} className="max-h-full max-w-full object-contain" />
             ) : (
               <div className="flex h-full items-center justify-center text-[11px]" style={{ color: "var(--label-3)" }}>
                 No photo
               </div>
             )}
           </div>
-          <div className="min-w-0 p-3">
+          <div className="w-full min-w-0 overflow-hidden p-3">
             <p className="truncate text-[13px] font-medium tight" style={{ color: "var(--label)" }}>{p.name}</p>
             <p className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--label-2)" }}>{p.category}</p>
             <StageProgress stage={p.stage} />
