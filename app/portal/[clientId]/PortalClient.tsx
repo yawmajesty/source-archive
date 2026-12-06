@@ -295,12 +295,19 @@ function StatsRow({ projects, files }: { projects: PortalProject[]; files: Porta
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {cards.map((c) => (
-        <div key={c.label} className="rounded-lg p-4" style={{ background: "var(--portal-surface)", border: "1px solid var(--portal-border)" }}>
-          <p className="text-[11px] mb-1" style={{ color: "var(--portal-text-tertiary)" }}>{c.label}</p>
-          <p className="text-[20px] font-medium leading-tight" style={{ color: "var(--portal-text-primary)" }}>{c.value}</p>
-          <p className="text-[11px] mt-0.5" style={{ color: "var(--portal-text-tertiary)" }}>{c.sub}</p>
+        <div
+          key={c.label}
+          className="sa-glass flex min-w-0 flex-col gap-1.5 rounded-[var(--sa-r-card)] px-4 py-3.5"
+        >
+          <span className="truncate text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">
+            {c.label}
+          </span>
+          <span className="sa-nums truncate text-[22px] leading-none font-semibold text-[var(--sa-text-primary)]">
+            {c.value}
+          </span>
+          <span className="truncate text-[11px] text-[var(--sa-text-tertiary)]">{c.sub}</span>
         </div>
       ))}
     </div>

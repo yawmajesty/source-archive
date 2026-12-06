@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Download } from "lucide-react";
 import { PRODUCT_STAGES } from "@/lib/stages";
+import { STAGE_TINT as STAGE_RAMP } from "@/lib/stage-tints";
 import type { PortalProduct, PortalProject } from "../page";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 
@@ -93,20 +94,12 @@ function StageProgress({ stage }: { stage: string }) {
   );
 }
 
-// Warm at the start, cool through the middle, green at the finish — so the
-// colour itself reads as progress rather than being decorative.
-const STAGE_TINT: Record<string, string> = {
-  brief: "#A88CE0",
-  pattern: "#6F86E8",
-  sourcing: "#6F86E8",
-  sampling: "#3E9BD6",
-  review: "#E0913C",
-  approved: "#3EA97A",
-  revision: "#E06C6C",
-  production: "#2F9E68",
-  qc: "#2F9E68",
-  shipped: "#1F7A4C",
-};
+// The stage ramp, from lib/stage-tints.ts — the one place it is defined.
+// The portal used to carry a fifth copy of this map with a purple brief,
+// an amber review and a red revision, which said three different things
+// about a style depending on which screen you were looking at. A stage
+// is a position, so the ramp runs pale to deep and lands on green.
+const STAGE_TINT: Record<string, string> = STAGE_RAMP;
 
 function productsOf(projects: PortalProject[]): PortalProduct[] {
   return projects.flatMap((p) => p.products);
@@ -175,7 +168,7 @@ export function GalleryView({ projects, onSelect }: {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
       {products.map((p) => (
-        <button key={p.id} onClick={() => onSelect(p)} className="mac-card mac-card-hover overflow-hidden text-left">
+        <button key={p.id} onClick={() => onSelect(p)} className="mac-card mac-card-hover min-w-0 overflow-hidden text-left">
           <div className="aspect-[4/5] w-full overflow-hidden" style={{ background: "var(--fill)" }}>
             {p.images?.[0] ? (
               <img loading="lazy" decoding="async" src={sizedImage(p.images[0], 400)} alt={p.name} className="h-full w-full object-cover" />
@@ -185,7 +178,7 @@ export function GalleryView({ projects, onSelect }: {
               </div>
             )}
           </div>
-          <div className="p-2.5">
+          <div className="min-w-0 p-3">
             <p className="truncate text-[13px] font-medium tight" style={{ color: "var(--label)" }}>{p.name}</p>
             <p className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--label-2)" }}>{p.category}</p>
             <StageProgress stage={p.stage} />
@@ -380,7 +373,7 @@ export function TimelineView({ projects, onSelect }: {
         {nowPct >= 0 && nowPct <= 100 && (
           <div
             className="pointer-events-none absolute top-0 bottom-0 w-px"
-            style={{ left: `calc(28% + ${nowPct * 0.72}%)`, background: "var(--amber)" }}
+            style={{ left: `calc(28% + ${nowPct * 0.72}%)`, background: "var(--sa-text-primary)" }}
           />
         )}
         <div className="flex flex-col gap-2">

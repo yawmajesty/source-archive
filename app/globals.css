@@ -223,24 +223,30 @@
 
 /* ─────────────────────────────────────────
    Portal theme tokens (light + dark)
+
+   The portal used to carry a palette of its own — its own greys, its own
+   cobalt, and an amber the rest of the system no longer spends. Every
+   token here now points at the --sa-* set the agency side is built from,
+   so the two halves of the product are the same product. The names stay
+   because thirteen portal files read them; only what they resolve to has
+   changed, which is what let the whole portal change look in one edit.
    ───────────────────────────────────────── */
 :root {
-  /* macOS materials — Finder/Mail. Cobalt stands in for the system accent. */
-  --canvas: #F4F3F0;
-  --content: #FFFFFF;
-  --sidebar: rgba(246,245,242,.72);
-  --toolbar: rgba(250,249,247,.82);
-  --label: #1D1D1F;
-  --label-2: rgba(60,60,67,.62);
-  --label-3: rgba(60,60,67,.36);
-  --sep: rgba(60,60,67,.13);
-  --fill: rgba(116,116,128,.08);
-  --accent: #0047AB;
-  --amber: #A85B14;
-  --green: #1F7A4C;
+  --canvas: var(--sa-bg);
+  --content: var(--sa-window);
+  --sidebar: var(--sa-glass);
+  --toolbar: var(--sa-glass);
+  --label: var(--sa-text-primary);
+  --label-2: var(--sa-text-secondary);
+  --label-3: var(--sa-text-tertiary);
+  --sep: var(--sa-border);
+  --fill: var(--sa-chip);
+  --accent: var(--sa-accent);
+  /* Not amber. There is one warning colour and it is the one red. */
+  --amber: var(--sa-warning);
+  --green: var(--sa-success);
 
-  /* Depth comes from the hairline ring, not the blur radius. */
-  --card-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04), 0 6px 16px rgba(0,0,0,.045);
+  --card-shadow: var(--sa-glass-shadow);
   --button-shadow: 0 .5px 1.5px rgba(0,0,0,.10), 0 0 0 .5px rgba(0,0,0,.07);
   --ease-mac: cubic-bezier(.32,.72,0,1);
 
@@ -258,44 +264,14 @@
   --portal-nav-bg: var(--toolbar);
   --portal-brand: var(--accent);
   --portal-input-bg: var(--fill);
-  --portal-hover: rgba(116,116,128,.10);
-  --portal-row-alt: rgba(116,116,128,.04);
+  --portal-hover: var(--sa-hover);
+  --portal-row-alt: var(--sa-hover);
   --portal-thead: var(--fill);
 }
-.dark {
-  --canvas: #1A1A1C;
-  --content: #232326;
-  --sidebar: rgba(38,38,41,.72);
-  --toolbar: rgba(42,42,46,.82);
-  --label: #F2F2F5;
-  --label-2: rgba(235,235,245,.60);
-  --label-3: rgba(235,235,245,.32);
-  --sep: rgba(255,255,255,.11);
-  --fill: rgba(120,120,128,.20);
-  --accent: #5C93F5;
-  --amber: #E0A45C;
-  --green: #5FC98D;
-
-  --card-shadow: 0 0 0 .5px rgba(255,255,255,.07), 0 1px 2px rgba(0,0,0,.30), 0 6px 16px rgba(0,0,0,.28);
-  --button-shadow: 0 .5px 1.5px rgba(0,0,0,.40), 0 0 0 .5px rgba(255,255,255,.09);
-
-  --portal-bg: var(--canvas);
-  --portal-surface: var(--content);
-  --portal-surface-raised: var(--fill);
-  --portal-border: var(--sep);
-  --portal-border-subtle: var(--sep);
-  --portal-text-primary: var(--label);
-  --portal-text-secondary: var(--label-2);
-  --portal-text-tertiary: var(--label-3);
-  --portal-text-muted: var(--label-3);
-  --portal-nav-bg: var(--toolbar);
-  --portal-brand: var(--accent);
-  --portal-input-bg: var(--fill);
-  --portal-hover: rgba(255,255,255,.06);
-  --portal-row-alt: rgba(255,255,255,.03);
-  --portal-thead: var(--fill);
-}
-
+/* No .dark block here any more. Every token above resolves through a
+   --sa-* variable, and those already switch on .dark, so a second copy
+   would only be two places to keep in step. --portal-hover is the one
+   value that differed; it reads --sa-hover now, which does switch. */
 /* ─────────────────────────────────────────
    Base styles
    ───────────────────────────────────────── */
@@ -484,96 +460,105 @@
    Portal app shell — macOS materials
    ───────────────────────────────────────── */
 
-/* Translucent rails. The 0.5px hairline (not 1px) is most of what makes
-   this read as native on a Retina display. */
-.mac-sidebar {
-  background: var(--sidebar);
-  backdrop-filter: saturate(180%) blur(34px);
-  -webkit-backdrop-filter: saturate(180%) blur(34px);
-}
+/* The portal's zones and controls, on the same shapes as the agency
+   side: glass panels that float with a gap, 18px cards, capsules for
+   anything you press. They were a Retina-hairline Finder before —
+   handsome, but a different application to the one the agency uses. */
+.mac-sidebar,
 .mac-toolbar {
-  background: var(--toolbar);
-  backdrop-filter: saturate(180%) blur(34px);
-  -webkit-backdrop-filter: saturate(180%) blur(34px);
+  background: var(--sa-glass);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border-radius: var(--sa-r-card);
+  box-shadow: var(--sa-glass-shadow);
 }
-.hairline-r { box-shadow: inset -0.5px 0 0 var(--sep); }
-.hairline-l { box-shadow: inset 0.5px 0 0 var(--sep); }
-.hairline-b { box-shadow: inset 0 -0.5px 0 var(--sep); }
-.hairline-t { box-shadow: inset 0 0.5px 0 var(--sep); }
+/* The zones no longer butt against each other, so the hairlines that
+   separated them have nothing to separate. Kept as no-ops because the
+   portal components still name them. */
+.hairline-r, .hairline-l, .hairline-b, .hairline-t { box-shadow: none; }
 
 .mac-card {
-  background: var(--content);
-  border-radius: 10px;
-  box-shadow: var(--card-shadow);
-  transition: transform 280ms var(--ease-mac), box-shadow 280ms var(--ease-mac);
+  background: var(--sa-glass);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border-radius: var(--sa-r-card);
+  box-shadow: var(--sa-glass-shadow);
+  transition: transform 280ms var(--ease-mac), background 280ms var(--ease-mac);
 }
-.mac-card-hover:hover { transform: translateY(-2px); }
+.mac-card-hover:hover { background: var(--sa-hover); transform: none; }
 
-/* Segmented control — inset track, raised selected capsule. Never tabs. */
+/* Segmented control — a capsule in a capsule, like every other one. */
 .mac-segmented {
   display: inline-flex;
+  align-items: center;
   padding: 2px;
   gap: 2px;
-  background: var(--fill);
-  border-radius: 7px;
+  background: var(--sa-chip);
+  border-radius: 999px;
 }
 .mac-segment {
-  padding: 3px 10px;
-  border-radius: 5.5px;
-  font-size: 12px;
-  letter-spacing: -.006em;
-  color: var(--label-2);
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sa-text-secondary);
   transition: all 280ms var(--ease-mac);
 }
+.mac-segment:hover { color: var(--sa-text-primary); }
 .mac-segment[data-selected="true"] {
-  background: var(--content);
-  color: var(--label);
-  box-shadow: var(--button-shadow);
+  background: var(--sa-window);
+  color: var(--sa-text-primary);
+  box-shadow: 0 1px 2px rgba(0,0,0,.06);
 }
 
 .mac-button {
-  height: 26px;
-  padding: 0 11px;
-  border-radius: 6.5px;
-  background: var(--content);
-  box-shadow: var(--button-shadow);
-  font-size: 12px;
-  letter-spacing: -.006em;
-  color: var(--label);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--sa-control-h);
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--sa-glass-btn);
+  box-shadow: inset 0 .5px 0 var(--sa-glass-edge), var(--sa-glass-shadow);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sa-text-primary);
   transition: all 280ms var(--ease-mac);
 }
-.mac-button:hover { background: var(--fill); }
+.mac-button:hover { background: var(--sa-hover); }
 .mac-button-primary {
-  background: var(--accent);
+  background: var(--sa-accent);
   color: #fff;
-  box-shadow: 0 .5px 1.5px rgba(0,0,0,.16);
+  box-shadow: none;
 }
+.mac-button-primary:hover { background: var(--sa-accent); opacity: .9; }
 
-/* Sidebar selection — 6px capsule filled with the accent. */
+/* Sidebar selection — a full capsule, filled with the accent. */
 .mac-nav-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  gap: 9px;
+  padding: 7px 12px;
+  border-radius: 999px;
   font-size: 13px;
-  letter-spacing: -.006em;
-  color: var(--label);
-  transition: background 280ms var(--ease-mac);
+  color: var(--sa-text-secondary);
+  transition: background 280ms var(--ease-mac), color 280ms var(--ease-mac);
 }
-.mac-nav-item:hover { background: var(--fill); }
-.mac-nav-item[data-active="true"] { background: var(--accent); color: #fff; }
+.mac-nav-item:hover { background: var(--sa-hover); color: var(--sa-text-primary); }
+.mac-nav-item[data-active="true"] { background: var(--sa-accent); color: #fff; font-weight: 500; }
 .mac-nav-item[data-active="true"] svg { color: #fff; }
-.mac-nav-item svg { color: var(--accent); }
+.mac-nav-item svg { color: var(--sa-text-tertiary); }
 
 .mac-nav-group {
-  padding: 0 8px;
-  margin: 14px 0 4px;
+  padding: 0 12px;
+  margin: 16px 0 6px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: .04em;
+  letter-spacing: .08em;
   text-transform: uppercase;
-  color: var(--label-3);
+  color: var(--sa-text-tertiary);
 }
 
 .tnum { font-variant-numeric: tabular-nums; }
@@ -606,15 +591,20 @@
 .portal-app {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr) 340px;
-  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-rows: 52px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--canvas);
 }
-.portal-app[data-right="closed"] { grid-template-columns: 264px minmax(0, 1fr) 0px; }
-.portal-app[data-left="icons"]   { grid-template-columns: 56px minmax(0, 1fr) 340px; }
-.portal-app[data-left="icons"][data-right="closed"] { grid-template-columns: 56px minmax(0, 1fr) 0px; }
+/* A closed rail is a track that is not there at all, rather than a zero
+   width one — otherwise the grid gap leaves a strip of dead canvas down
+   the right of every page. */
+.portal-app[data-right="closed"] { grid-template-columns: 264px minmax(0, 1fr); }
+.portal-app[data-left="icons"]   { grid-template-columns: 60px minmax(0, 1fr) 340px; }
+.portal-app[data-left="icons"][data-right="closed"] { grid-template-columns: 60px minmax(0, 1fr); }
 
 .portal-topbar { grid-column: 1 / -1; grid-row: 1; min-width: 0; overflow: hidden; }
 .portal-left   { grid-column: 1; grid-row: 2; overflow-y: auto; overflow-x: hidden; }
@@ -626,7 +616,7 @@
 
 /* 980–1179: right rail becomes a toggle only */
 @media (max-width: 1179px) {
-  .portal-app { grid-template-columns: 264px minmax(0, 1fr) 0px; }
+  .portal-app { grid-template-columns: 264px minmax(0, 1fr); }
   .portal-app .portal-right { display: none; }
   .portal-app[data-right="open"] { grid-template-columns: 264px minmax(0, 1fr) 340px; }
   .portal-app[data-right="open"] .portal-right { display: block; }
@@ -635,8 +625,8 @@
 /* 720–979: left rail collapses to an icon rail */
 @media (max-width: 979px) {
   .portal-app,
-  .portal-app[data-right="closed"] { grid-template-columns: 56px minmax(0, 1fr) 0px; }
-  .portal-app[data-right="open"] { grid-template-columns: 56px minmax(0, 1fr) 320px; }
+  .portal-app[data-right="closed"] { grid-template-columns: 60px minmax(0, 1fr); }
+  .portal-app[data-right="open"] { grid-template-columns: 60px minmax(0, 1fr) 320px; }
   .portal-left .rail-label { display: none; }
   .mac-nav-group { display: none; }
   .mac-nav-item { justify-content: center; padding: 6px; }
@@ -654,17 +644,20 @@
   .portal-app[data-right="closed"],
   .portal-app[data-right="open"] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 56px minmax(0, 1fr) 56px;
+    grid-template-rows: 52px minmax(0, 1fr) 56px;
   }
   .portal-left { display: none; }
   .portal-center { grid-column: 1; grid-row: 2; }
+  /* On a phone the rail is a sheet over the page, so it has to be
+     opaque — glass over the product grid is unreadable. */
   .portal-app[data-right="open"] .portal-right {
     display: block;
     position: fixed;
-    inset: 56px 0 56px 0;
+    inset: 72px 10px 72px 10px;
     z-index: 40;
-    background: var(--content);
-    box-shadow: none;
+    background: var(--sa-window);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .portal-tabbar { display: flex; }
 }

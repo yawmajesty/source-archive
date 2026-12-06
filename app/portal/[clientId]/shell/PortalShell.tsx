@@ -18,12 +18,17 @@ import { PanelRight } from "lucide-react";
 const RIGHT_RAIL_KEY = "portal-right-rail";
 
 export function useRightRail(): [boolean, () => void] {
-  // Default open on wide screens; the CSS collapses it below 1180px anyway.
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
     const stored = window.localStorage.getItem(RIGHT_RAIL_KEY);
-    if (stored !== null) setOpen(stored === "open");
+    if (stored !== null) { setOpen(stored === "open"); return; }
+    // Below 1180px the rail is a sheet laid over the page, so opening it
+    // by default means a phone lands on the sidebar instead of on the
+    // portal. The comment here used to claim the CSS collapsed it at
+    // that width; it does not — data-right="open" shows it at every
+    // width, which is the point of the toggle.
+    setOpen(window.innerWidth >= 1180);
   }, []);
 
   return [
