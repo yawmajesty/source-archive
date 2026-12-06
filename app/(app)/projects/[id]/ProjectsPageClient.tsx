@@ -8,12 +8,12 @@ import {
   LayoutList, Table2, GitBranch, Copy, Receipt, LayoutGrid, FileSpreadsheet,
   Upload,
 } from "lucide-react";
-import { QuoteBuilder } from "./QuoteBuilder";
+import Link from "next/link";
 import { CollectionDashboard } from "./CollectionDashboard";
-import { ResizablePanel } from "@/components/layout/ResizablePanel";
-import { ProductRow } from "@/components/shared/ProductRow";
-import { StageTrack } from "@/components/shared/StageTrack";
-import { EmptyState } from "@/components/shared/EmptyState";
+import { CollectionGallery } from "./CollectionGallery";
+import { CollectionKanban } from "./CollectionKanban";
+import { CollectionTimeline } from "./CollectionTimeline";
+import { Button, Chip, Panel, PanelHeader, Toolbar } from "@/components/surface";
 import { cn } from "@/lib/utils";
 import { stageTint } from "@/lib/stage-tints";
 import { RfqSheetDialog } from "@/components/projects/RfqSheetDialog";
@@ -36,11 +36,46 @@ interface Props {
   products: Product[];
   savedInvoices: SavedInvoice[];
   agencySettings: AgencySettings;
+  /** Styles that already have a tech pack — drives the gallery's warning chip. */
+  withTechpack: string[];
+  /** Whether this client has a fabric library, so "No fabric" means something. */
+  hasFabricLibrary: boolean;
 }
 
 type SortKey = "name" | "stage" | "cost";
 type SortDir = "asc" | "desc";
-type ViewMode = "dashboard" | "list" | "table" | "quotes";
+
+/**
+ * The five tabs from the handoff.
+ *
+ * They replace a segmented control of four icons — dashboard, list,
+ * table, quotes — where two of those were the same data at different
+ * densities and one was a document builder with no address of its own.
+ * Quotes now live on their own URL; the P&L is the Money tab.
+ */
+type Tab = "gallery" | "table" | "kanban" | "timeline" | "money";
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: "gallery", label: "Gallery" },
+  { id: "table", label: "Table" },
+  { id: "kanban", label: "Kanban" },
+  { id: "timeline", label: "Timeline" },
+  { id: "money", label: "Money" },
+];
+
+/** "16 Oct to 16 Nov 2026", or just the start when there is no end. */
+function dateRange(start: string | null, end: string | null): string | null {
+  if (!start) return null;
+  const d = (iso: string, withYear: boolean) =>
+    new Date(iso).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      ...(withYear ? { year: "numeric" } : {}),
+    });
+  if (!end) return d(start, true);
+  const sameYear = new Date(start).getFullYear() === new Date(end).getFullYear();
+  return `${d(start, !sameYear)} to ${d(end, true)}`;
+}
 
 const STAGE_ORDER: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
 const STAGES: Stage[] = STAGE_ORDER;
@@ -220,107 +255,6 @@ function AddProductModal({ projectId, factories, onClose }: {
 }
 
 // ── Product preview (right panel) ────────────────────────────────────────────
-function ProductPreview({ product, factory, onOpen }: { product: Product; factory: Factory | null; onOpen: () => void }) {
-  return (
-    <motion.div
-      key={product.id}
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="flex h-full flex-col"
-    >
-      <div className="flex items-start justify-between px-5 py-4 panel-border-b bg-[var(--sa-window)]">
-        <div className="flex flex-col gap-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--sa-text-primary)] truncate">{product.name}</h2>
-            <RoundBadge round={product.sample_round ?? 1} />
-          </div>
-          <p className="text-[12px] text-[var(--sa-text-tertiary)]">{product.category}</p>
-          {product.parent_product_id && (
-            <p className="text-[11px] text-[var(--sa-accent)]">Forked from round {(product.sample_round ?? 2) - 1}</p>
-          )}
-        </div>
-        <button onClick={onOpen}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--sa-accent)] px-3 py-1.5 text-[12px] font-medium text-white hover:opacity-90 transition-opacity ml-3"
-        >
-          Open <ArrowRight size={11} />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-        <div className="rounded-xl border border-[var(--sa-border)] p-4 bg-[var(--sa-window)]">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">Stage</p>
-          <StageTrack currentStage={product.stage} showLabels animated />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { label: "Target cost", value: product.target_cost_usd != null ? `$${product.target_cost_usd}` : "—" },
-            { label: "Quoted cost", value: product.quoted_cost_usd ? `$${product.quoted_cost_usd}` : "—" },
-            { label: "MOQ", value: product.moq != null ? product.moq.toLocaleString() : "—" },
-            { label: "Lead time", value: product.lead_time_days != null ? `${product.lead_time_days}d` : "—" },
-          ].map(({ label, value }) => (
-            <div key={label} className="rounded-lg border border-[var(--sa-border)] p-3 bg-[var(--sa-window)]">
-              <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-              <p className="mt-0.5 font-mono text-[14px] font-semibold text-[var(--sa-text-primary)]">{value}</p>
-            </div>
-          ))}
-        </div>
-
-        {factory && (
-          <div className="rounded-xl border border-[var(--sa-border)] p-4 bg-[var(--sa-window)]">
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">Factory</p>
-            <p className="text-[13px] font-medium text-[var(--sa-text-primary)]">{factory.name}</p>
-            <p className="text-[12px] text-[var(--sa-text-tertiary)]">{factory.city}, {factory.country}</p>
-          </div>
-        )}
-
-        {(product.sample_fee_usd != null || product.sample_cost_usd != null) && (() => {
-          const fee = product.sample_fee_usd ?? 0;
-          const cost = product.sample_cost_usd ?? 0;
-          const margin = fee - cost;
-          const marginPct = fee > 0 ? (margin / fee) * 100 : null;
-          return (
-            <div className="rounded-xl border border-[var(--sa-border)] p-4 bg-[var(--sa-window)]">
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">Sampling P&L</p>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: "Fee charged", value: fee > 0 ? `$${fee.toFixed(2)}` : "—", neutral: true },
-                  { label: "Internal cost", value: cost > 0 ? `$${cost.toFixed(2)}` : "—", neutral: true },
-                  { label: "Margin", value: `${margin >= 0 ? "+" : ""}$${margin.toFixed(2)}`, pos: margin >= 0 },
-                ].map(({ label, value, neutral, pos }) => (
-                  <div key={label} className="rounded-lg border border-[var(--sa-border)] p-2.5 bg-[var(--sa-bg)]">
-                    <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                    <p className={cn("mt-0.5 font-mono text-[13px] font-semibold",
-                      neutral ? "text-[var(--sa-text-primary)]" : pos ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]"
-                    )}>{value}</p>
-                  </div>
-                ))}
-              </div>
-              {marginPct != null && (
-                <p className={cn("mt-2 text-[11px] font-medium", marginPct >= 0 ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>
-                  {marginPct >= 0 ? "▲" : "▼"} {Math.abs(marginPct).toFixed(1)}% sample margin
-                </p>
-              )}
-            </div>
-          );
-        })()}
-
-        {product.colorways.length > 0 && (
-          <div className="rounded-xl border border-[var(--sa-border)] p-4 bg-[var(--sa-window)]">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">Colorways</p>
-            <div className="flex flex-wrap gap-1.5">
-              {product.colorways.map((c) => (
-                <span key={c} className="rounded-full bg-[var(--sa-hover)] px-2.5 py-1 text-[11px] text-[var(--sa-text-secondary)] border border-[var(--sa-border)]">{c}</span>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
-}
-
 // ── Table view with multi-select ─────────────────────────────────────────────
 function CollectionTable({
   productsWithFactory,
@@ -687,17 +621,14 @@ function CollectionTable({
 }
 
 // ── Main page component ───────────────────────────────────────────────────────
-export function ProjectsPageClient({ project, client, productsWithFactory, factories, products, savedInvoices, agencySettings }: Props) {
+export function ProjectsPageClient({ project, client, productsWithFactory, factories, products, savedInvoices, agencySettings, withTechpack, hasFabricLibrary }: Props) {
   const router = useRouter();
   const [showRfq, setShowRfq] = useState(false);
   const [showImport, setShowImport] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    productsWithFactory[0]?.product.id ?? null
-  );
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [showAddProduct, setShowAddProduct] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>("dashboard");
+  const [tab, setTab] = useState<Tab>("gallery");
 
   // Rename
   const [projectName, setProjectName] = useState(project.name);
@@ -744,8 +675,6 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
     return sortDir === "asc" ? cmp : -cmp;
   });
 
-  const selectedItem = sorted.find((i) => i.product.id === selectedId);
-
   function openProduct(id: string) {
     router.push(`/products/${id}`);
   }
@@ -753,18 +682,23 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
   function SortBtn({ k, label }: { k: SortKey; label: string }) {
     const active = sortKey === k;
     return (
-      <button onClick={() => toggleSort(k)}
+      <button
+        type="button"
+        onClick={() => toggleSort(k)}
+        aria-pressed={active}
         className={cn(
-          "flex items-center gap-0.5 text-[11px] px-1.5 py-0.5 rounded transition-colors",
-          active ? "text-[var(--sa-accent)] font-medium" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]"
+          "inline-flex h-[26px] items-center gap-0.5 rounded-full px-2.5 text-[11.5px] transition-colors",
+          "focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:outline-none",
+          active
+            ? "bg-[var(--sa-selected)] font-medium text-[var(--sa-selected-text)]"
+            : "text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-[var(--sa-text-secondary)]",
         )}
       >
         {label}
-        {active && <span className="text-[10px]">{sortDir === "asc" ? " ↑" : " ↓"}</span>}
+        {active && <span className="text-[10px]">{sortDir === "asc" ? "↑" : "↓"}</span>}
       </button>
     );
   }
-
   return (
     <>
       {showRfq && (
@@ -782,206 +716,184 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
           onClose={() => setShowImport(false)}
         />
       )}
-      <div className="flex h-full overflow-hidden flex-col">
-        {/* Collection header bar */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 panel-border-b bg-[var(--sa-window)] shrink-0">
-          <div className="flex items-center gap-1 text-[12px] text-[var(--sa-text-tertiary)] min-w-0 flex-1">
-            {/* The client's name is shrink-0, so on a phone it took the whole
-                breadcrumb and squeezed the collection's own name down to
-                nothing. On a narrow screen the name of the thing you are
-                looking at wins; the client is one tap away up the tree. */}
-            <span className="hidden truncate shrink-0 sm:inline">{client?.name ?? "Client"}</span>
-            <ChevronRight size={11} className="hidden shrink-0 sm:block" />
-            {editingName ? (
-              <div className="flex items-center gap-1 min-w-0">
-                <input
-                  ref={nameInputRef}
-                  value={nameValue}
-                  onChange={(e) => setNameValue(e.target.value)}
-                  onKeyDown={onNameKeyDown}
-                  onBlur={commitRename}
-                  className="rounded px-1.5 py-0.5 text-[12px] font-medium outline-none min-w-0 w-40"
-                  style={{ border: "1px solid var(--sa-accent)", background: "var(--sa-bg)", color: "var(--sa-text-primary)" }}
-                />
-                <button onClick={commitRename} className="flex items-center justify-center rounded p-0.5 text-[var(--sa-success)] hover:bg-[var(--sa-success-bg)] transition-colors">
-                  <Check size={12} />
-                </button>
-                <button onClick={() => setEditingName(false)} className="flex items-center justify-center rounded p-0.5 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-bg)] transition-colors">
-                  <X size={12} />
-                </button>
-              </div>
-            ) : (
-              <button onClick={startRename}
-                className="group flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-[var(--sa-bg)] min-w-0"
-                title="Rename collection"
-              >
-                <span className="text-[var(--sa-text-primary)] font-medium truncate">{projectName}</span>
-                <Pencil size={10} className="shrink-0 opacity-0 group-hover:opacity-60 transition-opacity" />
-              </button>
-            )}
-          </div>
 
-          {/* shrink-0 keeps these four from being squeezed into nothing by a
-              long collection name. On a phone the labels go and the icons
-              stay, because 459px of buttons on a 390px screen put Add and
-              Delete off the edge entirely, with no way to scroll to them. */}
-          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
-            {/* View mode toggle */}
-            <div className="flex items-center gap-0.5 rounded-lg bg-[var(--sa-bg)] p-0.5 border border-[var(--sa-border)]">
-              <button onClick={() => setViewMode("dashboard")}
-                title="Dashboard"
-                className={cn("rounded-md p-1.5 transition-colors", viewMode === "dashboard" ? "bg-[var(--sa-window)] text-[var(--sa-text-primary)] shadow-sm" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]")}
-              >
-                <LayoutGrid size={13} />
-              </button>
-              <button onClick={() => setViewMode("list")}
-                title="List view"
-                className={cn("rounded-md p-1.5 transition-colors", viewMode === "list" ? "bg-[var(--sa-window)] text-[var(--sa-text-primary)] shadow-sm" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]")}
-              >
-                <LayoutList size={13} />
-              </button>
-              <button onClick={() => setViewMode("table")}
-                title="Table view"
-                className={cn("rounded-md p-1.5 transition-colors", viewMode === "table" ? "bg-[var(--sa-window)] text-[var(--sa-text-primary)] shadow-sm" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]")}
-              >
-                <Table2 size={13} />
-              </button>
-              <button onClick={() => setViewMode("quotes")}
-                title="Quotes"
-                className={cn("rounded-md p-1.5 transition-colors", viewMode === "quotes" ? "bg-[var(--sa-window)] text-[var(--sa-text-primary)] shadow-sm" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]")}
+      {/* One scroll container with the toolbar floating inside it, so the
+          page runs underneath the bar rather than beside a fixed strip. */}
+      <div className="flex h-full flex-col overflow-y-auto bg-[var(--sa-bg)]">
+        <Toolbar
+          back={client ? `/clients/${client.id}` : "/clients"}
+          crumbs={[
+            { label: "Clients", href: "/clients" },
+            ...(client ? [{ label: client.name, href: `/clients/${client.id}` }] : []),
+            { label: projectName },
+          ]}
+          actions={
+            <>
+              <Button onClick={() => setShowImport(true)} title="Import styles from a spreadsheet">
+                <Upload size={13} />
+                <span className="hidden lg:inline">Import</span>
+              </Button>
+              <Button onClick={() => setShowRfq(true)} title="Build an RFQ sheet for the factory">
+                <FileSpreadsheet size={13} />
+                <span className="hidden lg:inline">RFQ sheet</span>
+              </Button>
+              {/* The handoff: documents are never produced from this page.
+                  This navigates; it does not open a dialog or download. */}
+              <Link
+                href={`/projects/${project.id}/quotes`}
+                className="sa-glass-btn inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-[var(--sa-text-primary)] hover:bg-[var(--sa-hover)]"
               >
                 <Receipt size={13} />
-              </button>
-            </div>
+                <span className="hidden lg:inline">Quotes &amp; invoices</span>
+              </Link>
+              <Button kind="primary" onClick={() => setShowAddProduct(true)}>
+                <Plus size={13} strokeWidth={2.5} />
+                <span className="hidden sm:inline">Add style</span>
+              </Button>
+              <Button
+                kind="quiet"
+                onClick={handleDelete}
+                title="Delete this collection"
+                className="w-[34px] px-0 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-danger)]"
+              >
+                <Trash2 size={14} />
+              </Button>
+            </>
+          }
+        />
 
-            <button
-              onClick={() => setShowRfq(true)}
-              title="Generate an RFQ sheet for the factory"
-              className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] transition-colors hover:bg-[var(--sa-hover)]"
-            >
-              <FileSpreadsheet size={12} />
-              <span className="hidden sm:inline">RFQ Sheet</span>
-            </button>
-            <a
-              href={`/api/projects/${project.id}/production-invoice`}
-              title="Download Production Invoice .xlsx (approved products only)"
-              className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
-            >
-              <FileSpreadsheet size={12} />
-              <span className="hidden sm:inline">Production Invoice</span>
-            </a>
-            <button
-              onClick={() => setShowImport(true)}
-              title="Import styles from a spreadsheet"
-              className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
-            >
-              <Upload size={12} />
-              <span className="hidden sm:inline">Import</span>
-            </button>
-            <button
-              onClick={() => setShowAddProduct(true)}
-              className="flex items-center gap-1 rounded-lg bg-[var(--sa-accent)] px-2.5 py-1.5 text-[11px] font-medium text-white hover:opacity-90 transition-opacity"
-            >
-              <Plus size={12} />
-              <span className="hidden sm:inline">Add</span>
-            </button>
-            <button onClick={handleDelete} title="Delete collection"
-              className="flex items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-[var(--sa-warning-bg)] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
-        </div>
-
-        {/* Body */}
-        {viewMode === "dashboard" ? (
-          <div className="flex-1 overflow-hidden">
-            <CollectionDashboard products={products} onOpenProduct={openProduct} />
-          </div>
-        ) : viewMode === "quotes" ? (
-          <div className="flex-1 overflow-hidden">
-            {client ? (
-              <QuoteBuilder
-                project={project}
-                client={client}
-                products={products}
-                savedInvoices={savedInvoices}
-                agencySettings={agencySettings}
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-[13px] text-[var(--sa-text-tertiary)]">
-                No client linked to this collection.
-              </div>
-            )}
-          </div>
-        ) : viewMode === "table" ? (
-          <div className="flex-1 overflow-hidden bg-[var(--sa-bg)]">
-            <CollectionTable
-              productsWithFactory={sorted}
-              projectId={project.id}
-              projectName={project.name}
-              onOpenProduct={openProduct}
-            />
-          </div>
-        ) : (
-          <div className="flex flex-1 overflow-hidden">
-            {/* Panel 2 — list */}
-            <ResizablePanel defaultWidth={380} storageKey="koru-project-panel2">
-              <div className="flex h-full flex-col">
-                {/* Sort bar */}
-                <div className="flex items-center gap-1 px-3 py-1.5 panel-border-b bg-[var(--sa-window)]">
-                  <span className="text-[10px] text-[var(--sa-text-tertiary)] mr-1">Sort:</span>
-                  <SortBtn k="name" label="Name" />
-                  <SortBtn k="stage" label="Stage" />
-                  <SortBtn k="cost" label="Cost" />
-                </div>
-
-                {/* Column headers */}
-                <div className="flex items-center gap-3 px-3 py-1 panel-border-b bg-[var(--sa-window)] border-b border-[var(--sa-border)]">
-                  <div className="h-6 w-6 shrink-0" />
-                  <span className="flex-1 text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Product</span>
-                  <span className="hidden w-32 shrink-0 text-right text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)] xl:block">Factory</span>
-                  <span className="w-16 shrink-0 text-right text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Cost</span>
-                  <span className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Stage</span>
-                </div>
-
-                {/* Rows */}
-                <div className="flex-1 overflow-y-auto">
-                  {sorted.length === 0 ? (
-                    <EmptyState title="No products yet" description="Add products to this collection." />
-                  ) : (
-                    sorted.map(({ product, factory }) => (
-                      <ProductRow
-                        key={product.id}
-                        product={product}
-                        factory={factory}
-                        selected={product.id === selectedId}
-                        onClick={() => setSelectedId(product.id)}
-                        onDoubleClick={() => openProduct(product.id)}
-                      />
-                    ))
-                  )}
-                </div>
-              </div>
-            </ResizablePanel>
-
-            {/* Panel 3 — preview */}
-            <div className="flex-1 overflow-hidden bg-[var(--sa-bg)]">
-              <AnimatePresence mode="wait">
-                {selectedItem ? (
-                  <ProductPreview
-                    key={selectedItem.product.id}
-                    product={selectedItem.product}
-                    factory={selectedItem.factory}
-                    onOpen={() => openProduct(selectedItem.product.id)}
+        <div className="flex flex-col gap-4 px-4 pt-4 pb-24 sm:px-6 md:pb-8">
+          {/* ── Title block ── */}
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {editingName ? (
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <input
+                    ref={nameInputRef}
+                    value={nameValue}
+                    onChange={(e) => setNameValue(e.target.value)}
+                    onKeyDown={onNameKeyDown}
+                    onBlur={commitRename}
+                    className="min-w-0 rounded-[var(--sa-r-field)] border border-[var(--sa-accent)] bg-[var(--sa-window)] px-2 py-1 text-[22px] font-semibold text-[var(--sa-text-primary)] outline-none"
                   />
-                ) : (
-                  <EmptyState title="Select a product" description="Click a product to preview" />
-                )}
-              </AnimatePresence>
+                  <button
+                    onClick={commitRename}
+                    aria-label="Save the name"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--sa-success)] hover:bg-[var(--sa-success-bg)]"
+                  >
+                    <Check size={14} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={startRename}
+                  title="Rename this collection"
+                  className="group flex min-w-0 items-center gap-2 rounded-lg text-left"
+                >
+                  <h1 className="truncate text-[22px] leading-tight font-semibold text-[var(--sa-text-primary)]">
+                    {projectName}
+                  </h1>
+                  <Pencil
+                    size={12}
+                    className="shrink-0 text-[var(--sa-text-tertiary)] opacity-0 transition-opacity group-hover:opacity-100"
+                  />
+                </button>
+              )}
+
+              {project.season && <Chip>{project.season}</Chip>}
+              <Chip tone={project.status === "active" ? "good" : "neutral"} className="capitalize">
+                {project.status.replace("_", " ")}
+              </Chip>
             </div>
+
+            <p className="truncate text-[12.5px] text-[var(--sa-text-tertiary)]">
+              {[
+                client?.name,
+                dateRange(project.start_date, project.target_completion),
+                `${products.length} ${products.length === 1 ? "style" : "styles"}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </div>
-        )}
+
+          {/* ── Tabs ── */}
+          <div
+            role="tablist"
+            aria-label="Collection views"
+            className="-mb-px flex gap-5 overflow-x-auto border-b border-[var(--sa-border)]"
+          >
+            {TABS.map((t) => {
+              const on = t.id === tab;
+              return (
+                <button
+                  key={t.id}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "shrink-0 border-b-2 pb-2.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+                    "focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:outline-none",
+                    on
+                      ? "border-[var(--sa-text-primary)] text-[var(--sa-text-primary)]"
+                      : "border-transparent text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]",
+                  )}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── Body ── */}
+          {tab === "gallery" && (
+            <CollectionGallery
+              products={products}
+              withTechpack={withTechpack}
+              hasFabricLibrary={hasFabricLibrary}
+              onAddStyle={() => setShowAddProduct(true)}
+            />
+          )}
+
+          {tab === "table" && (
+            <Panel>
+              <PanelHeader
+                title="Styles"
+                count={sorted.length}
+                right={
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className="mr-1 hidden text-[11px] text-[var(--sa-text-tertiary)] sm:inline">
+                      Sort
+                    </span>
+                    <SortBtn k="name" label="Name" />
+                    <SortBtn k="stage" label="Stage" />
+                    <SortBtn k="cost" label="Cost" />
+                  </div>
+                }
+              />
+              <div className="overflow-x-auto">
+                <CollectionTable
+                  productsWithFactory={sorted}
+                  projectId={project.id}
+                  projectName={projectName}
+                  onOpenProduct={openProduct}
+                />
+              </div>
+            </Panel>
+          )}
+
+          {tab === "kanban" && (
+            <CollectionKanban products={products} onOpenProduct={openProduct} />
+          )}
+
+          {tab === "timeline" && (
+            <CollectionTimeline products={products} onOpenProduct={openProduct} />
+          )}
+
+          {tab === "money" && (
+            <CollectionDashboard products={products} onOpenProduct={openProduct} />
+          )}
+        </div>
       </div>
 
       <AnimatePresence>

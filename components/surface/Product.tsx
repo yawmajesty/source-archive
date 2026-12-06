@@ -105,6 +105,7 @@ export function ProductCard({
   numbers = [],
   missing = [],
   note,
+  footnote,
   onClick,
   href,
   selected,
@@ -120,6 +121,8 @@ export function ProductCard({
   missing?: string[];
   /** Replaces the numbers when there are none to show. */
   note?: string | null;
+  /** A quiet line under the numbers — "300 units planned". */
+  footnote?: string | null;
   onClick?: () => void;
   href?: string;
   selected?: boolean;
@@ -174,8 +177,12 @@ export function ProductCard({
             ))}
           </div>
         ) : note ? (
-          <p className="mt-2 text-[11px] text-[#1D1D1F]/60 dark:text-white/60">{note}</p>
+          <p className="mt-2 text-[11px] leading-snug text-[#1D1D1F]/60 dark:text-white/60">{note}</p>
         ) : null}
+
+        {footnote && (
+          <p className="mt-1.5 text-[11px] text-[#1D1D1F]/55 dark:text-white/55">{footnote}</p>
+        )}
 
         {missing.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">

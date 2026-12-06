@@ -115,26 +115,13 @@ export function CollectionDashboard({ products, onOpenProduct }: Props) {
   const productionCount = products.filter((p) => p.stage === "production" || p.stage === "qc").length;
 
   return (
-    <div className="h-full overflow-y-auto bg-[var(--sa-bg)]">
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
-        {/* Top stats row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatTile
-            label="Products"
-            value={products.length.toString()}
-            hint={excludedCount > 0 ? `${excludedCount} excluded from P&L` : undefined}
-            icon={<Package size={14} />}
-          />
-          <StatTile label="In sampling" value={samplingCount.toString()} />
-          <StatTile label="In production" value={productionCount.toString()} />
-          <StatTile label="Total qty (planned)" value={totalQty > 0 ? totalQty.toLocaleString() : "—"} />
-        </div>
-
+    <div>
+      <div className="flex flex-col gap-4">
         {/* Profit & Sampling P&L card */}
-        <section className="rounded-2xl border border-[var(--sa-border)] bg-[var(--sa-window)] overflow-hidden">
+        <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
           <div className="px-5 py-3 border-b border-[var(--sa-border)] flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">
-              Profit & Sampling P&L
+            <span className="text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
+              Profit &amp; sampling P&amp;L
             </span>
           </div>
 
@@ -252,45 +239,6 @@ export function CollectionDashboard({ products, onOpenProduct }: Props) {
           </div>
         </section>
 
-        {/* Stage breakdown */}
-        {activeStages.length > 0 && (
-          <section className="rounded-2xl border border-[var(--sa-border)] bg-[var(--sa-window)] p-5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)] mb-3">
-              By stage
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {activeStages.map(([stage, count]) => (
-                <div key={stage} className="flex items-center gap-2 rounded-full border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-1">
-                  <span className={cn("inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium whitespace-nowrap capitalize text-[var(--sa-text-secondary)]", "gap-1.5", "px-2 py-0.5 text-[10px] font-medium capitalize")}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stageTint(stage) }} />
-                    {stage}
-                  </span>
-                  <span className="text-[12px] font-semibold text-[var(--sa-text-primary)]">{count}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Product tile grid */}
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-[13px] font-semibold text-[var(--sa-text-primary)]">Products</p>
-            <p className="text-[11px] text-[var(--sa-text-tertiary)]">{products.length} item{products.length !== 1 ? "s" : ""}</p>
-          </div>
-          {products.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--sa-border)] bg-[var(--sa-window)] p-12 text-center">
-              <Package size={24} className="text-[var(--sa-text-tertiary)] mx-auto mb-2" />
-              <p className="text-[13px] text-[var(--sa-text-secondary)]">No products yet</p>
-              <p className="text-[11px] text-[var(--sa-text-tertiary)] mt-1">Click "Add" in the header to add the first one.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-              {products.map((p) => (
-                <ProductTile key={p.id} product={p} onClick={() => onOpenProduct(p.id)} />
-              ))}
-            </div>
-          )}
-        </section>
       </div>
     </div>
   );

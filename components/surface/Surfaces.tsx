@@ -254,8 +254,17 @@ export function Toolbar({
 
         <nav className="flex min-w-0 flex-1 items-center gap-1.5 text-[12.5px]">
           {crumbs.map((c, i) => (
-            <span key={i} className="flex min-w-0 items-center gap-1.5">
-              {i > 0 && <span className="text-[var(--sa-text-tertiary)]">›</span>}
+            <span
+              key={i}
+              // On a phone the whole trail does not fit, and squeezing it
+              // leaves a row of arrows with nothing between them. Only the
+              // page you are on survives; the back arrow covers going up.
+              className={cn(
+                "min-w-0 items-center gap-1.5",
+                i === crumbs.length - 1 ? "flex" : "hidden sm:flex",
+              )}
+            >
+              {i > 0 && <span className="hidden text-[var(--sa-text-tertiary)] sm:inline">›</span>}
               {c.href ? (
                 <Link href={c.href} className="truncate text-[var(--sa-text-secondary)] hover:text-[var(--sa-text-primary)]">
                   {c.label}
