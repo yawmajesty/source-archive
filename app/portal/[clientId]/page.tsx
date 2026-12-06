@@ -36,7 +36,19 @@ export interface PortalProduct {
   stage: Stage;
   moq: number | null;
   order_qty: number | null;
-  quoted_cost_usd: number | null;
+  /**
+   * What the client pays us per unit, and the only unit figure that may
+   * reach this file.
+   *
+   * It is NOT quoted_cost_usd. That column is the factory's price to us —
+   * PRICE_FIELD_LABELS calls it "Supplier quoted cost" — and the portal was
+   * sending it here and labelling it the client's own unit cost, so every
+   * brand could read what we pay the factory and work our margin out from
+   * their invoice. There is no fallback to it when this is null: an
+   * unquoted style reads "Price to come", because a blank is cheaper than
+   * a leak.
+   */
+  client_unit_price_usd: number | null;
   colorways: string[];
   images: string[];
   media: ProductMediaItem[];
@@ -128,7 +140,7 @@ export default async function PortalPage({ params }: Props) {
             stage: product.stage,
             moq: product.moq,
             order_qty: product.order_qty,
-            quoted_cost_usd: product.quoted_cost_usd,
+            client_unit_price_usd: (product as any).client_unit_price_usd ?? null,
             colorways: product.colorways,
             images: (product as any).images ?? [],
             media,

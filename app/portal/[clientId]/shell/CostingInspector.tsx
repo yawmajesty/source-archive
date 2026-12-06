@@ -11,10 +11,12 @@ import type { PortalProduct } from "../page";
 // difference between a brand checking margin once and checking it every time
 // they change a spec.
 //
-// quoted_cost_usd is the client sell price — what the brand pays us — not our
-// supplier cost. So from the brand's side it is their unit cost, and the
-// retail price is theirs to set. Retail is editable inline and drives the
-// margin line; nothing here is persisted, it is a sandbox.
+// The unit cost on this card is client_unit_price_usd: what the brand pays
+// us. From their side that is their cost of goods and the retail price is
+// theirs to set, so the margin shown is the brand's own margin, not ours.
+// Retail is editable inline and drives it; nothing here is persisted.
+//
+// It must never be quoted_cost_usd, which is the factory's price to us.
 // ─────────────────────────────────────────────────────────────
 
 const money = (n: number) =>
@@ -56,7 +58,7 @@ function NumberField({ label, value, onChange, prefix }: {
 }
 
 export function CostingInspector({ product }: { product: PortalProduct }) {
-  const unitCost = product.quoted_cost_usd ?? 0;
+  const unitCost = product.client_unit_price_usd ?? 0;
   const [qty, setQty] = useState<number>(product.order_qty ?? product.moq ?? 100);
   // No retail is stored for portal products, so seed a conventional 2.5x
   // keystone and let them tune it.
@@ -75,7 +77,7 @@ export function CostingInspector({ product }: { product: PortalProduct }) {
       <RailSection title="Costing">
         {unitCost === 0 ? (
           <p className="text-[12px]" style={{ color: "var(--label-3)" }}>
-            No unit cost quoted yet. Figures appear once we've quoted this product.
+            No price yet. Figures appear once we've quoted this style.
           </p>
         ) : (
           <div className="mac-card p-3">

@@ -603,7 +603,7 @@ function ProductDetailView({ product, files, client, agencyLabel, onClose }: {
           <PricingPanel
             compositionTiers={product.composition_tiers ?? []}
             volumeTiers={product.price_tiers ?? []}
-            quotedPrice={product.quoted_cost_usd ?? null}
+            quotedPrice={product.client_unit_price_usd ?? null}
             sampleFee={product.sample_fee_usd ?? null}
             moq={product.moq ?? null}
           />
@@ -880,7 +880,7 @@ function ProductCard({ product, onClick }: { product: PortalProduct; onClick: ()
       <div className="p-3 flex flex-col gap-2">
         <p className="text-[12px] font-medium truncate" style={{ color: "var(--portal-text-primary)" }}>{product.name}</p>
         <p className="text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>
-          MOQ {product.moq != null ? product.moq.toLocaleString() : "TBC"} · {product.quoted_cost_usd ? `$${product.quoted_cost_usd}/unit` : "Price TBC"}
+          MOQ {product.moq != null ? product.moq.toLocaleString() : "TBC"} · {product.client_unit_price_usd ? `$${product.client_unit_price_usd.toFixed(2)}/unit` : "Price to come"}
         </p>
         <div className="flex items-center justify-between">
           <StagePill stage={product.stage} />

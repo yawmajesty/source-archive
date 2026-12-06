@@ -116,7 +116,7 @@ function exportCsv(projects: PortalProject[], filenameHint: string) {
   const rows = projects.flatMap((proj) =>
     proj.products.map((p) => {
       const qty = p.order_qty ?? 0;
-      const unit = p.quoted_cost_usd;
+      const unit = p.client_unit_price_usd;
       return {
         Collection: proj.name,
         Product: p.name,
@@ -207,7 +207,7 @@ export function TableView({ projects, onSelect, exportName = "collection" }: {
     for (const p of products) {
       const qty = p.order_qty ?? 0;
       units += qty;
-      spend += (p.quoted_cost_usd ?? 0) * qty;
+      spend += (p.client_unit_price_usd ?? 0) * qty;
     }
     return { units, spend };
   }, [products]);
@@ -244,7 +244,7 @@ export function TableView({ projects, onSelect, exportName = "collection" }: {
           <tbody>
             {products.map((p) => {
               const qty = p.order_qty ?? 0;
-              const spend = (p.quoted_cost_usd ?? 0) * qty;
+              const spend = (p.client_unit_price_usd ?? 0) * qty;
               return (
                 <tr
                   key={p.id}
@@ -267,7 +267,7 @@ export function TableView({ projects, onSelect, exportName = "collection" }: {
                     {STAGES.find((s) => s.id === p.stage)?.label ?? p.stage}
                   </td>
                   <td className={`${td} tnum text-right`} style={{ color: "var(--label)" }}>{qty || "—"}</td>
-                  <td className={`${td} tnum text-right`} style={{ color: "var(--label)" }}>{money(p.quoted_cost_usd)}</td>
+                  <td className={`${td} tnum text-right`} style={{ color: "var(--label)" }}>{money(p.client_unit_price_usd)}</td>
                   <td className={`${td} tnum text-right`} style={{ color: "var(--label)" }}>{spend ? money(spend) : "—"}</td>
                 </tr>
               );
