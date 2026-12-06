@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { stageTint } from "@/lib/stage-tints";
 import type { Stage } from "@/lib/mock-data";
 
 const STAGES: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
@@ -25,31 +26,36 @@ interface Props {
   size?: "sm" | "md";
 }
 
+/**
+ * Where a style is, drawn across the top of its page.
+ *
+ * Every segment wears its own colour from the stage ramp — pale at the
+ * brief, deep blue through production, green once it has shipped — so
+ * the bar reads as a journey rather than a progress meter. The track
+ * used to be gold, which the handoff rules out: amber is reserved for
+ * nothing at all, and a stage is a position, not a warning.
+ *
+ * The stage it is on is the only segment with a label in full contrast;
+ * everything ahead is a pale rail, so you can see at a glance how much
+ * of the run is still to come.
+ */
 export function StageTrack({ currentStage, animated = true, showLabels = false, size = "md" }: Props) {
   const currentIndex = STAGES.indexOf(currentStage);
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className={cn("flex gap-0.5", size === "sm" ? "h-1.5" : "h-2")}>
+    <div className="flex flex-col gap-1.5">
+      <div className={cn("flex gap-1", size === "sm" ? "h-1.5" : "h-2")}>
         {STAGES.map((stage, i) => {
-          const isCompleted = i < currentIndex;
-          const isCurrent = i === currentIndex;
-          const isFuture = i > currentIndex;
-
+          const reached = currentIndex >= 0 && i <= currentIndex;
           return (
             <motion.div
               key={stage}
-              className={cn(
-                "flex-1 rounded-sm first:rounded-l last:rounded-r",
-                isFuture && "bg-[var(--sa-border-strong)]"
-              )}
-              style={
-                isCompleted
-                  ? { backgroundColor: "var(--sa-gold)" }
-                  : isCurrent
-                  ? { backgroundColor: "transparent", border: "1.5px solid var(--sa-gold)" }
-                  : undefined
-              }
+              className="flex-1 rounded-full"
+              style={{
+                backgroundColor: reached ? stageTint(stage) : "var(--sa-chip)",
+                // The stage it is on is the one you should find first.
+                boxShadow: i === currentIndex ? "0 0 0 2.5px var(--sa-selected)" : undefined,
+              }}
               initial={animated ? { scaleX: 0, transformOrigin: "left" } : false}
               animate={{ scaleX: 1 }}
               transition={{
@@ -62,24 +68,38 @@ export function StageTrack({ currentStage, animated = true, showLabels = false, 
           );
         })}
       </div>
+      {/* Seven labels do not fit across a 390px screen without colliding,
+          and three-letter stumps help nobody. On a phone the bar keeps
+          its colours and one line says where you are. */}
       {showLabels && (
-        <div className="flex gap-0.5">
-          {STAGES.map((stage, i) => {
-            const isCurrent = i === currentIndex;
-            return (
-              <div
-                key={stage}
-                className={cn(
-                  "flex-1 text-center text-[9px] leading-none truncate",
-                  isCurrent
-                    ? "text-[var(--sa-gold)] font-medium"
-                    : "text-[var(--sa-text-tertiary)]"
-                )}
-              >
-                {STAGE_LABELS[stage]}
-              </div>
-            );
-          })}
+        <p className="text-[11.5px] text-[var(--sa-text-secondary)] sm:hidden">
+          <span className="font-semibold text-[var(--sa-text-primary)]">
+            {STAGE_LABELS[currentStage] ?? currentStage}
+          </span>
+          {currentIndex >= 0 && (
+            <span className="sa-nums text-[var(--sa-text-tertiary)]">
+              {" "}· step {currentIndex + 1} of {STAGES.length}
+            </span>
+          )}
+        </p>
+      )}
+      {showLabels && (
+        <div className="hidden gap-1 sm:flex">
+          {STAGES.map((stage, i) => (
+            <div
+              key={stage}
+              className={cn(
+                "min-w-0 flex-1 truncate text-center text-[10.5px] leading-none",
+                i === currentIndex
+                  ? "font-semibold text-[var(--sa-text-primary)]"
+                  : i < currentIndex
+                    ? "text-[var(--sa-text-secondary)]"
+                    : "text-[var(--sa-text-tertiary)]",
+              )}
+            >
+              {STAGE_LABELS[stage]}
+            </div>
+          ))}
         </div>
       )}
     </div>

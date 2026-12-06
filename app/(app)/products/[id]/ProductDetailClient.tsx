@@ -6,7 +6,7 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft, ChevronDown, ChevronRight, Package,
+  ChevronDown, ChevronRight, Package,
   CheckCircle, Plus, Upload, Edit2, X, Trash2, Image as ImageIcon,
   FileText, TrendingUp, TrendingDown, DollarSign, Video, Sparkles,
 } from "lucide-react";
@@ -27,6 +27,7 @@ import { TechPackPanel } from "@/components/products/TechPackPanel";
 import { PriceChangeNotice } from "@/components/products/PriceChangeNotice";
 import { pricesDiffer } from "@/lib/price-notify";
 import { ProductDates } from "@/components/products/ProductDates";
+import { Button, Chip, Panel, PanelHeader, Toolbar } from "@/components/surface";
 import type { ProductJobSummary } from "@/app/(app)/techpacks/production-actions";
 
 const STAGES: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
@@ -84,7 +85,7 @@ function EditProductDrawer({
     notes_zh: product.notes_zh ?? "",
   });
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
   const labelCls = "block text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-1";
 
   function set(k: string, v: string) { setForm((f) => ({ ...f, [k]: v })); }
@@ -198,8 +199,8 @@ function EditProductDrawer({
           {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
         <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
-          <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
-          <button onClick={handleSave} disabled={saving} className="flex-1 rounded-lg bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity">
+          <button onClick={onClose} className="flex-1 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
+          <button onClick={handleSave} disabled={saving} className="flex-1 rounded-[var(--sa-r-field)] bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity">
             {saving ? "Saving…" : "Save Changes"}
           </button>
         </div>
@@ -252,7 +253,7 @@ function ExcludeProductModal({
         <div className="flex flex-col gap-1.5 mb-4">
           {EXCLUSION_REASONS.map((r) => (
             <label key={r} className={cn(
-              "flex items-center gap-2.5 rounded-lg border px-3 py-2 cursor-pointer transition-colors",
+              "flex items-center gap-2.5 rounded-[var(--sa-r-field)] border px-3 py-2 cursor-pointer transition-colors",
               selected === r ? "border-[var(--sa-accent)] bg-[var(--sa-accent)]/5" : "border-[var(--sa-border)] hover:bg-[var(--sa-hover)]",
             )}>
               <input
@@ -267,7 +268,7 @@ function ExcludeProductModal({
             </label>
           ))}
           <label className={cn(
-            "flex items-center gap-2.5 rounded-lg border px-3 py-2 cursor-pointer transition-colors",
+            "flex items-center gap-2.5 rounded-[var(--sa-r-field)] border px-3 py-2 cursor-pointer transition-colors",
             usingCustom ? "border-[var(--sa-accent)] bg-[var(--sa-accent)]/5" : "border-[var(--sa-border)] hover:bg-[var(--sa-hover)]",
           )}>
             <input
@@ -295,14 +296,14 @@ function ExcludeProductModal({
         <div className="flex gap-2">
           <button
             onClick={onCancel}
-            className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
+            className="flex-1 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={() => canSubmit && onConfirm(reason)}
             disabled={!canSubmit}
-            className="flex-1 rounded-lg bg-[var(--sa-warning)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="flex-1 rounded-[var(--sa-r-field)] bg-[var(--sa-warning)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             {saving ? "Saving…" : "Exclude"}
           </button>
@@ -373,7 +374,7 @@ function MediaSection({ productId, images, onChange }: {
       {images.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
           {images.map((url) => (
-            <div key={url} className="group relative aspect-square rounded-xl overflow-hidden border border-[var(--sa-border)] bg-[var(--sa-bg)]">
+            <div key={url} className="group relative aspect-square rounded-[var(--sa-r-panel)] overflow-hidden border border-[var(--sa-border)] bg-[var(--sa-bg)]">
               <button
                 type="button"
                 onClick={() => setViewing(images.indexOf(url))}
@@ -400,7 +401,7 @@ function MediaSection({ productId, images, onChange }: {
         />
       )}
       {images.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--sa-border)] py-8 mb-3">
+        <div className="flex flex-col items-center gap-2 rounded-[var(--sa-r-panel)] border border-dashed border-[var(--sa-border)] py-8 mb-3">
           <ImageIcon size={24} className="text-[var(--sa-text-tertiary)]" />
           <p className="text-[12px] text-[var(--sa-text-tertiary)]">No images yet</p>
         </div>
@@ -409,7 +410,7 @@ function MediaSection({ productId, images, onChange }: {
       <button
         onClick={() => fileRef.current?.click()}
         disabled={uploading}
-        className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors disabled:opacity-60"
       >
         <Upload size={12} /> {uploading ? "Uploading…" : "Upload images / video"}
       </button>
@@ -474,7 +475,7 @@ function AutoTagsSection({ product, onSaved }: { product: Product; onSaved: (p: 
     { key: "auto_fabric",   label: "Fabric" },
   ];
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
 
   return (
     <div className="flex flex-col gap-3">
@@ -498,7 +499,7 @@ function AutoTagsSection({ product, onSaved }: { product: Product; onSaved: (p: 
             onClick={handleTag}
             disabled={running}
             title={hasImages ? "Tag using images + name + notes + tech packs" : "Tag from the product name + notes (images and tech packs make it more accurate)"}
-            className="flex items-center gap-1.5 rounded-lg bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="flex items-center gap-1.5 rounded-[var(--sa-r-field)] bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             <Sparkles size={11} /> {running ? "Tagging…" : hasTags ? "Re-tag" : "Auto-tag"}
           </button>
@@ -520,8 +521,8 @@ function AutoTagsSection({ product, onSaved }: { product: Product; onSaved: (p: 
             </div>
           ))}
           <div className="col-span-2 flex justify-end gap-2 mt-1">
-            <button onClick={() => setEditing(false)} className="rounded-lg border border-[var(--sa-border)] px-3 py-1 text-[11px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="rounded-lg bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity">
+            <button onClick={() => setEditing(false)} className="rounded-[var(--sa-r-field)] border border-[var(--sa-border)] px-3 py-1 text-[11px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
+            <button onClick={handleSave} disabled={saving} className="rounded-[var(--sa-r-field)] bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity">
               {saving ? "Saving…" : "Save"}
             </button>
           </div>
@@ -531,7 +532,7 @@ function AutoTagsSection({ product, onSaved }: { product: Product; onSaved: (p: 
           {fields.map(({ key, label }) => {
             const value = product[key as keyof Product] as string | null | undefined;
             return (
-              <div key={key} className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] p-2.5">
+              <div key={key} className="rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] p-2.5">
                 <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
                 <p className="mt-0.5 text-[13px] font-medium text-[var(--sa-text-primary)] capitalize">{value || "—"}</p>
               </div>
@@ -596,7 +597,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
     setDirty(false);
   }
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
   const totals = variants.reduce((sum, v) => sum + v.sizes.reduce((s, sz) => s + (sz.qty || 0), 0), 0);
 
   return (
@@ -613,7 +614,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
         {variants.map((v, vi) => {
           const variantTotal = v.sizes.reduce((s, sz) => s + (sz.qty || 0), 0);
           return (
-            <div key={vi} className="rounded-xl border border-[var(--sa-border)] overflow-hidden">
+            <div key={vi} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] overflow-hidden">
               <div className="flex items-center gap-2 px-3 py-2 bg-[var(--sa-bg)] border-b border-[var(--sa-border)]">
                 <input
                   className={inputCls + " flex-1"}
@@ -621,7 +622,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
                   value={v.color}
                   onChange={(e) => updateVariant(vi, { color: e.target.value })}
                 />
-                <span className="text-[11px] font-mono text-[var(--sa-text-secondary)] shrink-0">Total: {variantTotal.toLocaleString()}</span>
+                <span className="text-[11px] sa-nums text-[var(--sa-text-secondary)] shrink-0">Total: {variantTotal.toLocaleString()}</span>
                 <button onClick={() => removeVariant(vi)} className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Remove colour variant">
                   <Trash2 size={12} />
                 </button>
@@ -639,7 +640,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
                     <input
                       type="number"
                       min="0"
-                      className={inputCls + " font-mono"}
+                      className={inputCls + " sa-nums"}
                       style={{ width: "8rem" }}
                       placeholder="Qty"
                       value={s.qty || ""}
@@ -659,7 +660,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
         })}
       </div>
 
-      <button onClick={addVariant} className="flex items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--sa-border)] py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors">
+      <button onClick={addVariant} className="flex items-center justify-center gap-1 rounded-[var(--sa-r-field)] border border-dashed border-[var(--sa-border)] py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors">
         <Plus size={11} /> Add colour variant
       </button>
 
@@ -680,7 +681,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
         <button
           onClick={handleSave}
           disabled={!dirty || saving}
-          className="rounded-lg bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-40 transition-opacity"
+          className="rounded-[var(--sa-r-field)] bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-40 transition-opacity"
         >
           {saving ? "Saving…" : "Save breakdown"}
         </button>
@@ -691,27 +692,33 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
 
 function CollapsibleSection({
   title,
+  count,
+  hint,
   defaultOpen = true,
   children,
 }: {
   title: string;
+  /** Sits with the title, the way it does on every other panel. */
+  count?: number | string | null;
+  hint?: string | null;
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="rounded-xl border border-[var(--sa-border)] overflow-hidden bg-[var(--sa-window)]">
-      <button
-        className="flex w-full items-center justify-between px-4 py-3 hover:bg-[var(--sa-hover)] transition-colors"
+    <Panel>
+      <PanelHeader
+        title={title}
+        count={count}
+        hint={hint}
         onClick={() => setOpen((o) => !o)}
-      >
-        <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">
-          {title}
-        </span>
-        <motion.div animate={{ rotate: open ? 0 : -90 }} transition={{ duration: 0.2 }}>
-          <ChevronDown size={13} className="text-[var(--sa-text-tertiary)]" />
-        </motion.div>
-      </button>
+        open={open}
+        right={
+          <motion.div animate={{ rotate: open ? 0 : -90 }} transition={{ duration: 0.2 }} className="shrink-0">
+            <ChevronDown size={13} className="text-[var(--sa-text-tertiary)]" />
+          </motion.div>
+        }
+      />
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -721,11 +728,11 @@ function CollapsibleSection({
             transition={{ duration: 0.2, ease: "easeInOut" }}
             className="overflow-hidden"
           >
-            <div className="border-t border-[var(--sa-border)] px-4 py-4">{children}</div>
+            <div className="px-4 pt-1 pb-4">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+    </Panel>
   );
 }
 
@@ -747,21 +754,18 @@ function SidebarGroup({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div>
-      <button
+    <Panel>
+      <PanelHeader
+        title={title}
+        hint={open ? null : summary}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-[var(--sa-hover)]"
-      >
-        <motion.div animate={{ rotate: open ? 0 : -90 }} transition={{ duration: 0.18 }} className="shrink-0">
-          <ChevronDown size={12} className="text-[var(--sa-text-tertiary)]" />
-        </motion.div>
-        <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">
-          {title}
-        </span>
-        {!open && (
-          <span className="ml-auto truncate text-[10.5px] text-[var(--sa-text-tertiary)]">{summary}</span>
-        )}
-      </button>
+        open={open}
+        right={
+          <motion.div animate={{ rotate: open ? 0 : -90 }} transition={{ duration: 0.18 }} className="shrink-0">
+            <ChevronDown size={12} className="text-[var(--sa-text-tertiary)]" />
+          </motion.div>
+        }
+      />
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -771,11 +775,11 @@ function SidebarGroup({
             transition={{ duration: 0.18, ease: "easeInOut" }}
             className="overflow-hidden"
           >
-            <div className="mt-2 space-y-3">{children}</div>
+            <div className="space-y-3 px-4 pt-1 pb-4">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </Panel>
   );
 }
 
@@ -883,11 +887,11 @@ function CompositionPricingCard({
   }
 
   const inputCls =
-    "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+    "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
   const miniLabel = "mb-0.5 block text-[9.5px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)]";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--sa-border)] bg-[var(--sa-bg)]">
+    <section className="overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)]">
       <div className="flex items-center justify-between gap-2 px-4 py-3 panel-border-b">
         <div className="min-w-0">
           <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">{title}</span>
@@ -927,7 +931,7 @@ function CompositionPricingCard({
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 font-mono text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
+                  <span className="shrink-0 sa-nums text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
                     ${t.unit_price_usd.toFixed(2)}
                   </span>
                 </div>
@@ -937,7 +941,7 @@ function CompositionPricingCard({
         ) : (
           <div className="flex flex-col gap-2">
             {rows.map((r, i) => (
-              <div key={i} className="rounded-lg border border-[var(--sa-border)] p-2">
+              <div key={i} className="rounded-[var(--sa-r-field)] border border-[var(--sa-border)] p-2">
                 {/* This card lives in a 256-320px column, so roughly 230px of
                     usable width. Four fields across a row cannot fit, and a
                     w-full input used directly as a flex child will not shrink
@@ -969,7 +973,7 @@ function CompositionPricingCard({
                         $
                       </span>
                       <input
-                        className={inputCls + " pl-5 font-mono"}
+                        className={inputCls + " pl-5 sa-nums"}
                         inputMode="decimal"
                         placeholder="0.00"
                         value={r.unit_price_usd}
@@ -980,7 +984,7 @@ function CompositionPricingCard({
                   <div className="min-w-0 flex-1">
                     <label className={miniLabel}>MOQ</label>
                     <input
-                      className={inputCls + " font-mono"}
+                      className={inputCls + " sa-nums"}
                       inputMode="numeric"
                       placeholder="optional"
                       value={r.moq}
@@ -1081,11 +1085,11 @@ function VolumePricingCard({ product, onSaved, kind, onClientPriceChanged }: {
     if (movedForClient) onClientPriceChanged(["price_tiers"]);
   }
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors font-mono";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors sa-nums";
   const tiers = source;
 
   return (
-    <section className="rounded-xl border border-[var(--sa-border)] overflow-hidden bg-[var(--sa-bg)]">
+    <section className="overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)]">
       <div className="flex items-center justify-between px-4 py-3 panel-border-b">
         <div>
           <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">{title}</span>
@@ -1125,9 +1129,9 @@ function VolumePricingCard({ product, onSaved, kind, onClientPriceChanged }: {
                 <tbody className="divide-y divide-[var(--sa-border)]">
                   {tiers.map((t, i) => (
                     <tr key={i}>
-                      <td className="py-1.5 font-mono text-[var(--sa-text-secondary)]">{t.moq.toLocaleString()}</td>
-                      <td className="py-1.5 font-mono font-semibold text-[var(--sa-text-primary)] text-right">${t.unit_price_usd.toFixed(2)}</td>
-                      <td className="py-1.5 font-mono text-[var(--sa-text-tertiary)] text-right">${(t.moq * t.unit_price_usd).toLocaleString("en-US", { maximumFractionDigits: 0 })}</td>
+                      <td className="py-1.5 sa-nums text-[var(--sa-text-secondary)]">{t.moq.toLocaleString()}</td>
+                      <td className="py-1.5 sa-nums font-semibold text-[var(--sa-text-primary)] text-right">${t.unit_price_usd.toFixed(2)}</td>
+                      <td className="py-1.5 sa-nums text-[var(--sa-text-tertiary)] text-right">${(t.moq * t.unit_price_usd).toLocaleString("en-US", { maximumFractionDigits: 0 })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1207,7 +1211,7 @@ function VolumePricingCard({ product, onSaved, kind, onClientPriceChanged }: {
             })}
             <button
               onClick={addRow}
-              className="flex items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--sa-border)] py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors"
+              className="flex items-center justify-center gap-1 rounded-[var(--sa-r-field)] border border-dashed border-[var(--sa-border)] py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors"
             >
               <Plus size={11} /> Add tier
             </button>
@@ -1268,22 +1272,20 @@ function PriceHistoryCard({ history }: { history: ProductPriceHistoryEntry[] }) 
   const visible = showAll ? history : history.slice(0, 8);
 
   return (
-    <section className="rounded-xl border border-[var(--sa-border)] overflow-hidden bg-[var(--sa-bg)]">
-      <div className="flex items-center justify-between px-4 py-3 panel-border-b">
-        <div>
-          <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">Price history</span>
-          <span className="ml-2 text-[10px] text-[var(--sa-text-tertiary)]">{history.length} change{history.length !== 1 ? "s" : ""} logged</span>
-        </div>
-        {history.length > 8 && (
-          <button
-            onClick={() => setShowAll((v) => !v)}
-            className="text-[11px] text-[var(--sa-accent)] hover:underline"
-          >
-            {showAll ? "Show less" : `Show all (${history.length})`}
-          </button>
-        )}
-      </div>
-      <div className="p-4">
+    <Panel>
+      <PanelHeader
+        title="Price history"
+        count={history.length > 0 ? history.length : null}
+        hint={history.length === 1 ? "1 change logged" : `${history.length} changes logged`}
+        right={
+          history.length > 8 ? (
+            <Button kind="glass" onClick={() => setShowAll((v) => !v)} className="h-[28px] px-3 text-[12px]">
+              {showAll ? "Show less" : "Show all"}
+            </Button>
+          ) : undefined
+        }
+      />
+      <div className="px-4 pt-1 pb-4">
         {history.length === 0 ? (
           <p className="text-[12px] text-[var(--sa-text-tertiary)] italic">
             No price changes yet. Every time you save a new target cost, supplier quote, client price, or volume tier, it'll be logged here automatically.
@@ -1299,18 +1301,18 @@ function PriceHistoryCard({ history }: { history: ProductPriceHistoryEntry[] }) 
                 day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
               });
               return (
-                <li key={entry.id} className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-2.5">
+                <li key={entry.id} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-2.5">
                   <div className="flex items-baseline justify-between gap-2 flex-wrap">
                     <p className="text-[12px] font-medium text-[var(--sa-text-primary)]">{label}</p>
                     <p className="text-[10px] text-[var(--sa-text-tertiary)] whitespace-nowrap">{when}</p>
                   </div>
                   <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                    <span className="font-mono text-[12px] text-[var(--sa-text-tertiary)] line-through">{oldStr}</span>
+                    <span className="sa-nums text-[12px] text-[var(--sa-text-tertiary)] line-through">{oldStr}</span>
                     <ChevronRight size={11} className="text-[var(--sa-text-tertiary)] shrink-0" />
-                    <span className="font-mono text-[12px] font-semibold text-[var(--sa-text-primary)]">{newStr}</span>
+                    <span className="sa-nums text-[12px] font-semibold text-[var(--sa-text-primary)]">{newStr}</span>
                     {delta && (
                       <span className={cn(
-                        "ml-1 font-mono text-[10px] font-semibold",
+                        "ml-1 sa-nums text-[10px] font-semibold",
                         delta.positive === true ? "text-[var(--sa-success)]" : delta.positive === false ? "text-[var(--sa-warning)]" : "text-[var(--sa-text-tertiary)]",
                       )}>
                         {delta.text}
@@ -1323,7 +1325,7 @@ function PriceHistoryCard({ history }: { history: ProductPriceHistoryEntry[] }) 
           </ol>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -1384,25 +1386,32 @@ function PricingCard({ product, onSaved, onClientPriceChanged }: {
     if (movedForClient) onClientPriceChanged(["quoted_cost_usd"]);
   }
 
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors font-mono";
+  const inputCls = "sa-nums w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
   const labelCls = "text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)] mb-1";
 
   return (
-    <section className="rounded-xl border border-[var(--sa-border)] overflow-hidden bg-[var(--sa-bg)]">
-      <div className="flex items-center justify-between px-4 py-3 panel-border-b">
-        <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">Pricing</span>
-        {!editing ? (
-          <button onClick={() => setEditing(true)} className="text-[11px] text-[var(--sa-accent)] hover:opacity-70 transition-opacity">Edit</button>
-        ) : (
-          <div className="flex items-center gap-2">
-            <button onClick={() => setEditing(false)} className="text-[11px] text-[var(--sa-text-tertiary)] hover:opacity-70">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="text-[11px] font-medium text-[var(--sa-accent)] hover:opacity-70 disabled:opacity-50 transition-opacity">
-              {saving ? "Saving…" : "Save"}
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="px-4 py-3 space-y-3">
+    <Panel>
+      <PanelHeader
+        title="Pricing"
+        hint={
+          product.quoted_cost_usd != null
+            ? `${product.quoted_cost_currency} ${product.quoted_cost_usd.toFixed(2)} to the client`
+            : "No price to the client yet"
+        }
+        right={
+          !editing ? (
+            <Button kind="glass" onClick={() => setEditing(true)} className="h-[28px] px-3 text-[12px]">Edit</Button>
+          ) : (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button kind="quiet" onClick={() => setEditing(false)} className="h-[28px] px-2.5 text-[12px]">Cancel</Button>
+              <Button kind="primary" onClick={handleSave} disabled={saving} className="h-[28px] px-3 text-[12px]">
+                {saving ? "Saving…" : "Save"}
+              </Button>
+            </div>
+          )
+        }
+      />
+      <div className="space-y-3 px-4 pt-1 pb-4">
         {editing ? (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -1449,18 +1458,18 @@ function PricingCard({ product, onSaved, onClientPriceChanged }: {
                 { label: "Order qty", value: product.order_qty?.toLocaleString() ?? "—" },
                 { label: "Sample fee", value: product.sample_fee_usd != null ? `$${product.sample_fee_usd.toFixed(2)}` : "—" },
               ].map(({ label, value }) => (
-                <div key={label} className="rounded-lg bg-[var(--sa-window)] border border-[var(--sa-border)] p-2.5">
+                <div key={label} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-2.5">
                   <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                  <p className="mt-0.5 font-mono text-[13px] font-semibold text-[var(--sa-text-primary)]">{value}</p>
+                  <p className="sa-nums mt-0.5 text-[13px] font-semibold text-[var(--sa-text-primary)]">{value}</p>
                 </div>
               ))}
             </div>
             {(product.sample_cost_usd != null || product.expected_sample_date) && (
-              <div className="rounded-lg bg-[var(--sa-hover)] border border-[var(--sa-border)] px-3 py-2 space-y-1">
+              <div className="space-y-1 rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-hover)] px-3 py-2">
                 {product.sample_cost_usd != null && (
                   <div className="flex justify-between text-[11px]">
                     <span className="text-[var(--sa-text-tertiary)]">Sample cost (internal)</span>
-                    <span className="font-mono text-[var(--sa-text-secondary)]">${product.sample_cost_usd.toFixed(2)}</span>
+                    <span className="sa-nums text-[var(--sa-text-secondary)]">${product.sample_cost_usd.toFixed(2)}</span>
                   </div>
                 )}
                 {product.expected_sample_date && (
@@ -1474,22 +1483,22 @@ function PricingCard({ product, onSaved, onClientPriceChanged }: {
           </div>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
 
 function SampleCard({ sample }: { sample: Sample }) {
+  // A sample that has arrived is waiting on us, not in trouble. Red is
+  // spent on one thing here: a sample that came back rejected.
   const trafficStatus =
     sample.status === "approved"
       ? "green"
-      : sample.status === "received"
-      ? "amber"
       : sample.status === "rejected"
       ? "red"
       : "grey";
 
   return (
-    <div className="rounded-xl border border-[var(--sa-border)] p-4 space-y-3 bg-[var(--sa-bg)]">
+    <div className="space-y-3 rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <TrafficDot status={trafficStatus} />
@@ -1517,14 +1526,14 @@ function SampleCard({ sample }: { sample: Sample }) {
         {sample.tracking_number && (
           <>
             <span>·</span>
-            <span className="font-mono">{sample.tracking_number}</span>
+            <span className="sa-nums">{sample.tracking_number}</span>
           </>
         )}
       </div>
 
       {/* Feedback */}
       {sample.feedback && (
-        <div className="rounded-lg bg-[var(--sa-hover)] p-3">
+        <div className="rounded-[var(--sa-r-field)] bg-[var(--sa-hover)] p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)] mb-1">Feedback</p>
           <p className="text-[12px] text-[var(--sa-text-secondary)] leading-relaxed">{sample.feedback}</p>
         </div>
@@ -1532,10 +1541,10 @@ function SampleCard({ sample }: { sample: Sample }) {
 
       {/* Approve button */}
       {sample.status === "received" && !sample.approved_at && (
-        <button className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--sa-gold)] py-2 text-[13px] font-semibold text-white hover:opacity-90 transition-opacity">
+        <Button kind="primary" className="w-full">
           <CheckCircle size={13} strokeWidth={2.5} />
-          Mark as Approved
-        </button>
+          Mark as approved
+        </Button>
       )}
     </div>
   );
@@ -1552,7 +1561,7 @@ function AddMaterialModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ material: "", supplier: "", unit_cost_usd: "", notes: "" });
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
 
   async function handleSave() {
     if (!form.material.trim()) { setError("Material name is required"); return; }
@@ -1583,7 +1592,7 @@ function AddMaterialModal({
         <div className="relative z-10 w-full max-w-md rounded-2xl bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-2xl">
           <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sa-border)]">
             <h2 className="text-[14px] font-semibold text-[var(--sa-text-primary)]">Add Material</h2>
-            <button onClick={onClose} className="rounded-lg p-1 hover:bg-[var(--sa-hover)]"><X size={15} className="text-[var(--sa-text-tertiary)]" /></button>
+            <button onClick={onClose} className="rounded-[var(--sa-r-field)] p-1 hover:bg-[var(--sa-hover)]"><X size={15} className="text-[var(--sa-text-tertiary)]" /></button>
           </div>
           <div className="px-5 py-4 space-y-3">
             <div><label className="block text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-1">Material *</label>
@@ -1597,8 +1606,8 @@ function AddMaterialModal({
             {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
           </div>
           <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
-            <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-lg bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60">
+            <button onClick={onClose} className="flex-1 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>
+            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-[var(--sa-r-field)] bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60">
               {saving ? "Saving…" : "Add Material"}
             </button>
           </div>
@@ -1628,7 +1637,7 @@ function AddSampleModal({
     sent_date: new Date().toISOString().slice(0, 10),
     feedback: "",
   });
-  const inputCls = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
+  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -1690,7 +1699,7 @@ function AddSampleModal({
         <div className="relative z-10 w-full max-w-md rounded-2xl bg-[var(--sa-window)] border border-[var(--sa-border)] shadow-2xl max-h-[90vh] overflow-y-auto">
           <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sa-border)]">
             <h2 className="text-[14px] font-semibold text-[var(--sa-text-primary)]">Add Sample — Round {nextRound}</h2>
-            <button onClick={onClose} className="rounded-lg p-1 hover:bg-[var(--sa-hover)]"><X size={15} className="text-[var(--sa-text-tertiary)]" /></button>
+            <button onClick={onClose} className="rounded-[var(--sa-r-field)] p-1 hover:bg-[var(--sa-hover)]"><X size={15} className="text-[var(--sa-text-tertiary)]" /></button>
           </div>
           <div className="px-5 py-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
@@ -1708,7 +1717,7 @@ function AddSampleModal({
               {images.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 mb-2">
                   {images.map((url, i) => (
-                    <div key={i} className="group relative aspect-square rounded-lg overflow-hidden border border-[var(--sa-border)]">
+                    <div key={i} className="group relative aspect-square rounded-[var(--sa-r-field)] overflow-hidden border border-[var(--sa-border)]">
                       <button
                         type="button"
                         onClick={() => setViewing(i)}
@@ -1734,15 +1743,15 @@ function AddSampleModal({
               )}
               <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleUpload} />
               <button onClick={() => fileRef.current?.click()} disabled={uploading}
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] disabled:opacity-60">
+                className="flex items-center gap-1.5 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] disabled:opacity-60">
                 <Upload size={12} /> {uploading ? "Uploading…" : "Upload photos/video"}
               </button>
             </div>
             {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
           </div>
           <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
-            <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-lg bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60">
+            <button onClick={onClose} className="flex-1 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>
+            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-[var(--sa-r-field)] bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60">
               {saving ? "Saving…" : "Add Sample"}
             </button>
           </div>
@@ -1803,7 +1812,7 @@ function DocumentsSection({ productId, initialDocs }: { productId: string; initi
       {docs.length > 0 && (
         <div className="space-y-1">
           {docs.map((doc) => (
-            <div key={doc.id} className="flex items-center gap-3 rounded-lg border border-[var(--sa-border)] px-3 py-2 hover:bg-[var(--sa-hover)] group transition-colors">
+            <div key={doc.id} className="flex items-center gap-3 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] px-3 py-2 hover:bg-[var(--sa-hover)] group transition-colors">
               <FileText size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
               <div className="flex-1 min-w-0">
                 <a href={doc.url} target="_blank" rel="noreferrer" className="text-[13px] text-[var(--sa-text-primary)] truncate block hover:text-[var(--sa-accent)] transition-colors">
@@ -1821,14 +1830,14 @@ function DocumentsSection({ productId, initialDocs }: { productId: string; initi
         </div>
       )}
       {docs.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--sa-border)] py-6">
+        <div className="flex flex-col items-center gap-2 rounded-[var(--sa-r-panel)] border border-dashed border-[var(--sa-border)] py-6">
           <FileText size={20} className="text-[var(--sa-text-tertiary)]" strokeWidth={1.5} />
           <p className="text-[12px] text-[var(--sa-text-tertiary)]">No documents yet</p>
         </div>
       )}
       <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,image/*" multiple className="hidden" onChange={handleUpload} />
       <button onClick={() => fileRef.current?.click()} disabled={uploading}
-        className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors disabled:opacity-60">
+        className="flex items-center gap-1.5 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors disabled:opacity-60">
         <Upload size={12} /> {uploading ? "Uploading…" : "Upload document"}
       </button>
       {uploadError && <p className="mt-2 text-[11px] text-[var(--sa-danger)]">Upload failed: {uploadError}</p>}
@@ -1963,123 +1972,101 @@ export function ProductDetailClient({
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--sa-bg)]">
-      {/* Top bar */}
-      <div className="flex items-center gap-3 px-5 py-3 panel-border-b bg-[var(--sa-window)]">
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:text-[var(--sa-text-primary)] transition-colors"
-        >
-          <ArrowLeft size={13} strokeWidth={2} />
-          Back
-        </button>
-        <span className="text-[var(--sa-border-strong)]">/</span>
-        {client && (
-          <button
-            onClick={() => router.push(`/clients/${client.id}`)}
-            className="text-[12px] text-[var(--sa-text-secondary)] hover:text-[var(--sa-accent)] transition-colors"
-          >
-            {client.name}
-          </button>
-        )}
-        {project && (
-          <>
-            <ChevronRight size={11} className="text-[var(--sa-text-tertiary)]" />
-            <button
-              onClick={() => router.push(`/projects/${project.id}`)}
-              className="text-[12px] text-[var(--sa-text-secondary)] hover:text-[var(--sa-accent)] transition-colors"
-            >
-              {project.name}
-            </button>
-          </>
-        )}
-        <ChevronRight size={11} className="text-[var(--sa-text-tertiary)]" />
-        <span className="text-[12px] font-medium text-[var(--sa-text-primary)] truncate">{product.name}</span>
-        <div className="ml-auto flex items-center gap-2 shrink-0">
-          {product.production_excluded_at ? (
-            <button
-              onClick={() => setProductionExclusion(null)}
-              disabled={excludeSaving}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-warning)]/40 px-3 py-1.5 text-[12px] text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-colors disabled:opacity-50"
-              title="Restore — include in P&L again"
-            >
-              <CheckCircle size={11} /> Restore
-            </button>
-          ) : (
-            <button
-              onClick={() => setShowExcludeModal(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
-              title="Exclude from production P&L"
-            >
-              <X size={11} /> Exclude
-            </button>
-          )}
-          <button
-            onClick={() => setShowEdit(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
-          >
-            <Edit2 size={11} /> Edit
-          </button>
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            className="flex items-center justify-center rounded-lg border border-[var(--sa-border)] p-1.5 text-[var(--sa-text-tertiary)] hover:border-[var(--sa-danger)] hover:text-[var(--sa-danger)] transition-colors"
-            title="Delete product"
-          >
-            <Trash2 size={13} />
-          </button>
-        </div>
+      {/* Toolbar — back arrow, the trail, and the three things you can
+          do to the style itself. The old bar was a solid slab with its
+          own border; this is the same toolbar every other screen uses. */}
+      <div className="shrink-0">
+        <Toolbar
+          back={project ? `/projects/${project.id}` : client ? `/clients/${client.id}` : "/clients"}
+          crumbs={[
+            { label: "Clients", href: "/clients" },
+            ...(client ? [{ label: client.name, href: `/clients/${client.id}` }] : []),
+            ...(project ? [{ label: project.name, href: `/projects/${project.id}` }] : []),
+            { label: product.name },
+          ]}
+          actions={
+            <div className="flex shrink-0 items-center gap-2">
+              {product.production_excluded_at ? (
+                <Button
+                  kind="glass"
+                  onClick={() => setProductionExclusion(null)}
+                  disabled={excludeSaving}
+                  title="Restore — include in P&L again"
+                >
+                  <CheckCircle size={13} /> Restore
+                </Button>
+              ) : (
+                <Button
+                  kind="glass"
+                  onClick={() => setShowExcludeModal(true)}
+                  title="Exclude from production P&L"
+                >
+                  <X size={13} /> <span className="hidden sm:inline">Exclude</span>
+                </Button>
+              )}
+              <Button kind="glass" onClick={() => setShowEdit(true)}>
+                <Edit2 size={13} /> <span className="hidden sm:inline">Edit</span>
+              </Button>
+              <Button
+                kind="quiet"
+                onClick={() => setShowDeleteConfirm(true)}
+                title="Delete product"
+                className="w-[34px] px-0 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
+              >
+                <Trash2 size={13} />
+              </Button>
+            </div>
+          }
+        />
       </div>
 
-      {/* Exclusion banner */}
+      {/* Exclusion banner — the one place on this page that spends red,
+          because a style quietly missing from every total is exactly the
+          kind of problem the handoff reserves the colour for. */}
       {product.production_excluded_at && (
-        <div className="px-6 py-2.5 bg-[var(--sa-warning-bg)] border-b border-[var(--sa-warning)]/40 flex items-center gap-2.5 text-[12px]">
-          <X size={13} className="text-[var(--sa-warning)] shrink-0" />
-          <div className="flex-1 min-w-0">
+        <div className="mx-4 mb-1 flex shrink-0 items-center gap-2.5 rounded-[var(--sa-r-panel)] bg-[var(--sa-warning-bg)] px-3.5 py-2.5 text-[12px] md:mx-6">
+          <X size={13} className="shrink-0 text-[var(--sa-warning)]" />
+          <div className="min-w-0 flex-1">
             <span className="font-semibold text-[var(--sa-warning)]">Excluded from production</span>
             {product.production_excluded_reason && (
               <span className="text-[var(--sa-warning)]"> · {product.production_excluded_reason}</span>
             )}
-            <span className="text-[var(--sa-warning)] ml-2 text-[11px]">
+            <span className="ml-2 text-[11px] text-[var(--sa-warning)]">
               Hidden from all P&L totals, financial estimates, and the client portal.
             </span>
           </div>
           <button
             onClick={() => setProductionExclusion(null)}
             disabled={excludeSaving}
-            className="text-[11px] font-medium text-[var(--sa-warning)] hover:text-[var(--sa-warning)] hover:underline disabled:opacity-50 shrink-0"
+            className="shrink-0 text-[11.5px] font-medium text-[var(--sa-warning)] hover:underline disabled:opacity-50"
           >
             Restore
           </button>
         </div>
       )}
 
-      {/* Product header */}
+      {/* The name, where it is, and the track it is on. */}
       <motion.div
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="px-6 pt-5 pb-4 bg-[var(--sa-window)] panel-border-b"
+        className="shrink-0 px-4 pt-1 pb-4 md:px-6"
       >
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-[22px] font-semibold text-[var(--sa-text-primary)] leading-tight">
-              {product.name}
-            </h1>
-            <div className="flex items-center gap-2 flex-wrap">
-              <StatusBadge stage={product.stage} />
-              <span className="rounded-full bg-[var(--sa-hover)] px-2 py-0.5 text-[11px] text-[var(--sa-text-secondary)] border border-[var(--sa-border)]">
-                {product.category}
-              </span>
-              {factory && (
-                <span className="rounded-full bg-[var(--sa-hover)] px-2 py-0.5 text-[11px] text-[var(--sa-text-secondary)] border border-[var(--sa-border)]">
-                  {factory.name}
-                </span>
-              )}
-            </div>
+        <div className="mb-3 flex min-w-0 flex-col gap-1.5">
+          <h1 className="text-[22px] leading-tight font-semibold text-[var(--sa-text-primary)]">
+            {product.name}
+          </h1>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <StatusBadge stage={product.stage} />
+            {product.category && <Chip>{product.category}</Chip>}
+            {factory && <Chip>{factory.name}</Chip>}
           </div>
         </div>
 
         {/* Stage track — animated, with labels */}
-        <StageTrack currentStage={product.stage} animated showLabels size="md" />
+        <div className="sa-glass rounded-[var(--sa-r-card)] px-4 py-3.5">
+          <StageTrack currentStage={product.stage} animated showLabels size="md" />
+        </div>
       </motion.div>
 
       {/* Body — the hero across the top, then two columns under it.
@@ -2105,7 +2092,7 @@ export function ProductDetailClient({
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {[
                 { label: "Factory", value: factory?.name ?? "Not assigned" },
-                { label: "City / Country", value: factory ? `${factory.city}, ${factory.country}` : "—" },
+                { label: "City / Country", value: factory ? [factory.city, factory.country].filter(Boolean).join(", ") || "—" : "—" },
                 { label: "MOQ", value: product.moq != null ? product.moq.toLocaleString() : "—" },
                 { label: "Order qty", value: product.order_qty ? product.order_qty.toLocaleString() : "—" },
                 { label: "Lead time", value: product.lead_time_days != null ? `${product.lead_time_days} days` : "—" },
@@ -2119,10 +2106,10 @@ export function ProductDetailClient({
             </div>
 
             {/* Cost comparison */}
-            <div className="mt-4 flex items-center gap-4 rounded-xl bg-[var(--sa-bg)] p-3">
+            <div className="mt-4 flex items-center gap-4 rounded-[var(--sa-r-panel)] bg-[var(--sa-bg)] p-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Target</span>
-                <span className="font-mono text-[15px] font-semibold text-[var(--sa-text-primary)]">
+                <span className="sa-nums text-[15px] font-semibold text-[var(--sa-text-primary)]">
                   ${product.target_cost_usd}
                 </span>
               </div>
@@ -2131,7 +2118,7 @@ export function ProductDetailClient({
                 <span className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Quoted</span>
                 <span
                   className={cn(
-                    "font-mono text-[15px] font-semibold",
+                    "sa-nums text-[15px] font-semibold",
                     product.quoted_cost_usd == null
                       ? "text-[var(--sa-text-tertiary)]"
                       : variancePct != null && Math.abs(variancePct) > 5
@@ -2162,7 +2149,7 @@ export function ProductDetailClient({
           </CollapsibleSection>
 
           {/* Media */}
-          <CollapsibleSection title="Images & Video">
+          <CollapsibleSection title="Images & video">
             <MediaSection productId={product.id} images={productImages} onChange={setProductImages} />
           </CollapsibleSection>
 
@@ -2172,12 +2159,12 @@ export function ProductDetailClient({
           </CollapsibleSection>
 
           {/* Production breakdown */}
-          <CollapsibleSection title="Production Breakdown (Sizes × Colours)">
+          <CollapsibleSection title="Production breakdown" hint="Sizes × colours, as the factory invoice reads it">
             <ProductionBreakdownSection product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} />
           </CollapsibleSection>
 
           {/* BOM */}
-          <CollapsibleSection title="Bill of Materials">
+          <CollapsibleSection title="Bill of materials">
             {localBom.length === 0 ? (
               <p className="text-[13px] text-[var(--sa-text-tertiary)]">No materials added yet.</p>
             ) : (
@@ -2197,7 +2184,7 @@ export function ProductDetailClient({
                       <tr key={item.id} className="border-b border-[var(--sa-border)] last:border-0">
                         <td className="py-2 pr-4 font-medium text-[var(--sa-text-primary)]">{item.material}</td>
                         <td className="py-2 pr-4 text-[var(--sa-text-secondary)]">{item.supplier}</td>
-                        <td className="py-2 pr-4 font-mono text-[var(--sa-text-primary)]">${item.unit_cost_usd}</td>
+                        <td className="py-2 pr-4 sa-nums text-[var(--sa-text-primary)]">${item.unit_cost_usd}</td>
                         <td className="py-2 text-[var(--sa-text-tertiary)] italic">{item.notes || "—"}</td>
                       </tr>
                     ))}
@@ -2212,7 +2199,7 @@ export function ProductDetailClient({
 
           {/* Colorways */}
           {product.colorways.length > 0 && (
-            <CollapsibleSection title="Colorways & Variants">
+            <CollapsibleSection title="Colourways & variants">
               <div className="flex flex-wrap gap-2">
                 {product.colorways.map((c) => (
                   <span
@@ -2227,7 +2214,7 @@ export function ProductDetailClient({
           )}
 
           {/* Samples */}
-          <CollapsibleSection title={`Samples (${localSamples.length})`}>
+          <CollapsibleSection title="Samples" count={localSamples.length}>
             {localSamples.length === 0 ? (
               <p className="text-[13px] text-[var(--sa-text-tertiary)]">No samples yet.</p>
             ) : (
@@ -2242,7 +2229,7 @@ export function ProductDetailClient({
 
           {/* Costs */}
           {costs.length > 0 && (
-            <CollapsibleSection title="Production Costs">
+            <CollapsibleSection title="Production costs">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-[12px]">
                   <thead>
@@ -2264,7 +2251,7 @@ export function ProductDetailClient({
                           </span>
                         </td>
                         <td className="py-2 pr-4 text-[var(--sa-text-primary)]">{c.description}</td>
-                        <td className="py-2 pr-4 font-mono text-[var(--sa-text-primary)]">
+                        <td className="py-2 pr-4 sa-nums text-[var(--sa-text-primary)]">
                           ${c.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })}
                         </td>
                         <td className="py-2">
@@ -2283,7 +2270,7 @@ export function ProductDetailClient({
           )}
 
           {/* Documents */}
-          <CollapsibleSection title="Documents (Tech packs, Specs)">
+          <CollapsibleSection title="Documents" hint="Tech packs and specs">
             <DocumentsSection productId={product.id} initialDocs={localDocs} />
           </CollapsibleSection>
 
@@ -2315,13 +2302,13 @@ export function ProductDetailClient({
                             { label: "Unit margin", value: unitMargin != null ? `${unitMargin >= 0 ? "+" : ""}$${unitMargin.toFixed(2)}` : "—", neutral: unitMargin == null, positive: isProfit ?? false },
                             { label: `Total (×${qty.toLocaleString()})`, value: totalMargin != null ? `${totalMargin >= 0 ? "+" : ""}$${totalMargin.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "—", neutral: totalMargin == null, positive: isProfit ?? false },
                           ].map(({ label, value, neutral, positive }) => (
-                            <div key={label} className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3">
+                            <div key={label} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3">
                               <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                              <p className={cn("mt-0.5 font-mono text-[15px] font-semibold", neutral ? "text-[var(--sa-text-primary)]" : positive ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>{value}</p>
+                              <p className={cn("mt-0.5 sa-nums text-[15px] font-semibold", neutral ? "text-[var(--sa-text-primary)]" : positive ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>{value}</p>
                             </div>
                           ))}
                         </div>
-                        <div className="flex items-center gap-2 rounded-lg bg-[var(--sa-hover)] px-3 py-2">
+                        <div className="flex items-center gap-2 rounded-[var(--sa-r-field)] bg-[var(--sa-hover)] px-3 py-2">
                           {isProfit ? <TrendingUp size={13} className="text-[var(--sa-success)] shrink-0" /> : <TrendingDown size={13} className="text-[var(--sa-danger)] shrink-0" />}
                           <span className={cn("text-[13px] font-semibold", isProfit ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>
                             {isProfit ? "In profit" : "Below target"} · {marginPct != null ? `${Math.abs(marginPct).toFixed(1)}% margin` : "—"}
@@ -2340,13 +2327,13 @@ export function ProductDetailClient({
                             { label: "Internal cost", value: sampleCost > 0 ? `$${sampleCost.toFixed(2)}` : "—", neutral: true },
                             { label: "Sample margin", value: `${sampleMargin >= 0 ? "+" : ""}$${sampleMargin.toFixed(2)}`, positive: sampleMargin >= 0 },
                           ].map(({ label, value, neutral, positive }) => (
-                            <div key={label} className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3">
+                            <div key={label} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3">
                               <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                              <p className={cn("mt-0.5 font-mono text-[15px] font-semibold", neutral ? "text-[var(--sa-text-primary)]" : positive ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>{value}</p>
+                              <p className={cn("mt-0.5 sa-nums text-[15px] font-semibold", neutral ? "text-[var(--sa-text-primary)]" : positive ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>{value}</p>
                             </div>
                           ))}
                         </div>
-                        <div className="flex items-center gap-2 rounded-lg bg-[var(--sa-hover)] px-3 py-2">
+                        <div className="flex items-center gap-2 rounded-[var(--sa-r-field)] bg-[var(--sa-hover)] px-3 py-2">
                           {sampleMargin >= 0 ? <TrendingUp size={13} className="text-[var(--sa-success)] shrink-0" /> : <TrendingDown size={13} className="text-[var(--sa-danger)] shrink-0" />}
                           <span className={cn("text-[13px] font-semibold", sampleMargin >= 0 ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>
                             {sampleMargin >= 0 ? "Sampling profitable" : "Sampling at a loss"}
@@ -2367,10 +2354,25 @@ export function ProductDetailClient({
           {productionLog}
         </div>
 
-        {/* Right column — below on mobile, sidebar on desktop */}
-        <div className="px-4 py-5 space-y-4 bg-[var(--sa-window)] border-t md:border-t-0 md:border-l border-[var(--sa-border)] md:flex-[3] md:min-w-64 md:max-w-80">
+        {/* Right rail — below on mobile, a column of its own on desktop.
+            The handoff's order, top to bottom: where the style is, what
+            it owes, what was said about it, what it is worth. Panels
+            float on the page background with a gap between them, the
+            same as every other screen; the rail used to be one solid
+            slab with a border down its left, which read as a different
+            application bolted on. */}
+        <div className="flex flex-col gap-4 px-4 pb-5 md:max-w-[340px] md:min-w-72 md:flex-[3] md:py-5">
 
           {stageSelector}
+
+          {/* Design and Tech pack — the two optional phases. They sit
+              with the stage list because that is what they change: a
+              phase switched on here appears as a step above. */}
+          <TechPackPanel
+            productId={product.id}
+            needsDesign={Boolean(product.needs_design)}
+            needsTechpack={Boolean(product.needs_techpack)}
+          />
 
           {/* Dates — what the Milestones list became. The old one read a
               table nothing could write to, so it said "No milestones" on
@@ -2387,17 +2389,54 @@ export function ProductDetailClient({
             canEdit={Boolean(project)}
           />
 
+          {/* Updates */}
+          <Panel>
+            <PanelHeader
+              title="Updates"
+              count={localUpdates.length > 0 ? localUpdates.length : null}
+              hint={localUpdates.length === 0 ? "Nothing said about this style yet" : null}
+            />
+
+            <div className="px-4 pb-3">
+              <div className="flex gap-2">
+                <input
+                  value={newUpdate}
+                  onChange={(e) => setNewUpdate(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") addUpdate(); }}
+                  disabled={postingUpdate}
+                  placeholder="Add an update…"
+                  className="h-[34px] min-w-0 flex-1 rounded-full border border-[var(--sa-border)] bg-[var(--sa-window)] px-3.5 text-[12.5px] text-[var(--sa-text-primary)] transition-colors outline-none placeholder:text-[var(--sa-text-tertiary)] focus:border-[var(--sa-accent)] disabled:opacity-60"
+                />
+                <Button
+                  kind="primary"
+                  onClick={addUpdate}
+                  disabled={!newUpdate.trim() || postingUpdate}
+                  title="Post this update"
+                  className="px-4"
+                >
+                  {postingUpdate ? "Posting…" : "Post"}
+                </Button>
+              </div>
+              {updateError && (
+                <p className="pt-1.5 text-[11.5px] text-[var(--sa-warning)]">{updateError}</p>
+              )}
+            </div>
+
+            {localUpdates.length > 0 && (
+              <div className="max-h-96 overflow-y-auto border-t border-[var(--sa-border)] px-4 py-1">
+                {localUpdates.map((u) => (
+                  <UpdateItem key={u.id} update={u} onToggleVisibility={toggleUpdateVisibility} />
+                ))}
+              </div>
+            )}
+          </Panel>
+
           {/* Pricing */}
           <PricingCard product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} onClientPriceChanged={setPriceNotice} />
 
-          <TechPackPanel
-            productId={product.id}
-            needsDesign={Boolean(product.needs_design)}
-            needsTechpack={Boolean(product.needs_techpack)}
-          />
           {/* The four tier editors, folded away. They're empty on most
               styles, and four empty panels in a 320px column is why this
-              sidebar had stopped being readable. */}
+              rail had stopped being readable. */}
           <SidebarGroup
             title="Price tiers"
             summary={(() => {
@@ -2424,57 +2463,14 @@ export function ProductDetailClient({
           {/* Price history */}
           <PriceHistoryCard history={priceHistory} />
 
-          {/* Updates */}
-          <section className="rounded-xl border border-[var(--sa-border)] overflow-hidden bg-[var(--sa-bg)]">
-            <div className="flex items-center justify-between px-4 py-3 panel-border-b">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">
-                Updates
-              </span>
-            </div>
-
-            {/* Add update */}
-            <div className="px-4 pt-3 pb-2 panel-border-b border-b border-[var(--sa-border)]">
-              <div className="flex gap-2">
-                <input
-                  value={newUpdate}
-                  onChange={(e) => setNewUpdate(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") addUpdate(); }}
-                  disabled={postingUpdate}
-                  placeholder="Add an update…"
-                  className="flex-1 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] outline-none focus:border-[var(--sa-accent)] transition-colors disabled:opacity-60"
-                />
-                <button
-                  onClick={addUpdate}
-                  disabled={!newUpdate.trim() || postingUpdate}
-                  title="Post this update"
-                  className="rounded-lg bg-[var(--sa-accent)] px-2.5 py-1.5 text-white hover:opacity-90 disabled:opacity-40 transition-opacity"
-                >
-                  <Plus size={12} strokeWidth={2.5} />
-                </button>
-              </div>
-              {updateError && (
-                <p className="pt-1.5 text-[11.5px] text-[var(--sa-warning)]">{updateError}</p>
-              )}
-            </div>
-
-            <div className="px-4 py-1 max-h-96 overflow-y-auto">
-              {localUpdates.length === 0 ? (
-                <p className="py-4 text-[12px] text-center text-[var(--sa-text-tertiary)]">No updates yet</p>
-              ) : (
-                localUpdates.map((u) => (
-                  <UpdateItem key={u.id} update={u} onToggleVisibility={toggleUpdateVisibility} />
-                ))
-              )}
-            </div>
-          </section>
-
-
           {/* Notes */}
           {product.notes && (
-            <div className="rounded-xl border border-[var(--sa-border)] p-4 bg-[var(--sa-bg)]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)] mb-2">Notes</p>
-              <p className="text-[13px] text-[var(--sa-text-secondary)] leading-relaxed">{product.notes}</p>
-            </div>
+            <Panel>
+              <PanelHeader title="Notes" />
+              <p className="px-4 pt-1 pb-4 text-[13px] leading-relaxed text-[var(--sa-text-secondary)]">
+                {product.notes}
+              </p>
+            </Panel>
           )}
         </div>
         </div>
@@ -2536,8 +2532,8 @@ export function ProductDetailClient({
               </p>
               <p className="text-[12px] text-[var(--sa-danger)] mb-5">This cannot be undone.</p>
               <div className="flex gap-2">
-                <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
-                <button onClick={handleDelete} disabled={deleting} className="flex-1 rounded-lg bg-[var(--sa-danger)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity">
+                <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
+                <button onClick={handleDelete} disabled={deleting} className="flex-1 rounded-[var(--sa-r-field)] bg-[var(--sa-danger)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity">
                   {deleting ? "Deleting…" : "Delete"}
                 </button>
               </div>

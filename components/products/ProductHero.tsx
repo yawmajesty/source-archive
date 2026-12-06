@@ -114,7 +114,7 @@ export function ProductHero({
             if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
             if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
           }}
-          className="group relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-[var(--sa-border)] bg-[var(--sa-bg)] outline-none focus-visible:border-[var(--sa-accent)]"
+          className="group relative aspect-[3/4] w-full overflow-hidden rounded-[var(--sa-r-card)] border border-[var(--sa-border)] bg-[var(--sa-bg)] outline-none focus-visible:border-[var(--sa-accent)]"
         >
           {count === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2">
@@ -182,24 +182,19 @@ export function ProductHero({
 
       {/* ── What it is, and what it costs ── */}
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            {product.category && (
-              <span className="rounded-full bg-[var(--sa-hover)] px-2 py-0.5 text-[11px] font-medium text-[var(--sa-text-secondary)]">
-                {product.category}
-              </span>
-            )}
+        {/* The name, the stage and the category are in the page header
+            directly above this, so the hero no longer repeats them —
+            it carries only what the header has no room for. */}
+        {(group && group !== product.category) || product.style_no ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {group && group !== product.category && (
-              <span className="text-[11px] text-[var(--sa-text-tertiary)]">{group}</span>
+              <span className="text-[11.5px] text-[var(--sa-text-tertiary)]">{group}</span>
             )}
             {product.style_no && (
-              <span className="font-mono text-[11px] text-[var(--sa-text-tertiary)]">{product.style_no}</span>
+              <span className="sa-nums text-[11.5px] text-[var(--sa-text-tertiary)]">{product.style_no}</span>
             )}
           </div>
-          <h1 className="mt-1.5 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-[var(--sa-text-primary)]">
-            {product.name}
-          </h1>
-        </div>
+        ) : null}
 
         {/* Description */}
         <div className="min-w-0">
@@ -260,7 +255,7 @@ export function ProductHero({
         </div>
 
         {/* Pricing */}
-        <div className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3.5">
+        <div className="sa-glass rounded-[var(--sa-r-card)] p-3.5">
           <div className="grid grid-cols-3 gap-3">
             <Figure label="Target" value={MONEY(product.target_cost_usd)} />
             <Figure
@@ -270,10 +265,17 @@ export function ProductHero({
             />
             <Figure label="Client price" value={MONEY(product.client_unit_price_usd)} strong />
           </div>
+          {/* The supplier's quote against the cost we aimed for: over is
+              an overrun, under is money saved. Note that the Profit &
+              Sampling P&L panel further down this page reads the same
+              two fields as cost-vs-sell and so calls an overrun a
+              margin. One of the two is wrong about what
+              quoted_cost_usd means; that is a data question, not a
+              styling one, and is flagged rather than guessed at. */}
           {variance != null && Math.abs(variance) > 5 && (
             <p className={cn(
               "mt-2 text-[11.5px]",
-              variance > 0 ? "text-[var(--sa-danger)]" : "text-[var(--sa-success)]",
+              variance > 0 ? "text-[var(--sa-warning)]" : "text-[var(--sa-success)]",
             )}>
               Quoted is {Math.abs(variance).toFixed(1)}% {variance > 0 ? "over" : "under"} target.
             </p>
@@ -308,7 +310,7 @@ function Figure({ label, value, tone, strong }: {
       <span className={cn(
         "truncate font-mono text-[15px] font-semibold",
         tone === "good" ? "text-[var(--sa-success)]"
-          : tone === "bad" ? "text-[var(--sa-danger)]"
+          : tone === "bad" ? "text-[var(--sa-warning)]"
           : "text-[var(--sa-text-primary)]",
         strong && "text-[17px]",
       )}>

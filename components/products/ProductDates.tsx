@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { Milestone, Sample, Task } from "@/lib/mock-data";
 import type { ProductJobSummary } from "@/app/(app)/techpacks/production-actions";
 import { createTask, completeTask, completeMilestone } from "@/app/(app)/tasks/actions";
+import { Button, Panel, PanelHeader } from "@/components/surface";
 
 // ─────────────────────────────────────────────────────────────
 // Dates — what replaced Milestones.
@@ -70,10 +71,13 @@ function toneFor(date: string, done: boolean): Tone {
   return "future";
 }
 
+// Red is spent only on a date that has actually been missed. A date five
+// days out is not a problem, so "soon" is simply the loudest neutral —
+// the handoff is explicit that nothing else may wear the warning colour.
 const TONE_COLOR: Record<Tone, string> = {
   done: "var(--sa-success)",
-  late: "var(--sa-danger)",
-  soon: "var(--sa-warning)",
+  late: "var(--sa-warning)",
+  soon: "var(--sa-text-primary)",
   future: "var(--sa-text-tertiary)",
 };
 
@@ -244,36 +248,36 @@ export function ProductDates({
   const next = open[0] ?? null;
 
   const inputCls =
-    "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none transition-colors focus:border-[var(--sa-accent)]";
+    "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none transition-colors focus:border-[var(--sa-accent)]";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--sa-border)] bg-[var(--sa-bg)]">
-      <div className="flex items-center justify-between gap-2 px-4 py-3 panel-border-b">
-        <div className="min-w-0">
-          <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">
-            Dates
-          </span>
-          <span className="ml-2 text-[10px] text-[var(--sa-text-tertiary)]">
-            {late > 0
-              ? `${late} late`
-              : next
-                ? `next: ${pretty(next.date)}`
-                : "nothing scheduled"}
-          </span>
-        </div>
-        {canEdit && !adding && (
-          <button
-            onClick={() => { setAdding(true); setError(null); }}
-            className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--sa-accent)] transition-opacity hover:opacity-70"
-          >
-            <Plus size={11} strokeWidth={2.5} /> Add
-          </button>
-        )}
-      </div>
+    <Panel>
+      <PanelHeader
+        title="Dates"
+        count={open.length > 0 ? open.length : null}
+        hint={
+          late > 0
+            ? `${late} overdue`
+            : next
+              ? `Next: ${pretty(next.date)}`
+              : "Nothing scheduled"
+        }
+        right={
+          canEdit && !adding ? (
+            <Button
+              kind="glass"
+              onClick={() => { setAdding(true); setError(null); }}
+              className="h-[28px] px-3 text-[12px]"
+            >
+              <Plus size={12} strokeWidth={2.5} /> Add
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="px-4 py-3">
+      <div className="px-4 pb-4">
         {adding && (
-          <div className="mb-3 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-2.5">
+          <div className="mb-3 rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-2.5">
             <input
               autoFocus value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
               placeholder="What's happening? e.g. Fabric lands at the factory"
@@ -286,19 +290,17 @@ export function ProductDates({
                 placeholder="Who (optional)" className={inputCls}
               />
             </div>
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <button
-                onClick={addDate} disabled={busy}
-                className="shrink-0 rounded-lg bg-[var(--sa-accent)] px-3 py-1.5 text-[11.5px] font-medium text-white disabled:opacity-50"
-              >
-                {busy ? <Loader2 size={11} className="animate-spin" /> : "Add"}
-              </button>
-              <button
+            <div className="mt-2 flex items-center gap-1.5">
+              <Button kind="primary" onClick={addDate} disabled={busy} className="h-[30px] px-4 text-[12.5px]">
+                {busy ? <Loader2 size={12} className="animate-spin" /> : "Add"}
+              </Button>
+              <Button
+                kind="quiet"
                 onClick={() => { setAdding(false); setError(null); }}
-                className="shrink-0 px-1 text-[11.5px] text-[var(--sa-text-tertiary)]"
+                className="h-[30px] px-3 text-[12.5px]"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
             <p className="mt-1.5 text-[10.5px] leading-snug text-[var(--sa-text-tertiary)]">
               It goes on the task board too, against this style.
@@ -361,6 +363,6 @@ export function ProductDates({
 
         {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
       </div>
-    </section>
+    </Panel>
   );
 }

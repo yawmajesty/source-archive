@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, FileText, Upload, History } from "lucide-react";
+import { Panel, PanelHeader, Switch } from "@/components/surface";
 import { uploadFile } from "@/lib/storage";
 import {
   listTechPacks, addTechPackVersion, signTechPackAsAgency, unsignTechPackAsAgency,
@@ -86,33 +87,28 @@ export function TechPackPanel({
   const current = packs.find((p) => !p.superseded_at) ?? packs[0] ?? null;
   const history = packs.filter((p) => p.id !== current?.id);
 
-  return (
-    <section className="overflow-hidden rounded-xl border border-[var(--sa-border)] bg-[var(--sa-bg)]">
-      <div className="px-4 py-3 panel-border-b">
-        <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">
-          Extra phases
-        </span>
-        <p className="mt-0.5 text-[10px] text-[var(--sa-text-tertiary)]">
-          Only on this product&apos;s timeline when ticked
-        </p>
-      </div>
+  const phasesOn = [needsDesign && "Design", needsTechpack && "Tech pack"].filter(Boolean) as string[];
 
-      <div className="flex flex-col gap-1.5 px-4 py-3">
+  return (
+    <Panel>
+      <PanelHeader
+        title="Extra phases"
+        count={phasesOn.length > 0 ? phasesOn.length : null}
+        hint={phasesOn.length > 0 ? phasesOn.join(" · ") : "Neither is on this timeline"}
+      />
+
+      <div className="flex flex-col gap-2.5 px-4 pb-4">
         {([
           ["design", "Design", needsDesign, "We're drawing it up."],
           ["techpack", "Tech pack", needsTechpack, "A spec both sides sign before sampling."],
         ] as const).map(([id, label, on, hint]) => (
-          <button key={id} onClick={() => togglePhase(id, !on)}
-            className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--sa-hover)]">
-            <span className="mt-[1px] shrink-0">
-              {on ? <CheckCircle2 size={15} className="text-[var(--sa-accent)]" />
-                  : <Circle size={15} className="text-[var(--sa-border-strong)]" />}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[13px] font-medium text-[var(--sa-text-primary)]">{label}</span>
-              <span className="block text-[11px] leading-snug text-[var(--sa-text-tertiary)]">{hint}</span>
-            </span>
-          </button>
+          <Switch
+            key={id}
+            checked={on}
+            onChange={(next) => togglePhase(id, next)}
+            label={label}
+            hint={hint}
+          />
         ))}
       </div>
 
@@ -135,7 +131,7 @@ export function TechPackPanel({
           ) : (
             <>
               {current ? (
-                <div className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-3">
+                <div className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-3">
                   <div className="flex items-start gap-2">
                     <FileText size={14} className="mt-0.5 shrink-0 text-[var(--sa-text-tertiary)]" />
                     <div className="min-w-0 flex-1">
@@ -179,8 +175,8 @@ export function TechPackPanel({
               <div className="mt-3">
                 <input value={changeNote} onChange={(e) => setChangeNote(e.target.value)}
                   placeholder={current ? "What changed in this version?" : "Note (optional)"}
-                  className="w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]" />
-                <label className="mt-1.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--sa-border)] py-2 text-[11.5px] text-[var(--sa-text-secondary)] transition-colors hover:bg-[var(--sa-hover)]">
+                  className="w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]" />
+                <label className="sa-glass-btn mt-1.5 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12.5px] font-medium text-[var(--sa-text-primary)] transition-colors hover:bg-[var(--sa-hover)]">
                   <Upload size={12} />
                   {busy ? "Uploading…" : current ? `Upload v${current.version + 1}` : "Upload the tech pack"}
                   <input type="file" className="hidden" disabled={busy}
@@ -223,6 +219,6 @@ export function TechPackPanel({
       )}
 
       {!needsTechpack && error && <p className="px-4 pb-3 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
-    </section>
+    </Panel>
   );
 }
