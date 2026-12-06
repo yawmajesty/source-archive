@@ -626,7 +626,7 @@ export function ClientsPageClient({ client, projectData, portalActivity, clientM
                             "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium",
                             project.status === "active"
                               ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
-                              : "bg-gray-100 text-gray-500"
+                              : "bg-[var(--sa-chip)] text-[var(--sa-text-tertiary)]"
                           )}
                         >
                           {project.status}

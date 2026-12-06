@@ -98,9 +98,9 @@ export function TimelineView({
       <div className="flex items-center justify-between">
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--sa-text-tertiary)]">
           <LegendSwatch color="bg-[var(--sa-accent)]/60" label="Product bar" />
-          <LegendSwatch color="bg-emerald-500" label="Delivery" shape="diamond" />
-          <LegendSwatch color="bg-violet-500" label="Sample target" shape="diamond" />
-          <LegendSwatch color="bg-red-500" label="Today" shape="line" />
+          <LegendSwatch color="bg-[var(--sa-success)]" label="Delivery" shape="diamond" />
+          <LegendSwatch color="bg-[var(--sa-accent)]" label="Sample target" shape="diamond" />
+          <LegendSwatch color="bg-[var(--sa-warning)]" label="Today" shape="line" />
         </div>
         {canAddMilestone && (
           <button
@@ -206,10 +206,10 @@ export function TimelineView({
                         />
                       )}
                       {samplePos != null && (
-                        <MarkerDiamond pos={samplePos} color="bg-violet-500" title={`Sample target: ${p.target_sample_date}`} />
+                        <MarkerDiamond pos={samplePos} color="bg-[var(--sa-accent)]" title={`Sample target: ${p.target_sample_date}`} />
                       )}
                       {deliveryPos != null && (
-                        <MarkerDiamond pos={deliveryPos} color="bg-emerald-500" title={`Delivery: ${p.target_delivery}`} />
+                        <MarkerDiamond pos={deliveryPos} color="bg-[var(--sa-success)]" title={`Delivery: ${p.target_delivery}`} />
                       )}
                     </div>
                   }
@@ -254,7 +254,7 @@ export function TimelineView({
                             }}
                             className={cn(
                               "rounded-full p-0.5 transition-colors",
-                              done ? "text-emerald-500" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)]",
+                              done ? "text-[var(--sa-success)]" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)]",
                             )}
                             title={done ? "Mark as not done" : "Mark done"}
                           >
@@ -277,7 +277,7 @@ export function TimelineView({
                                     router.refresh();
                                   });
                                 }}
-                                className="opacity-0 group-hover:opacity-100 text-[var(--sa-text-tertiary)] hover:text-red-500"
+                                className="opacity-0 group-hover:opacity-100 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
                                 title="Delete milestone"
                               >
                                 <Trash2 size={9} />
@@ -355,7 +355,7 @@ function TimelineRow({
         {/* Today */}
         {todayPos != null && (
           <div
-            className="absolute top-0 bottom-0 w-px bg-red-500"
+            className="absolute top-0 bottom-0 w-px bg-[var(--sa-warning)]"
             style={{ left: `${todayPos * 100}%` }}
             title={`Today: ${new Date().toISOString().slice(0, 10)}`}
           />
@@ -390,9 +390,9 @@ function DigestTile({
   slug: string;
 }) {
   const toneMap = {
-    red:     { text: "text-red-600 dark:text-red-400",       border: "border-red-200 dark:border-red-500/30",     bg: "bg-red-50/60 dark:bg-red-500/10"    },
-    amber:   { text: "text-amber-600 dark:text-amber-400",   border: "border-amber-200 dark:border-amber-500/30", bg: "bg-amber-50/60 dark:bg-amber-500/10" },
-    sky:     { text: "text-sky-600 dark:text-sky-400",       border: "border-sky-200 dark:border-sky-500/30",     bg: "bg-sky-50/60 dark:bg-sky-500/10"    },
+    red:     { text: "text-[var(--sa-warning)]",       border: "border-[var(--sa-warning)]/40",     bg: "bg-[var(--sa-warning-bg)]/60"    },
+    amber:   { text: "text-[var(--sa-warning)]",   border: "border-[var(--sa-warning)]/40", bg: "bg-[var(--sa-warning-bg)]/60" },
+    sky:     { text: "text-[var(--sa-accent)]",       border: "border-[var(--sa-accent)]/40",     bg: "bg-[var(--sa-selected)]/60"    },
     neutral: { text: "text-[var(--sa-text-secondary)]",       border: "border-[var(--sa-border)]",                 bg: "bg-[var(--sa-window)]"              },
   }[tone];
 
@@ -443,11 +443,11 @@ function LegendSwatch({ color, label, shape }: { color: string; label: string; s
 // this as a switch. Adding a new key-date colour needs an entry here.
 function colorClass(color: string, kind: "text" | "bg" | "bg-tint"): string {
   switch (color) {
-    case "sky":     return kind === "text" ? "text-sky-600 dark:text-sky-400"       : kind === "bg" ? "bg-sky-500"     : "bg-sky-100/60 dark:bg-sky-500/20";
-    case "violet":  return kind === "text" ? "text-violet-600 dark:text-violet-400" : kind === "bg" ? "bg-violet-500"  : "bg-violet-100/60 dark:bg-violet-500/20";
-    case "amber":   return kind === "text" ? "text-amber-600 dark:text-amber-400"   : kind === "bg" ? "bg-amber-500"   : "bg-amber-100/60 dark:bg-amber-500/20";
-    case "orange":  return kind === "text" ? "text-orange-600 dark:text-orange-400" : kind === "bg" ? "bg-orange-500"  : "bg-orange-100/60 dark:bg-orange-500/20";
-    case "emerald": return kind === "text" ? "text-emerald-600 dark:text-emerald-400": kind === "bg" ? "bg-emerald-500" : "bg-emerald-100/60 dark:bg-emerald-500/20";
+    case "sky":     return kind === "text" ? "text-[var(--sa-accent)]"       : kind === "bg" ? "bg-[var(--sa-accent)]"     : "bg-[var(--sa-selected)]/60";
+    case "violet":  return kind === "text" ? "text-[var(--sa-accent)]" : kind === "bg" ? "bg-[var(--sa-accent)]"  : "bg-[var(--sa-selected)]/60";
+    case "amber":   return kind === "text" ? "text-[var(--sa-warning)]"   : kind === "bg" ? "bg-[var(--sa-warning)]"   : "bg-[var(--sa-warning-bg)]/60";
+    case "orange":  return kind === "text" ? "text-[var(--sa-warning)]" : kind === "bg" ? "bg-[var(--sa-warning)]"  : "bg-[var(--sa-warning-bg)]/60";
+    case "emerald": return kind === "text" ? "text-[var(--sa-success)]": kind === "bg" ? "bg-[var(--sa-success)]" : "bg-[var(--sa-success-bg)]/60";
     default:        return "";
   }
 }
@@ -540,7 +540,7 @@ function AddMilestoneModal({
               className="w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] resize-none"
             />
           </Field>
-          {error && <p className="text-[11px] text-red-500">{error}</p>}
+          {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
         </div>
 
         <div className="flex justify-end gap-2 mt-4">

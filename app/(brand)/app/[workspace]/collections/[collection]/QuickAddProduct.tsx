@@ -104,7 +104,7 @@ export function QuickAddProduct({
                     Style code will auto-generate as <span className="font-mono">{CATEGORIES.find((c) => c.key === category)?.prefix}-XXX</span>
                   </p>
                 </div>
-                {error && <p className="text-[12px] text-red-500">{error}</p>}
+                {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
               </div>
               <div className="flex justify-end gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
                 <button

@@ -162,8 +162,8 @@ export function KanbanBoard({
             </p>
             <ul className="mb-4 space-y-1">
               {pendingConfirm.reasons.map((r, i) => (
-                <li key={i} className="text-[12px] text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                  <span className="w-1 h-1 rounded-full bg-amber-500" /> {r}
+                <li key={i} className="text-[12px] text-[var(--sa-warning)] flex items-center gap-1.5">
+                  <span className="w-1 h-1 rounded-full bg-[var(--sa-warning)]" /> {r}
                 </li>
               ))}
             </ul>

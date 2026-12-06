@@ -35,16 +35,16 @@ function formatDate(d: string) {
 const CATEGORY_COLORS: Record<string, string> = {
   sampling:   "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]",
   shipping:   "bg-[var(--sa-selected)] text-[var(--sa-accent)]",
-  factory:    "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400",
+  factory:    "bg-[var(--sa-selected)] text-[var(--sa-accent)]",
   travel:     "bg-[var(--sa-success-bg)] text-[var(--sa-success)]",
-  translation:"bg-gray-100 text-gray-700 dark:bg-gray-500/20 dark:text-gray-400",
+  translation:"bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
   inspection: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]",
-  other:      "bg-gray-100 text-gray-600 dark:bg-gray-500/20 dark:text-gray-400",
+  other:      "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
 };
 
 const STAGE_COLORS: Record<string, string> = {
-  brief: "bg-gray-400", sourcing: "bg-[var(--sa-accent)]", sampling: "bg-[var(--sa-warning)]",
-  approved: "bg-[var(--sa-success)]", production: "bg-purple-600", qc: "bg-[var(--sa-warning)]", shipped: "bg-[var(--sa-success)]",
+  brief: "bg-[var(--sa-text-tertiary)]", sourcing: "bg-[var(--sa-accent)]", sampling: "bg-[var(--sa-warning)]",
+  approved: "bg-[var(--sa-success)]", production: "bg-[var(--sa-accent)]", qc: "bg-[var(--sa-warning)]", shipped: "bg-[var(--sa-success)]",
 };
 
 function ProductDrillDown({ products }: { products: Product[] }) {
@@ -72,7 +72,7 @@ function ProductDrillDown({ products }: { products: Product[] }) {
                   <td className="px-3 py-2 font-medium text-[var(--sa-text-primary)] max-w-[180px] truncate">{p.name}</td>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-1.5">
-                      <span className={cn("inline-block h-1.5 w-1.5 rounded-full", STAGE_COLORS[p.stage] ?? "bg-gray-400")} />
+                      <span className={cn("inline-block h-1.5 w-1.5 rounded-full", STAGE_COLORS[p.stage] ?? "bg-[var(--sa-text-tertiary)]")} />
                       <span className="capitalize text-[var(--sa-text-secondary)]">{p.stage}</span>
                     </div>
                   </td>

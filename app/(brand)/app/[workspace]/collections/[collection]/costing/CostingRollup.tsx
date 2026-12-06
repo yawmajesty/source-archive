@@ -57,7 +57,7 @@ export function CostingRollup({ workspaceId, workspaceSlug, mode, role, collecti
       </div>
 
       {rollup.productsBelowTarget > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-[12px] text-amber-800 dark:text-amber-300">
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] px-3 py-2 text-[12px] text-[var(--sa-warning)]">
           <AlertTriangle size={13} className="shrink-0" />
           <span>
             <strong>{rollup.productsBelowTarget} product{rollup.productsBelowTarget !== 1 && "s"}</strong> below the {collection.target_margin_pct.toFixed(0)}% target margin. Highlighted in the table below.
@@ -102,8 +102,8 @@ export function CostingRollup({ workspaceId, workspaceSlug, mode, role, collecti
                   <td className={cn(
                     "px-3 py-2 text-[12px] font-mono text-right",
                     r.blendedMarginPct == null ? "text-[var(--sa-text-tertiary)]" :
-                    r.blendedMarginPct >= collection.target_margin_pct ? "text-emerald-600 dark:text-emerald-400" :
-                    "text-amber-600 dark:text-amber-400",
+                    r.blendedMarginPct >= collection.target_margin_pct ? "text-[var(--sa-success)]" :
+                    "text-[var(--sa-warning)]",
                   )}>
                     {r.blendedMarginPct != null ? r.blendedMarginPct.toFixed(1) + "%" : "—"}
                   </td>
@@ -133,7 +133,7 @@ export function CostingRollup({ workspaceId, workspaceSlug, mode, role, collecti
             </thead>
             <tbody className="divide-y divide-[var(--sa-border)]">
               {rowMargins.map(({ p, m }) => (
-                <tr key={p.id} className={cn(m.belowTarget && "bg-amber-50/40 dark:bg-amber-500/5")}>
+                <tr key={p.id} className={cn(m.belowTarget && "bg-[var(--sa-warning-bg)]/40")}>
                   <td className="px-3 py-2 font-mono text-[11px] text-[var(--sa-text-tertiary)] whitespace-nowrap">{p.style_code}</td>
                   <td className="px-3 py-2">
                     <Link href={`/app/${workspaceSlug}/collections/${collection.id}/products/${p.id}`} className="text-[13px] text-[var(--sa-text-primary)] hover:text-[var(--sa-accent)]">
@@ -164,8 +164,8 @@ export function CostingRollup({ workspaceId, workspaceSlug, mode, role, collecti
                   <td className={cn(
                     "px-3 py-2 text-right font-mono",
                     m.marginPct == null ? "text-[var(--sa-text-tertiary)]" :
-                    m.belowTarget ? "text-amber-600 dark:text-amber-400" :
-                    "text-emerald-600 dark:text-emerald-400",
+                    m.belowTarget ? "text-[var(--sa-warning)]" :
+                    "text-[var(--sa-success)]",
                   )}>
                     {m.marginPct != null ? m.marginPct.toFixed(1) + "%" : "—"}
                     {m.belowTarget && (
@@ -186,8 +186,8 @@ export function CostingRollup({ workspaceId, workspaceSlug, mode, role, collecti
                 <td className={cn(
                   "px-3 py-2.5 text-right font-mono text-[13px] font-semibold",
                   rollup.blendedMarginPct == null ? "text-[var(--sa-text-tertiary)]" :
-                  rollup.blendedMarginPct >= collection.target_margin_pct ? "text-emerald-600 dark:text-emerald-400" :
-                  "text-amber-600 dark:text-amber-400",
+                  rollup.blendedMarginPct >= collection.target_margin_pct ? "text-[var(--sa-success)]" :
+                  "text-[var(--sa-warning)]",
                 )}>
                   {rollup.blendedMarginPct != null ? rollup.blendedMarginPct.toFixed(1) + "%" : "—"}
                 </td>
@@ -260,7 +260,7 @@ function FxRateEditor({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {savedFlash && <span className="text-[11px] text-emerald-500">Saved</span>}
+          {savedFlash && <span className="text-[11px] text-[var(--sa-success)]">Saved</span>}
           <button
             onClick={commit}
             disabled={isPending}
@@ -324,9 +324,9 @@ function Stat({
   highlight?: "positive" | "negative" | "warning";
 }) {
   const color =
-    highlight === "positive" ? "text-emerald-600 dark:text-emerald-400" :
-    highlight === "negative" ? "text-red-600 dark:text-red-400" :
-    highlight === "warning"  ? "text-amber-600 dark:text-amber-400" :
+    highlight === "positive" ? "text-[var(--sa-success)]" :
+    highlight === "negative" ? "text-[var(--sa-warning)]" :
+    highlight === "warning"  ? "text-[var(--sa-warning)]" :
     "text-[var(--sa-text-primary)]";
   return (
     <div className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)] p-3">

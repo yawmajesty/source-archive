@@ -76,14 +76,14 @@ export default async function WorkspaceLayout({
 
         <main className="flex-1 min-w-0 overflow-y-auto">
           {ctx.isGracePeriod && (
-            <div className="bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/30 px-6 py-2 text-[12px] text-amber-800 dark:text-amber-300">
+            <div className="bg-[var(--sa-warning-bg)] border-b border-[var(--sa-warning)]/40 px-6 py-2 text-[12px] text-[var(--sa-warning)]">
               Your last payment failed — update your card in Billing to avoid interruption.
             </div>
           )}
           {ctx.isReadOnly && (
-            <div className="bg-red-50 dark:bg-red-500/10 border-b border-red-200 dark:border-red-500/30 px-6 py-2 text-[12px] text-red-800 dark:text-red-300 flex items-center justify-between">
+            <div className="bg-[var(--sa-warning-bg)] border-b border-[var(--sa-warning)]/40 px-6 py-2 text-[12px] text-[var(--sa-warning)] flex items-center justify-between">
               <span>This workspace is read-only. Your data is safe — reactivate your subscription to make changes.</span>
-              <Link href={`/app/${slug}/settings/billing?upgrade=1`} className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90">
+              <Link href={`/app/${slug}/settings/billing?upgrade=1`} className="rounded bg-[var(--sa-warning)] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90">
                 Reactivate
               </Link>
             </div>

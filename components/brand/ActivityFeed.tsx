@@ -117,13 +117,13 @@ function VerbIcon({ verb }: { verb: ActivityVerb }) {
     case "product.deleted":
       return <span className={`${cls} bg-[var(--sa-success-bg)] text-[var(--sa-success)]`}><Package {...iconProps} /></span>;
     case "product.stage_changed":
-      return <span className={`${cls} bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400`}><ArrowRight {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-selected)] text-[var(--sa-accent)]`}><ArrowRight {...iconProps} /></span>;
     case "product.costing_updated":
       return <span className={`${cls} bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]`}><Coins {...iconProps} /></span>;
     case "sample.round_created":
     case "sample.round_updated":
     case "sample.status_changed":
-      return <span className={`${cls} bg-pink-100 text-pink-600 dark:bg-pink-500/15 dark:text-pink-400`}><Camera {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]`}><Camera {...iconProps} /></span>;
     case "sample.comment_added":
     case "comment.added":
       return <span className={`${cls} bg-[var(--sa-selected)] text-[var(--sa-accent)]`}><MessageSquare {...iconProps} /></span>;
@@ -133,7 +133,7 @@ function VerbIcon({ verb }: { verb: ActivityVerb }) {
       return <span className={`${cls} bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]`}><Flag {...iconProps} /></span>;
     case "supplier.created":
     case "supplier.updated":
-      return <span className={`${cls} bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-400`}><Store {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]`}><Store {...iconProps} /></span>;
     default:
       return <span className={`${cls} bg-[var(--sa-bg)] text-[var(--sa-text-tertiary)] border border-[var(--sa-border)]`}><Sparkles {...iconProps} /></span>;
   }

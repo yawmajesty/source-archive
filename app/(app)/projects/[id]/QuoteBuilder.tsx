@@ -1091,7 +1091,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                         </span>
                       )}
                       {isBalance && (
-                        <span className="rounded-full bg-purple-50 dark:bg-purple-500/15 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:text-purple-300 leading-none">
+                        <span className="rounded-full bg-[var(--sa-selected)] px-2 py-0.5 text-[10px] font-medium text-[var(--sa-accent)] leading-none">
                           Balance
                         </span>
                       )}
@@ -1145,7 +1145,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                       {canGenerateBalance && (
                         <button
                           onClick={() => handleGenerateBalance(inv.id)}
-                          className="flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 transition-opacity"
+                          className="flex items-center gap-1 rounded-lg bg-[var(--sa-accent)] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 transition-opacity"
                           title="Create a follow-up invoice for the remaining balance"
                         >
                           <Plus size={11} /> Balance invoice

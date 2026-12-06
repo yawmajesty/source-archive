@@ -51,7 +51,7 @@ export function SupplierList({
               <button
                 onClick={() => handleDelete(s)}
                 disabled={isPending}
-                className="opacity-0 group-hover:opacity-100 transition-opacity rounded p-1 text-[var(--sa-text-tertiary)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                className="opacity-0 group-hover:opacity-100 transition-opacity rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)]"
                 title="Remove supplier"
               >
                 <Trash2 size={12} />

@@ -14,9 +14,9 @@ interface Props { submissions: TechpackSubmission[] }
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
   new:         { label: "New",         cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
   reviewing:   { label: "Reviewing",   cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" },
-  in_progress: { label: "In progress", cls: "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" },
+  in_progress: { label: "In progress", cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
   complete:    { label: "Complete",    cls: "bg-[var(--sa-success-bg)] text-[var(--sa-success)]" },
-  sent:        { label: "Sent",        cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" },
+  sent:        { label: "Sent",        cls: "bg-[var(--sa-chip)] text-[var(--sa-text-tertiary)]" },
 };
 
 const ALL_STATUSES = ["all", ...Object.keys(STATUS_CFG)] as const;

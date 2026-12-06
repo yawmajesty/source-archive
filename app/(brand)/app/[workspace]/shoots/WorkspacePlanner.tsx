@@ -74,7 +74,7 @@ export function WorkspacePlanner({
           Brief a photographer, plan a drop.
         </p>
 
-        {error && <p className="mt-3 text-[12.5px] text-red-500">{error}</p>}
+        {error && <p className="mt-3 text-[12.5px] text-[var(--sa-warning)]">{error}</p>}
 
         {/* Shoots */}
         <div className={`${CARD} mt-5 p-4`}>

@@ -53,7 +53,7 @@ export async function PlanningStrip({ workspaceId, workspaceSlug, collectionId, 
       className="mb-4 flex items-center gap-3 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-2 text-[12px] hover:bg-[var(--sa-hover)] transition-colors"
     >
       {overdue.length > 0 ? (
-        <span className="inline-flex items-center gap-1 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-1.5 py-0.5 font-medium text-red-600 dark:text-red-400">
+        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--sa-warning-bg)] border border-[var(--sa-warning)]/40 px-1.5 py-0.5 font-medium text-[var(--sa-warning)]">
           <AlertTriangle size={11} />
           {overdue.length} overdue
         </span>

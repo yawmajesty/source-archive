@@ -65,7 +65,7 @@ function representativePrice(tiers: PriceTier[] | null | undefined, fallback: nu
 function RoundBadge({ round }: { round: number }) {
   if (round <= 1) return null;
   return (
-    <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 dark:bg-violet-900/40 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:text-violet-300 leading-none shrink-0">
+    <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--sa-selected)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--sa-accent)] leading-none shrink-0">
       <GitBranch size={8} /> R{round}
     </span>
   );
@@ -237,7 +237,7 @@ function ProductPreview({ product, factory, onOpen }: { product: Product; factor
           </div>
           <p className="text-[12px] text-[var(--sa-text-tertiary)]">{product.category}</p>
           {product.parent_product_id && (
-            <p className="text-[11px] text-violet-500">Forked from round {(product.sample_round ?? 2) - 1}</p>
+            <p className="text-[11px] text-[var(--sa-accent)]">Forked from round {(product.sample_round ?? 2) - 1}</p>
           )}
         </div>
         <button onClick={onOpen}
@@ -414,7 +414,7 @@ function CollectionTable({
           <button
             onClick={handleFork}
             disabled={forking}
-            className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-700 transition-colors disabled:opacity-60"
+            className="flex items-center gap-1.5 rounded-lg bg-[var(--sa-accent)] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90 transition-colors disabled:opacity-60"
           >
             <Copy size={11} />
             {forking ? "Creating…" : `Round 2 sampling (${selected.size})`}
@@ -446,7 +446,7 @@ function CollectionTable({
                     key={p.id}
                     className={cn(
                       "border-b border-[var(--sa-border)] hover:bg-[var(--sa-hover)] transition-colors cursor-pointer",
-                      isSelected && "bg-violet-50/60 dark:bg-violet-950/20"
+                      isSelected && "bg-[var(--sa-selected)]/60"
                     )}
                     onClick={() => toggleOne(p.id)}
                   >
@@ -462,7 +462,7 @@ function CollectionTable({
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-1">
                         <span className="text-[var(--sa-text-secondary)]">R{round}</span>
-                        {round > 1 && <GitBranch size={10} className="text-violet-500" />}
+                        {round > 1 && <GitBranch size={10} className="text-[var(--sa-accent)]" />}
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
@@ -531,7 +531,7 @@ function CollectionTable({
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-1">
                         <span className="text-[var(--sa-text-secondary)]">R{round}</span>
-                        {round > 1 && <GitBranch size={10} className="text-violet-500" />}
+                        {round > 1 && <GitBranch size={10} className="text-[var(--sa-accent)]" />}
                       </div>
                     </td>
                     <td className="px-3 py-2.5">

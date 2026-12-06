@@ -88,7 +88,7 @@ export function NewSupplierButton({
                 <Field label="Lead-time notes" value={form.lead_time_notes} onChange={(v) => setForm((f) => ({ ...f, lead_time_notes: v }))} placeholder="45 days from LC deposit" />
               </div>
               <Field label="General notes" value={form.notes} onChange={(v) => setForm((f) => ({ ...f, notes: v }))} multiline />
-              {error && <p className="text-[12px] text-red-500">{error}</p>}
+              {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
             </div>
             <div className="sticky bottom-0 flex justify-end gap-2 px-5 py-4 border-t border-[var(--sa-border)] bg-[var(--sa-window)]">
               <button type="button" onClick={() => setOpen(false)} disabled={isPending} className="rounded-lg border border-[var(--sa-border)] px-4 py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>

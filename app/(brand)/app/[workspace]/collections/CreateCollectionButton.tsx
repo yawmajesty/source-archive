@@ -123,7 +123,7 @@ export function CreateCollectionButton({
                     {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
-                {error && <p className="text-[12px] text-red-500">{error}</p>}
+                {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
               </div>
               <div className="flex justify-end gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
                 <button

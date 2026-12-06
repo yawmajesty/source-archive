@@ -21,15 +21,15 @@ const STATUS_CFG: Record<string, { label: string; cls: string }> = {
   submitted:   { label: "Submitted",   cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
   in_transit:  { label: "In transit",  cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" },
   arrived:     { label: "Arrived",     cls: "bg-[var(--sa-success-bg)] text-[var(--sa-success)]" },
-  in_factory:  { label: "At factory",  cls: "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" },
-  returned:    { label: "Returned",    cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" },
+  in_factory:  { label: "At factory",  cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
+  returned:    { label: "Returned",    cls: "bg-[var(--sa-chip)] text-[var(--sa-text-tertiary)]" },
 };
 
 const PURPOSE_CFG: Record<string, { label: string; cls: string }> = {
-  shape:   { label: "Shape",   cls: "bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-400" },
+  shape:   { label: "Shape",   cls: "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]" },
   fit:     { label: "Fit",     cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
   fabric:  { label: "Fabric",  cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" },
-  other:   { label: "Other",   cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" },
+  other:   { label: "Other",   cls: "bg-[var(--sa-chip)] text-[var(--sa-text-tertiary)]" },
 };
 
 const INPUT = "w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[12px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] focus:outline-none focus:ring-1 focus:ring-[var(--sa-accent)]";

@@ -177,7 +177,7 @@ function RoundCard({
                   router.refresh();
                 });
               }}
-              className="text-[11px] text-red-600 hover:underline"
+              className="text-[11px] text-[var(--sa-warning)] hover:underline"
             >
               Delete round
             </button>
@@ -377,7 +377,7 @@ function NewRoundModal({
               <input type="date" value={eta} onChange={(e) => setEta(e.target.value)} className="w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]" />
             </div>
           </div>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
           <button type="button" onClick={onClose} disabled={isPending} className="rounded-lg border border-[var(--sa-border)] px-4 py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>

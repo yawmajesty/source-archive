@@ -269,6 +269,6 @@ function InlineNumber({ value, onSave }: { value: number | null; onSave: (v: num
 function SaveIndicator({ state }: { state: "idle" | "saving" | "saved" | "error" }) {
   if (state === "idle") return null;
   if (state === "saving") return <Loader2 size={11} className="text-[var(--sa-text-tertiary)] animate-spin" />;
-  if (state === "saved") return <Check size={11} className="text-emerald-500" />;
-  return <span className="text-[10px] text-red-500">Retry</span>;
+  if (state === "saved") return <Check size={11} className="text-[var(--sa-success)]" />;
+  return <span className="text-[10px] text-[var(--sa-warning)]">Retry</span>;
 }

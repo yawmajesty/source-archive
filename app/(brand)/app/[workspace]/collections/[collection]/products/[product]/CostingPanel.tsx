@@ -317,7 +317,7 @@ export function CostingPanel({ product, collection, workspaceId, workspaceSlug, 
           </div>
 
           {missingRate && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-400 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-3 py-2">
+            <p className="text-[11px] text-[var(--sa-warning)] rounded-lg bg-[var(--sa-warning-bg)] border border-[var(--sa-warning)]/40 px-3 py-2">
               You&apos;re quoting in <strong>{costCurrency}</strong> but the collection has no FX rate set for it. Add one on the Costing tab to see this in {collection.base_currency}.
             </p>
           )}
@@ -352,8 +352,8 @@ function MarginPreview({
     m.marginPct == null
       ? "text-[var(--sa-text-tertiary)]"
       : m.belowTarget
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-emerald-600 dark:text-emerald-400";
+      ? "text-[var(--sa-warning)]"
+      : "text-[var(--sa-success)]";
   const MarginIcon = m.marginPct != null && m.marginPct >= 0 ? TrendingUp : TrendingDown;
 
   return (
@@ -374,7 +374,7 @@ function MarginPreview({
           )}
         </div>
         {m.marginPct != null && m.belowTarget && (
-          <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+          <p className="mt-1 text-[11px] text-[var(--sa-warning)]">
             Below your {targetPct.toFixed(0)}% target
           </p>
         )}

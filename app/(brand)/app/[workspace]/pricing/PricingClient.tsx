@@ -108,7 +108,7 @@ export function PricingClient({
       )}
 
       {error && (
-        <p className="border-b border-[var(--sa-border)] bg-red-50 px-6 py-2 text-[12px] text-red-600 dark:bg-red-500/10 dark:text-red-400">
+        <p className="border-b border-[var(--sa-border)] bg-[var(--sa-warning-bg)] px-6 py-2 text-[12px] text-[var(--sa-warning)]">
           {error}
         </p>
       )}
@@ -151,7 +151,7 @@ export function PricingClient({
                 <button
                   aria-label={`Delete ${s.name}`}
                   onClick={() => removeSheet(s.id)}
-                  className="shrink-0 p-1 text-[var(--sa-text-tertiary)] opacity-0 transition-opacity hover:text-red-500 focus-visible:opacity-100 group-hover:opacity-100"
+                  className="shrink-0 p-1 text-[var(--sa-text-tertiary)] opacity-0 transition-opacity hover:text-[var(--sa-warning)] focus-visible:opacity-100 group-hover:opacity-100"
                 >
                   <Trash2 size={12} />
                 </button>
