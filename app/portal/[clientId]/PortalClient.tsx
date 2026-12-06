@@ -1,28 +1,21 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useCallback, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Clock, CheckCircle2, Upload, FileText, Download, Sun, Moon, Trash2, CreditCard, ChevronLeft } from "lucide-react";
-import { uploadFile } from "@/lib/storage";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { motion } from "framer-motion";
+import { Clock, Sun, Moon, ChevronLeft } from "lucide-react";
 import { MoodboardCanvas } from "./moodboard/MoodboardCanvas";
-import { ProductBriefTool } from "./brief/ProductBriefTool";
 import { getOrCreateBoard, listLinkableProducts } from "./moodboard-actions";
 import type { MoodboardItem, MoodboardLink } from "@/lib/moodboard";
 import type { Client, Contract, PortalFile, AgencySettings, SavedInvoice } from "@/lib/data";
-import {
-  updateInvoiceStatus,
-  deleteInvoice,
-  logPortalVisit,
-  updateVisitDuration,
-  createInvoiceCheckout,
-  listReferenceSamplesForPortal,
-  submitReferenceSampleFromPortal,
-} from "./actions";
-import { downloadInvoicePDF } from "@/lib/invoice-pdf";
+import { logPortalVisit, updateVisitDuration } from "./actions";
 import { Overview } from "./screens/Overview";
 import { Approvals } from "./screens/Approvals";
 import { ProductPage } from "./screens/ProductPage";
+import { Invoices } from "./screens/Invoices";
+import { Files } from "./screens/Files";
+import { Contracts } from "./screens/Contracts";
+import { References } from "./screens/References";
+import { BriefProduct } from "./screens/BriefProduct";
 import { Collection, type CollectionTab } from "./screens/Collection";
 import { ProductPreview } from "./screens/ProductPreview";
 import {
@@ -34,6 +27,7 @@ import {
   type AttentionItem,
 } from "./shell/attention";
 import { PortalShell, SidebarToggle, useSidebar } from "./shell/PortalShell";
+import { Card, PageHead } from "./shell/Primitives";
 import { StageSelector } from "@/app/(app)/products/[id]/StageSelector";
 import {
   LeftRail,
@@ -45,10 +39,6 @@ import { Sun as SunIcon, Moon as MoonIcon, Search } from "lucide-react";
 import type { PortalProject, PortalProduct } from "./page";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 import type { ClientTechPack } from "./techpack-actions";
-import { MAX_UPLOAD_BYTES } from "@/lib/storage";
-import { uploadPortalFile } from "./file-actions";
-import { FileUploadPrompt, type UploadChoice } from "./shell/FileUploadPrompt";
-import { FILE_TAG_LABEL } from "@/lib/portal-file-tags";
 
 /**
  * Whether there is room for a dialog over the page.
@@ -117,14 +107,6 @@ function relativeTime(dateStr: string): string {
   if (d < 7) return `${Math.floor(d)} days ago`;
   if (d < 14) return "1 week ago";
   return new Date(dateStr).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
-function fmtSize(kb: number) {
-  return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
 }
 
 // ── Brand lockup (icon + wordmark, with graceful fallbacks) ──
@@ -199,1016 +181,6 @@ function getDelivery(product: PortalProduct, projectTarget: string): string {
     (a, b) => new Date(b.due_date).getTime() - new Date(a.due_date).getTime()
   )[0];
   return last?.due_date ?? projectTarget;
-}
-
-function FileRow({ file }: { file: PortalFile }) {
-  const ext = file.filename.split(".").pop()?.toLowerCase() ?? "";
-  const isImage = ["jpg", "jpeg", "png", "ai", "psd"].includes(ext);
-  const isDoc   = ["pdf", "docx"].includes(ext);
-  const isZip   = ext === "zip";
-
-  return (
-    <div className="flex items-center gap-3 py-2.5 last:border-0" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-      <div className="flex h-7 w-7 items-center justify-center rounded-md shrink-0" style={{ background: "var(--portal-surface-raised)" }}>
-        {isImage ? (
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="12" height="12" rx="2" stroke="var(--portal-text-muted)" strokeWidth="1.2"/><circle cx="4.5" cy="4.5" r="1" fill="var(--portal-text-muted)"/><path d="M1 9.5l3-3 3 3 2-2 3 3" stroke="var(--portal-text-muted)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-        ) : isDoc ? (
-          <FileText size={14} strokeWidth={1.5} style={{ color: "var(--portal-text-muted)" }} />
-        ) : isZip ? (
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="12" height="12" rx="2" stroke="var(--portal-text-muted)" strokeWidth="1.2"/><path d="M6 1v12M6 4h2M6 7h2M6 10h2" stroke="var(--portal-text-muted)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-        ) : (
-          <FileText size={14} strokeWidth={1.5} style={{ color: "var(--portal-text-muted)" }} />
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[12px] font-medium truncate" style={{ color: "var(--portal-text-primary)" }}>{file.filename}</p>
-        <p className="text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>
-          {file.source === "client" ? "Uploaded by you" : "Shared by agency"} · {formatDate(file.uploaded_at)} · {fmtSize(file.size_kb)}
-        </p>
-      </div>
-      <button className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] transition-colors shrink-0" style={{ border: "1px solid var(--portal-border)", color: "var(--portal-text-secondary)", background: "transparent" }}>
-        <Download size={10} />
-        Download
-      </button>
-    </div>
-  );
-}
-
-/**
- * A tech pack in the Files list.
- *
- * Carries the one thing a plain file row cannot say: whether this version
- * is the one in force and whether it has been signed. A client hunting
- * through Files for "the tech pack" is usually really asking which one is
- * current, and a list of identically-named PDFs cannot answer that.
- */
-function TechPackFileRow({ pack, superseded }: { pack: ClientTechPack; superseded?: boolean }) {
-  const signed = Boolean(pack.client_signed_at);
-  return (
-    <a
-      href={pack.file_url}
-      target="_blank"
-      rel="noreferrer"
-      className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors"
-      style={{
-        border: "1px solid var(--portal-border)",
-        background: superseded ? "transparent" : "var(--portal-surface-raised)",
-        opacity: superseded ? 0.7 : 1,
-      }}
-    >
-      <FileText size={14} className="shrink-0" style={{ color: "var(--portal-text-muted)" }} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12.5px] font-medium" style={{ color: "var(--portal-text-primary)" }}>
-          {pack.product_name}
-        </span>
-        <span className="block truncate text-[11px]" style={{ color: "var(--portal-text-muted)" }}>
-          v{pack.version}
-          {pack.file_name ? ` · ${pack.file_name}` : ""}
-          {pack.uploaded_by === "client" ? " · sent by you" : ""}
-        </span>
-      </span>
-      <span
-        className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium"
-        style={
-          superseded
-            ? { background: "var(--portal-surface)", color: "var(--portal-text-muted)" }
-            : signed
-              ? { background: "rgba(16,185,129,0.12)", color: "#0E7C66" }
-              : { background: "rgba(245,158,11,0.14)", color: "#8A5A00" }
-        }
-      >
-        {superseded ? "Replaced" : signed ? "Signed" : "Needs signing"}
-      </span>
-    </a>
-  );
-}
-
-function FilesSection({
-  files, packs, clientId, products,
-}: {
-  files: PortalFile[];
-  /** Loaded by the page, because Approvals and the overview need them too. */
-  packs: ClientTechPack[];
-  clientId: string;
-  /** Their own products, for tagging artwork and tech packs. */
-  products: Array<{ id: string; name: string; collection: string }>;
-}) {
-  const clientFiles = files.filter((f) => f.source === "client");
-  const agencyFiles = files.filter((f) => f.source === "agency");
-
-  const current = packs.filter((p) => !p.superseded_at);
-  const earlier = packs.filter((p) => p.superseded_at);
-
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [mine, setMine] = useState<PortalFile[]>([]);
-  const [pending, setPending] = useState<File | null>(null);
-
-  async function send(file: File, choice: UploadChoice) {
-    setUploading(true);
-    setUploadError(null);
-    const key = `${clientId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
-    const up = await uploadFile("portal-files", key, file);
-    if (up.error || !up.url) {
-      setUploadError(up.error ?? "Upload failed");
-      setUploading(false);
-      return;
-    }
-    const res = await uploadPortalFile({
-      clientId,
-      fileUrl: up.url,
-      filePath: key,
-      filename: file.name,
-      sizeBytes: file.size,
-      contentType: file.type || null,
-      tag: choice.tag,
-      productId: choice.productId,
-      note: choice.note,
-    });
-    setUploading(false);
-    if (!res.success) { setUploadError(res.error); return; }
-    setPending(null);
-    // Shown straight away rather than waiting for a reload — the file is
-    // theirs and they have just watched it go up.
-    setMine((prev) => [
-      {
-        id: `local-${Date.now()}`,
-        client_id: clientId,
-        project_id: null,
-        filename: file.name,
-        size_kb: Math.max(1, Math.round(file.size / 1024)),
-        source: "client",
-        uploaded_at: new Date().toISOString(),
-        file_url: up.url,
-        tag: choice.tag,
-        product_id: choice.productId,
-        note: choice.note,
-      } as PortalFile,
-      ...prev,
-    ]);
-  }
-
-  return (
-    <div className="flex flex-col gap-6">
-      {packs.length > 0 && (
-        <div className="rounded-xl p-5" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-          <p className="mb-3 text-[13px] font-medium" style={{ color: "var(--portal-text-primary)" }}>
-            Tech packs
-          </p>
-          <div className="flex flex-col gap-1.5">
-            {current.map((p) => <TechPackFileRow key={p.id} pack={p} />)}
-          </div>
-
-          {earlier.length > 0 && (
-            <details className="mt-2">
-              <summary className="cursor-pointer list-none text-[11.5px]" style={{ color: "var(--portal-text-muted)" }}>
-                {earlier.length} earlier version{earlier.length === 1 ? "" : "s"}
-              </summary>
-              <div className="mt-1.5 flex flex-col gap-1.5">
-                {earlier.map((p) => <TechPackFileRow key={p.id} pack={p} superseded />)}
-              </div>
-            </details>
-          )}
-        </div>
-      )}
-      <div className="rounded-xl p-5" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-        <p className="text-[13px] font-medium mb-3" style={{ color: "var(--portal-text-primary)" }}>Your uploads</p>
-        {[...mine, ...clientFiles].length === 0 ? (
-          <p className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>You have not uploaded any files yet — use the area below to upload artwork, references, or specifications</p>
-        ) : (
-          [...mine, ...clientFiles].map((f) => (
-            <div key={f.id}>
-              <FileRow file={f} />
-              {(f.tag || f.note) && (
-                <p className="mb-1.5 ml-1 flex flex-wrap items-center gap-1.5 text-[11px]"
-                  style={{ color: "var(--portal-text-muted)" }}>
-                  {f.tag && (
-                    <span className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                      style={{ background: "var(--portal-surface-raised)", color: "var(--portal-text-secondary)" }}>
-                      {FILE_TAG_LABEL[f.tag] ?? f.tag}
-                    </span>
-                  )}
-                  {f.note}
-                </p>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="rounded-xl p-5" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-        <p className="text-[13px] font-medium mb-3" style={{ color: "var(--portal-text-primary)" }}>Shared by agency</p>
-        {agencyFiles.length === 0 ? (
-          <p className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>Your agency will share files here — QC reports, certificates and other documents. Tech packs get their own section above.</p>
-        ) : (
-          agencyFiles.map((f) => <FileRow key={f.id} file={f} />)
-        )}
-      </div>
-
-      {/* This was a styled div with a pointer cursor and no handler, so
-          every client who clicked it got nothing. It uploads now. */}
-      <label
-        className="group cursor-pointer rounded-xl p-8 text-center transition-colors"
-        style={{ border: "2px dashed var(--portal-border)", background: "var(--portal-surface)" }}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const file = e.dataTransfer.files?.[0];
-          if (file) setPending(file);
-        }}
-      >
-        <Upload size={22} strokeWidth={1.5} className="mx-auto mb-3 transition-colors" style={{ color: "var(--portal-text-muted)" }} />
-        <p className="text-[13px] font-medium" style={{ color: "var(--portal-text-primary)" }}>
-          {uploading ? "Uploading…" : "Upload artwork or references"}
-        </p>
-        <p className="mt-1 text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>
-          Drop files here or click to browse · max {Math.round(MAX_UPLOAD_BYTES / 1048576)} MB
-        </p>
-        <input
-          type="file"
-          className="hidden"
-          disabled={uploading}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) setPending(f);
-            // Cleared so picking the same file twice still opens the prompt.
-            e.target.value = "";
-          }}
-        />
-      </label>
-
-      {pending && (
-        <FileUploadPrompt
-          file={pending}
-          products={products}
-          busy={uploading}
-          onCancel={() => { setPending(null); setUploadError(null); }}
-          onConfirm={(choice) => void send(pending, choice)}
-        />
-      )}
-
-      {uploadError && (
-        <p className="text-[12px]" style={{ color: "#C0392B" }}>{uploadError}</p>
-      )}
-    </div>
-  );
-}
-
-// ── SamplingInvoice ──────────────────────────────────────────
-function buildInvoiceHTML(
-  client: Client,
-  byProject: Array<{ id: string; name: string; season: string; products: PortalProduct[] }>,
-  grandTotal: number,
-  date: string,
-  agencySettings: AgencySettings,
-): string {
-  const rows = byProject.map((proj) => {
-    const projTotal = proj.products.reduce((s, p) => s + (p.sample_fee_usd ?? 0), 0);
-    const productRows = proj.products.map((p, i) => `
-      <tr style="background:${i % 2 === 0 ? "#fff" : "#f9f9f7"}">
-        <td style="padding:10px 16px;font-size:11px;color:#888;text-align:right">${i + 1}</td>
-        <td style="padding:10px 16px">
-          <div style="font-size:12px;font-weight:500;color:#1d1d1f">${p.name}</div>
-          <div style="font-size:10px;color:#888;margin-top:2px">${p.category}</div>
-        </td>
-        <td style="padding:10px 16px;font-size:11px;color:#555;white-space:nowrap">${p.expected_sample_date ? new Date(p.expected_sample_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td>
-        <td style="padding:10px 16px;font-size:13px;font-weight:600;font-family:monospace;white-space:nowrap;text-align:right">$${p.sample_fee_usd!.toFixed(2)}</td>
-      </tr>`).join("");
-    return `
-      <tr style="background:#f5f5f0">
-        <td colspan="3" style="padding:8px 16px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#555">${proj.name}${proj.season ? ` · ${proj.season}` : ""}</td>
-        <td style="padding:8px 16px;font-size:12px;font-weight:600;font-family:monospace;text-align:right;color:#555">$${projTotal.toFixed(2)}</td>
-      </tr>
-      ${productRows}`;
-  }).join("");
-
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sampling Invoice – ${client.name}</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;background:#fff;color:#1d1d1f;padding:40px}
-  @media print{body{padding:20px}button{display:none!important}@page{margin:20mm}}
-  table{width:100%;border-collapse:collapse}
-  th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;padding:8px 16px;text-align:left;border-bottom:1px solid #eee}
-  th:last-child{text-align:right}
-  tr{border-bottom:1px solid #eee}
-</style></head><body>
-<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px">
-  <div>
-    <div style="font-size:22px;font-weight:700;letter-spacing:-.5px">Sampling Invoice</div>
-    <div style="font-size:13px;color:#888;margin-top:4px">${client.name} · ${date}</div>
-  </div>
-  <div style="text-align:right">
-    <div style="font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#aaa">Total due</div>
-    <div style="font-size:28px;font-weight:800;font-family:monospace;margin-top:2px">$${grandTotal.toFixed(2)}</div>
-  </div>
-</div>
-<div style="border:1px solid #eee;border-radius:10px;overflow:hidden">
-<table>
-  <thead><tr><th style="width:2rem">#</th><th>Product</th><th>Expected Date</th><th style="text-align:right">Amount</th></tr></thead>
-  <tbody>${rows}</tbody>
-</table>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-top:2px solid #eee">
-  <span style="font-size:13px;font-weight:600">Total sampling charges</span>
-  <span style="font-size:16px;font-weight:800;font-family:monospace">$${grandTotal.toFixed(2)}</span>
-</div>
-</div>
-${(() => {
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const row = (label: string, val: string) => val ? `<tr><td style="padding:4px 0;font-size:10px;color:#aaa;white-space:nowrap;width:140px">${label}</td><td style="padding:4px 0 4px 12px;font-size:11px;color:#333;font-weight:500">${esc(val)}</td></tr>` : "";
-  const hasBankDetails = [agencySettings.account_name, agencySettings.bank_name, agencySettings.account_number, agencySettings.sort_code, agencySettings.iban, agencySettings.swift_code, agencySettings.account_location, agencySettings.bank_address, agencySettings.account_created_on].some(Boolean);
-  const bankBlock = hasBankDetails ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
-  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:10px">Bank details</div>
-  <table style="border-collapse:collapse;width:100%">
-    ${row("Account name", agencySettings.account_name)}
-    ${row("Bank name", agencySettings.bank_name)}
-    ${row("Account number", agencySettings.account_number)}
-    ${row("Sort code", agencySettings.sort_code)}
-    ${row("IBAN", agencySettings.iban)}
-    ${row("SWIFT / BIC", agencySettings.swift_code)}
-    ${row("Account location", agencySettings.account_location)}
-    ${row("Bank address", agencySettings.bank_address)}
-    ${row("Account created on", agencySettings.account_created_on)}
-  </table>
-</div>` : "";
-  const termsBlock = agencySettings.invoice_terms ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
-  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:10px">Terms &amp; conditions</div>
-  <p style="font-size:11px;color:#333;line-height:1.7">${esc(agencySettings.invoice_terms)}</p>
-</div>` : "";
-  return (bankBlock || termsBlock) ? `<div style="margin-top:24px;display:flex;gap:16px;align-items:flex-start">${bankBlock}${termsBlock}</div>` : "";
-})()}
-<div style="margin-top:16px;font-size:10px;color:#aaa;text-align:center">Generated by Kōru · ${date}</div>
-</body></html>`;
-}
-
-
-const STATUS_CFG: Record<string, { label: string; bg: string; fg: string }> = {
-  draft: { label: "Draft",  bg: "#F1EFE8", fg: "#444441" },
-  sent:  { label: "Sent",   bg: "#FAEEDA", fg: "#633806" },
-  paid:  { label: "Paid",   bg: "#EAF3DE", fg: "#27500A" },
-};
-
-
-function SamplingInvoice({
-  projects, client, agencySettings, isAgency, savedInvoices: initialInvoices, initialRound,
-}: {
-  projects: PortalProject[];
-  client: Client;
-  agencySettings: AgencySettings;
-  isAgency: boolean;
-  savedInvoices: SavedInvoice[];
-  /** Which one to open — set when they arrived by pressing Pay now. */
-  initialRound?: number | null;
-}) {
-  const router = useRouter();
-  const [, startTransition] = useTransition();
-  const [invoices, setInvoices] = useState<SavedInvoice[]>(initialInvoices);
-  const [activeRound, setActiveRound] = useState<number>(
-    initialRound ?? (initialInvoices.length > 0 ? initialInvoices[0].round : 1),
-  );
-
-  async function handleStatusChange(id: string, status: string) {
-    setInvoices((prev) => prev.map((inv) => inv.id === id ? { ...inv, status } : inv));
-    await updateInvoiceStatus(id, client.id, status);
-    startTransition(() => router.refresh());
-  }
-
-  async function handleDelete(id: string, round: number) {
-    if (!window.confirm(`Delete Round ${round} invoice? This cannot be undone.`)) return;
-    setInvoices((prev) => prev.filter((inv) => inv.id !== id));
-    const remaining = invoices.filter((inv) => inv.id !== id);
-    if (remaining.length > 0) setActiveRound(remaining[remaining.length - 1].round);
-    await deleteInvoice(id, client.id);
-    startTransition(() => router.refresh());
-  }
-
-  async function handleDownload(invoice: SavedInvoice) {
-    try {
-      await downloadInvoicePDF(invoice, client, agencySettings);
-    } catch (err) {
-      console.error("[Invoice PDF] failed:", err);
-      alert(`Couldn't generate the PDF: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  const [payLoading, setPayLoading] = useState(false);
-  async function handlePay(invoice: SavedInvoice) {
-    if (payLoading) return;
-    setPayLoading(true);
-    try {
-      const res = await createInvoiceCheckout(invoice.id);
-      if ("error" in res) {
-        alert(res.error);
-        setPayLoading(false);
-        return;
-      }
-      if (!res.url) {
-        alert("Stripe returned no checkout URL — try again in a moment.");
-        setPayLoading(false);
-        return;
-      }
-      window.location.assign(res.url);
-    } catch (err) {
-      console.error("[Stripe checkout] failed:", err);
-      alert(`Couldn't start checkout: ${err instanceof Error ? err.message : String(err)}`);
-      setPayLoading(false);
-    }
-  }
-
-  useEffect(() => { setInvoices(initialInvoices); }, [initialInvoices]);
-  useEffect(() => {
-    if (initialInvoices.length > 0 && !initialInvoices.find((i) => i.round === activeRound)) {
-      setActiveRound(initialInvoices[initialInvoices.length - 1].round);
-    }
-  }, [initialInvoices, activeRound]);
-
-  const activeInvoice = invoices.find((i) => i.round === activeRound) ?? invoices[0] ?? null;
-
-  return (
-    <div className="mt-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <p className="text-[13px] font-medium" style={{ color: "var(--portal-text-primary)" }}>Sampling quotes</p>
-      </div>
-
-
-      {/* Empty state */}
-      {invoices.length === 0 && (
-        <div className="rounded-xl p-8 text-center" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-          <p className="text-[13px]" style={{ color: "var(--portal-text-secondary)" }}>No sampling quotes to show yet.</p>
-        </div>
-      )}
-
-      {/* Saved invoices */}
-      {invoices.length > 0 && (
-        <div className="rounded-xl overflow-hidden" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-          {invoices.length > 1 && (
-            <div className="flex gap-1 px-4 pt-3 pb-0" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-              {invoices.map((inv) => (
-                <button
-                  key={inv.id}
-                  onClick={() => setActiveRound(inv.round)}
-                  className="px-3 py-2 text-[12px] font-medium rounded-t-lg transition-colors"
-                  style={activeRound === inv.round
-                    ? { color: "var(--portal-brand)", borderBottom: "2px solid var(--portal-brand)", marginBottom: "-1px" }
-                    : { color: "var(--portal-text-secondary)" }}
-                >
-                  {inv.invoice_kind === "production"
-                    ? "Production"
-                    : inv.invoice_kind === "techpack" ? "Tech packs" : `Round ${inv.round}`}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {activeInvoice && (() => {
-            const total = activeInvoice.line_items.reduce((s, li) => s + li.amount_usd, 0);
-            const statusCfg = STATUS_CFG[activeInvoice.status] ?? STATUS_CFG.draft;
-            const invoiceDate = new Date(activeInvoice.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-            const isProduction = activeInvoice.invoice_kind === "production";
-            const isTechpack = activeInvoice.invoice_kind === "techpack";
-            const deposit = activeInvoice.deposit_percent ?? 100;
-            const dueNow = total * (deposit / 100);
-            const balance = total - dueNow;
-            const defaultTitle = isProduction
-              ? `Production Invoice`
-              : isTechpack
-                ? `Tech Pack Quote`
-                : `Round ${activeInvoice.round} Sampling`;
-            return (
-              <>
-                <div className="flex items-start justify-between px-6 py-5" style={{ borderBottom: "1px solid var(--portal-border-subtle)", background: "var(--portal-thead)" }}>
-                  <div>
-                    <p className="text-[15px] font-semibold" style={{ color: "var(--portal-text-primary)" }}>
-                      {activeInvoice.title ?? defaultTitle}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <p className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>{client.name} · {invoiceDate}</p>
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium leading-none" style={{ backgroundColor: statusCfg.bg, color: statusCfg.fg }}>
-                        {statusCfg.label}
-                      </span>
-                      {isProduction && (
-                        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium leading-none"
-                          style={{ background: "var(--portal-brand)", color: "#fff" }}
-                        >
-                          Production
-                        </span>
-                      )}
-                      {isTechpack && (
-                        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium leading-none"
-                          style={{ background: "var(--portal-brand)", color: "#fff" }}
-                        >
-                          Tech packs
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[9px] uppercase tracking-wider" style={{ color: "var(--portal-text-muted)" }}>
-                      {isProduction && deposit < 100 ? `Due now (${deposit}%)` : "Total"}
-                    </p>
-                    <p className="font-mono text-[22px] font-bold mt-0.5" style={{ color: "var(--portal-text-primary)" }}>${dueNow.toFixed(2)}</p>
-                    {isProduction && deposit < 100 && (
-                      <p className="text-[10px] mt-0.5" style={{ color: "var(--portal-text-muted)" }}>
-                        of ${total.toFixed(2)} project total
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {isProduction ? (
-                  <div className="overflow-x-auto">
-                    <div className="grid px-6 py-1.5" style={{ gridTemplateColumns: "2rem 56px 1fr auto auto auto", minWidth: "560px", gap: "0.75rem", borderBottom: "1px solid var(--portal-border-subtle)", background: "var(--portal-thead)" }}>
-                      {["#", "Photo", "Item", "Qty", "Unit", "Total"].map((h) => (
-                        <span key={h} className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: "var(--portal-text-muted)" }}>{h}</span>
-                      ))}
-                    </div>
-                    {activeInvoice.line_items.map((li, i) => (
-                      <div key={i} className="grid px-6 py-3 items-center"
-                        style={{
-                          gridTemplateColumns: "2rem 56px 1fr auto auto auto", minWidth: "560px",
-                          gap: "0.75rem",
-                          borderBottom: i < activeInvoice.line_items.length - 1 ? "1px solid var(--portal-border-subtle)" : undefined,
-                          background: i % 2 === 0 ? "transparent" : "var(--portal-row-alt)",
-                        }}
-                      >
-                        <span className="text-[11px] text-right" style={{ color: "var(--portal-text-muted)" }}>{i + 1}</span>
-                        {li.image_url ? (
-                          <img loading="lazy" decoding="async" src={sizedImage(li.image_url, 64)} alt={li.name} className="h-14 w-14 rounded-md object-cover border" style={{ borderColor: "var(--portal-border-subtle)" }} />
-                        ) : (
-                          <div className="h-14 w-14 rounded-md border border-dashed flex items-center justify-center text-[10px]" style={{ borderColor: "var(--portal-border-subtle)", color: "var(--portal-text-muted)" }}>—</div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-[12px] font-semibold truncate" style={{ color: "var(--portal-text-primary)" }}>{li.name}</p>
-                          {(li.category || li.project_name) && (
-                            <p className="text-[10px] mt-0.5" style={{ color: "var(--portal-text-secondary)" }}>
-                              {[li.category, li.project_name].filter(Boolean).join(" · ")}
-                            </p>
-                          )}
-                        </div>
-                        <span className="font-mono text-[12px] text-right whitespace-nowrap" style={{ color: "var(--portal-text-primary)" }}>{li.qty != null ? li.qty.toLocaleString() : "—"}</span>
-                        <span className="font-mono text-[12px] text-right whitespace-nowrap" style={{ color: "var(--portal-text-primary)" }}>{li.unit_price_usd != null ? `$${li.unit_price_usd.toFixed(2)}` : "—"}</span>
-                        <span className="font-mono text-[13px] font-semibold text-right whitespace-nowrap" style={{ color: "var(--portal-text-primary)" }}>${li.amount_usd.toFixed(2)}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <div className="grid px-6 py-1.5" style={{ gridTemplateColumns: "2rem 1fr auto auto", minWidth: "420px", gap: "0.75rem", borderBottom: "1px solid var(--portal-border-subtle)", background: "var(--portal-thead)" }}>
-                      {["#", "Item", "Date", "Amount"].map((h) => (
-                        <span key={h} className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: "var(--portal-text-muted)" }}>{h}</span>
-                      ))}
-                    </div>
-                    {activeInvoice.line_items.map((li, i) => (
-                      <div key={i} className="grid px-6 py-3 items-center"
-                        style={{
-                          gridTemplateColumns: "2rem 1fr auto auto", minWidth: "420px",
-                          gap: "0.75rem",
-                          borderBottom: i < activeInvoice.line_items.length - 1 ? "1px solid var(--portal-border-subtle)" : undefined,
-                          background: i % 2 === 0 ? "transparent" : "var(--portal-row-alt)",
-                        }}
-                      >
-                        <span className="text-[11px] text-right" style={{ color: "var(--portal-text-muted)" }}>{i + 1}</span>
-                        <div className="min-w-0">
-                          <p className="text-[12px] font-medium truncate" style={{ color: "var(--portal-text-primary)" }}>{li.name}</p>
-                          {(li.category || li.project_name) && (
-                            <p className="text-[10px] mt-0.5" style={{ color: "var(--portal-text-secondary)" }}>
-                              {[li.category, li.project_name].filter(Boolean).join(" · ")}
-                            </p>
-                          )}
-                          {li.qty != null && li.unit_price_usd != null && (
-                            <p className="text-[10px] mt-0.5" style={{ color: "var(--portal-text-muted)" }}>
-                              {li.qty.toLocaleString()} × ${li.unit_price_usd.toFixed(2)}
-                            </p>
-                          )}
-                        </div>
-                        <span className="text-[11px] whitespace-nowrap" style={{ color: "var(--portal-text-secondary)" }}>{li.expected_date ? formatDate(li.expected_date) : "—"}</span>
-                        <span className="font-mono text-[13px] font-semibold whitespace-nowrap" style={{ color: "var(--portal-text-primary)" }}>${li.amount_usd.toFixed(2)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-1 px-6 py-4" style={{ borderTop: "2px solid var(--portal-border)" }}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-semibold" style={{ color: "var(--portal-text-primary)" }}>
-                      {isProduction ? "Project total" : "Total"}
-                    </span>
-                    <span className="font-mono text-[16px] font-bold" style={{ color: "var(--portal-text-primary)" }}>${total.toFixed(2)}</span>
-                  </div>
-                  {isProduction && deposit < 100 && (
-                    <>
-                      <div className="flex items-center justify-between mt-1">
-                        <span className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>Due now ({deposit}% deposit)</span>
-                        <span className="font-mono text-[14px] font-semibold" style={{ color: "var(--portal-brand)" }}>${dueNow.toFixed(2)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>Balance (invoiced later)</span>
-                        <span className="font-mono text-[14px]" style={{ color: "var(--portal-text-secondary)" }}>${balance.toFixed(2)}</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {activeInvoice.notes && (
-                  <div className="px-6 pb-4">
-                    <p className="text-[11px] leading-relaxed" style={{ color: "var(--portal-text-secondary)" }}>{activeInvoice.notes}</p>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 px-6 py-3" style={{ borderTop: "1px solid var(--portal-border-subtle)", background: "var(--portal-thead)" }}>
-                  <button onClick={() => handleDownload(activeInvoice)}
-                    className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors"
-                    style={{ background: "var(--portal-brand)", color: "#fff" }}
-                  >
-                    <Download size={12} /> Download PDF
-                  </button>
-                  {activeInvoice.status === "sent" && (
-                    <button
-                      onClick={() => handlePay(activeInvoice)}
-                      disabled={payLoading}
-                      className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-60"
-                      style={{ background: "#635bff", color: "#fff" }}
-                      title="Pay this invoice with card via Stripe"
-                    >
-                      <CreditCard size={12} />
-                      {payLoading ? "Redirecting…" : `Pay $${(activeInvoice.line_items.reduce((s, li) => s + li.amount_usd, 0) * ((activeInvoice.deposit_percent ?? 100) / 100)).toFixed(2)}`}
-                    </button>
-                  )}
-                  {activeInvoice.status === "paid" && activeInvoice.paid_at && (
-                    <span className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-medium" style={{ background: "#EAF3DE", color: "#27500A" }}>
-                      <CheckCircle2 size={12} /> Paid {new Date(activeInvoice.paid_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                    </span>
-                  )}
-                  {isAgency && (
-                    <>
-                      <select
-                        value={activeInvoice.status}
-                        onChange={(e) => handleStatusChange(activeInvoice.id, e.target.value)}
-                        className="rounded-lg px-2.5 py-1.5 text-[12px] outline-none"
-                        style={{ border: "1px solid var(--portal-border)", background: "var(--portal-bg)", color: "var(--portal-text-primary)" }}
-                      >
-                        <option value="draft">Draft</option>
-                        <option value="sent">Sent</option>
-                        <option value="paid">Paid</option>
-                      </select>
-                      <button onClick={() => handleDelete(activeInvoice.id, activeInvoice.round)}
-                        className="ml-auto flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] transition-colors"
-                        style={{ color: "#c0392b", border: "1px solid #fbc9c6" }}
-                      >
-                        <Trash2 size={11} /> Delete
-                      </button>
-                    </>
-                  )}
-                </div>
-              </>
-            );
-          })()}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── ContractsList ────────────────────────────────────────────
-function ContractsList({ contracts }: { contracts: Contract[] }) {
-  if (contracts.length === 0) {
-    return (
-      <div className="rounded-xl p-8 text-center" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-        <FileText size={28} strokeWidth={1.2} className="mx-auto mb-3" style={{ color: "var(--portal-text-muted)" }} />
-        <p className="text-[13px]" style={{ color: "var(--portal-text-secondary)" }}>Your contracts will appear here once shared by your agency</p>
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-      {contracts.map((c) => {
-        const d = new Date(c.date).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-        const isSigned = c.status === "signed";
-        return (
-          <div key={c.id} className="flex items-center gap-3 px-5 py-3.5 last:border-0" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-            <div className="flex h-7 w-7 items-center justify-center rounded-md shrink-0" style={{ background: "var(--portal-surface-raised)" }}>
-              <FileText size={14} strokeWidth={1.5} style={{ color: "var(--portal-text-secondary)" }} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[12px] font-medium" style={{ color: "var(--portal-text-primary)" }}>{c.name}</p>
-              <p className="text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>{isSigned ? "Signed" : "Sent"} · {d}</p>
-            </div>
-            <span
-              className="rounded-full px-2.5 py-0.5 text-[10px] font-medium leading-none shrink-0"
-              style={isSigned ? { backgroundColor: "#EAF3DE", color: "#27500A" } : { backgroundColor: "#FAEEDA", color: "#633806" }}
-            >
-              {isSigned ? "Signed" : "Pending"}
-            </span>
-            <button className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] transition-colors shrink-0" style={{ border: "1px solid var(--portal-border)", color: "var(--portal-text-secondary)", background: "transparent" }}>
-              <Download size={10} />
-              Download
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── ReferencesTab ─────────────────────────────────────────────
-const REF_PURPOSES = ["shape", "fit", "fabric", "other"] as const;
-const REF_STATUS_CFG: Record<string, { label: string; bg: string; fg: string }> = {
-  submitted:  { label: "Submitted",  bg: "#DBEAFE", fg: "#1D4ED8" },
-  in_transit: { label: "In transit", bg: "#FEF3C7", fg: "#92400E" },
-  arrived:    { label: "Arrived",    bg: "#D1FAE5", fg: "#065F46" },
-  in_factory: { label: "At factory", bg: "#EDE9FE", fg: "#5B21B6" },
-  returned:   { label: "Returned",   bg: "#F3F4F6", fg: "#6B7280" },
-};
-
-function ReferencesTab({ client, projects }: { client: Client; projects: PortalProject[] }) {
-  const allProducts = projects.flatMap((p) => p.products);
-  const [samples, setSamples] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [clientImages, setClientImages] = useState<string[]>([]);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({
-    item_description: "",
-    brand: "",
-    size: "",
-    reference_for: [] as string[],
-    reference_for_other: "",
-    product_id: "",
-    courier: "",
-    tracking_number: "",
-    expected_arrival_date: "",
-    client_notes: "",
-  });
-
-  useEffect(() => {
-    listReferenceSamplesForPortal(client.id).then((data) => {
-      setSamples(data);
-      setLoading(false);
-    });
-  }, [client.id]);
-
-  function togglePurpose(p: string) {
-    setForm((prev) => ({
-      ...prev,
-      reference_for: prev.reference_for.includes(p)
-        ? prev.reference_for.filter((x) => x !== p)
-        : [...prev.reference_for, p],
-    }));
-  }
-
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
-    setUploadingPhoto(true);
-    const urls: string[] = [];
-    for (const file of files) {
-      const path = `references/portal-${client.id}-${Date.now()}-${file.name}`;
-      const { url } = await uploadFile("product-media", path, file);
-      if (url) urls.push(url);
-    }
-    setClientImages((prev) => [...prev, ...urls]);
-    setUploadingPhoto(false);
-    if (fileRef.current) fileRef.current.value = "";
-  }
-
-  async function handleSubmit() {
-    if (!form.item_description.trim()) return;
-    setSubmitting(true);
-    const payload = {
-      id: `ref-${Date.now()}`,
-      client_id: client.id,
-      product_id: form.product_id || null,
-      item_description: form.item_description.trim(),
-      brand: form.brand.trim() || null,
-      size: form.size.trim() || null,
-      reference_for: form.reference_for,
-      reference_for_other: form.reference_for.includes("other") ? form.reference_for_other.trim() || null : null,
-      courier: form.courier.trim() || null,
-      tracking_number: form.tracking_number.trim() || null,
-      expected_arrival_date: form.expected_arrival_date || null,
-      client_notes: form.client_notes.trim() || null,
-      client_images: clientImages,
-      status: "submitted",
-      submitted_at: new Date().toISOString(),
-    };
-    const res = await submitReferenceSampleFromPortal(payload);
-    if (res.success) {
-      setSamples((prev) => [res.sample, ...prev]);
-      setShowForm(false);
-      setForm({ item_description: "", brand: "", size: "", reference_for: [], reference_for_other: "", product_id: "", courier: "", tracking_number: "", expected_arrival_date: "", client_notes: "" });
-      setClientImages([]);
-    }
-    setSubmitting(false);
-  }
-
-  const inputCls = "w-full rounded-xl px-3 py-2.5 text-[13px] outline-none transition-colors";
-  const inputStyle = { border: "1px solid var(--portal-border)", background: "var(--portal-input-bg)", color: "var(--portal-text-primary)" };
-  const labelCls = "text-[11px] font-medium mb-1 block";
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <p className="text-[15px] font-semibold" style={{ color: "var(--portal-text-primary)" }}>Reference Garments</p>
-          <p className="text-[12px] mt-0.5" style={{ color: "var(--portal-text-secondary)" }}>Submit reference garments you are sending us to help guide production</p>
-        </div>
-        {!showForm && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="shrink-0 rounded-xl px-4 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
-            style={{ background: "var(--portal-brand)" }}
-          >
-            + Submit reference
-          </button>
-        )}
-      </div>
-
-      {/* Submission form */}
-      <AnimatePresence>
-        {showForm && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="rounded-2xl mb-6 overflow-hidden"
-            style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}
-          >
-            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-              <p className="text-[14px] font-semibold" style={{ color: "var(--portal-text-primary)" }}>Submit reference garment</p>
-              <button onClick={() => setShowForm(false)} style={{ color: "var(--portal-text-secondary)" }}>✕</button>
-            </div>
-
-            <div className="px-5 py-5 flex flex-col gap-4">
-              {/* Item + brand */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Item description <span style={{ color: "var(--portal-brand)" }}>*</span></label>
-                  <input type="text" value={form.item_description} onChange={(e) => setForm((f) => ({ ...f, item_description: e.target.value }))} placeholder="e.g. Oversized bomber jacket" className={inputCls} style={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Brand</label>
-                  <input type="text" value={form.brand} onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))} placeholder="e.g. Acne Studios" className={inputCls} style={inputStyle} />
-                </div>
-              </div>
-
-              {/* Size + product */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Size</label>
-                  <input type="text" value={form.size} onChange={(e) => setForm((f) => ({ ...f, size: e.target.value }))} placeholder="e.g. M / EU 48 / UK 12" className={inputCls} style={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Link to product (optional)</label>
-                  <select value={form.product_id} onChange={(e) => setForm((f) => ({ ...f, product_id: e.target.value }))} className={inputCls} style={{ ...inputStyle, appearance: "none" }}>
-                    <option value="">No product linked</option>
-                    {allProducts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              {/* Purpose */}
-              <div>
-                <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>What are you using this reference for?</label>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {REF_PURPOSES.map((p) => {
-                    const active = form.reference_for.includes(p);
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => togglePurpose(p)}
-                        className="rounded-full px-3 py-1.5 text-[12px] font-medium capitalize transition-colors"
-                        style={active
-                          ? { background: "var(--portal-brand)", color: "#fff" }
-                          : { border: "1px solid var(--portal-border)", color: "var(--portal-text-secondary)", background: "transparent" }
-                        }
-                      >{p}</button>
-                    );
-                  })}
-                </div>
-                {form.reference_for.includes("other") && (
-                  <input type="text" value={form.reference_for_other} onChange={(e) => setForm((f) => ({ ...f, reference_for_other: e.target.value }))} placeholder="Describe what else…" className={`${inputCls} mt-2`} style={inputStyle} />
-                )}
-              </div>
-
-              {/* Courier + tracking */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Courier</label>
-                  <input type="text" value={form.courier} onChange={(e) => setForm((f) => ({ ...f, courier: e.target.value }))} placeholder="e.g. DHL, FedEx, Royal Mail" className={inputCls} style={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Tracking number</label>
-                  <input type="text" value={form.tracking_number} onChange={(e) => setForm((f) => ({ ...f, tracking_number: e.target.value }))} placeholder="e.g. 1234567890" className={inputCls} style={inputStyle} />
-                </div>
-              </div>
-
-              {/* Expected arrival */}
-              <div>
-                <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Expected arrival date</label>
-                <input type="date" value={form.expected_arrival_date} onChange={(e) => setForm((f) => ({ ...f, expected_arrival_date: e.target.value }))} className={inputCls} style={inputStyle} />
-              </div>
-
-              {/* Photos */}
-              <div>
-                <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Photos of the garment</label>
-                <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handlePhotoUpload} />
-                {clientImages.length > 0 ? (
-                  <div className="grid grid-cols-4 gap-2 mb-2">
-                    {clientImages.map((url) => (
-                      <div key={url} className="group relative aspect-square rounded-xl overflow-hidden" style={{ border: "1px solid var(--portal-border)" }}>
-                        <img loading="lazy" decoding="async" src={sizedImage(url, 300)} alt="" className="h-full w-full object-cover" />
-                        <button
-                          onClick={() => setClientImages((prev) => prev.filter((u) => u !== url))}
-                          className="absolute top-1 right-1 hidden group-hover:flex h-5 w-5 items-center justify-center rounded-full text-white text-[10px]"
-                          style={{ background: "rgba(0,0,0,0.6)" }}
-                        >✕</button>
-                      </div>
-                    ))}
-                    <button onClick={() => fileRef.current?.click()} disabled={uploadingPhoto} className="aspect-square rounded-xl flex flex-col items-center justify-center gap-1 transition-colors disabled:opacity-50" style={{ border: "1px dashed var(--portal-border)", background: "var(--portal-surface-raised)" }}>
-                      <Upload size={16} strokeWidth={1.5} style={{ color: "var(--portal-text-muted)" }} />
-                      <span className="text-[10px]" style={{ color: "var(--portal-text-muted)" }}>{uploadingPhoto ? "…" : "Add"}</span>
-                    </button>
-                  </div>
-                ) : (
-                  <button onClick={() => fileRef.current?.click()} disabled={uploadingPhoto} className="flex w-full flex-col items-center gap-2 rounded-xl py-6 transition-colors disabled:opacity-50" style={{ border: "1px dashed var(--portal-border)", background: "var(--portal-surface-raised)" }}>
-                    <Upload size={20} strokeWidth={1.5} style={{ color: "var(--portal-text-muted)" }} />
-                    <p className="text-[12px]" style={{ color: "var(--portal-text-muted)" }}>{uploadingPhoto ? "Uploading…" : "Upload photos of the garment"}</p>
-                  </button>
-                )}
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className={labelCls} style={{ color: "var(--portal-text-secondary)" }}>Additional notes</label>
-                <textarea value={form.client_notes} onChange={(e) => setForm((f) => ({ ...f, client_notes: e.target.value }))} rows={3} placeholder="Any specific details or instructions…" className={`${inputCls} resize-none`} style={inputStyle} />
-              </div>
-
-              {/* Actions */}
-              <div className="flex gap-3 justify-end pt-1">
-                <button onClick={() => setShowForm(false)} className="rounded-xl px-4 py-2.5 text-[13px] transition-colors" style={{ border: "1px solid var(--portal-border)", color: "var(--portal-text-secondary)", background: "transparent" }}>Cancel</button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={submitting || !form.item_description.trim()}
-                  className="rounded-xl px-5 py-2.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                  style={{ background: "var(--portal-brand)" }}
-                >
-                  {submitting ? "Submitting…" : "Submit reference"}
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Existing submissions */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <p className="text-[13px]" style={{ color: "var(--portal-text-muted)" }}>Loading…</p>
-        </div>
-      ) : samples.length === 0 ? (
-        <div className="rounded-2xl flex flex-col items-center justify-center py-14 gap-3" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-          <p className="text-[14px] font-medium" style={{ color: "var(--portal-text-primary)" }}>No references submitted yet</p>
-          <p className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>Use the button above to submit your first reference garment</p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {samples.map((s) => {
-            const cfg = REF_STATUS_CFG[s.status] ?? REF_STATUS_CFG.submitted;
-            return (
-              <div key={s.id} className="rounded-2xl overflow-hidden" style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}>
-                <div className="flex items-start justify-between px-5 py-4" style={{ borderBottom: "1px solid var(--portal-border-subtle)" }}>
-                  <div>
-                    <p className="text-[14px] font-semibold" style={{ color: "var(--portal-text-primary)" }}>{s.item_description}</p>
-                    {s.brand && <p className="text-[12px] mt-0.5" style={{ color: "var(--portal-text-secondary)" }}>{s.brand}{s.size ? ` · Size ${s.size}` : ""}</p>}
-                  </div>
-                  <span className="rounded-full px-2.5 py-1 text-[11px] font-medium shrink-0 ml-3" style={{ background: cfg.bg, color: cfg.fg }}>{cfg.label}</span>
-                </div>
-                <div className="px-5 py-3 flex flex-wrap gap-3 text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>
-                  {(s.reference_for ?? []).length > 0 && (
-                    <span>Purpose: <strong style={{ color: "var(--portal-text-primary)" }}>{(s.reference_for as string[]).join(", ")}</strong></span>
-                  )}
-                  {s.courier && <span>Via {s.courier}</span>}
-                  {s.tracking_number && <span>Tracking: <strong style={{ color: "var(--portal-text-primary)" }}>{s.tracking_number}</strong></span>}
-                  {s.expected_arrival_date && <span>Expected: {new Date(s.expected_arrival_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
-                </div>
-                {s.client_images?.length > 0 && (
-                  <div className="px-5 pb-4 grid grid-cols-4 gap-2">
-                    {(s.client_images as string[]).map((url: string) => (
-                      <img loading="lazy" decoding="async" key={url} src={sizedImage(url, 300)} alt="" className="aspect-square rounded-xl object-cover w-full" style={{ border: "1px solid var(--portal-border)" }} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
 }
 
 // ── Visit tracking ───────────────────────────────────────────
@@ -1536,7 +508,14 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         )}
 
         {!selectedProduct && route === "sampling" && (
-          <SamplingInvoice projects={projects} client={client} agencySettings={agencySettings} isAgency={isAgency} savedInvoices={savedInvoices} initialRound={openInvoiceRound} />
+          <Invoices
+            projects={projects}
+            client={client}
+            agencySettings={agencySettings}
+            isAgency={isAgency}
+            savedInvoices={savedInvoices}
+            initialRound={openInvoiceRound}
+          />
         )}
 
         {!selectedProduct && route === "projects" && (
@@ -1548,12 +527,13 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
               onSelect={openStyle}
               files={files}
               filesPane={(scoped) => (
-                <FilesSection
+                <Files
                   files={scoped}
                   packs={techpacks.filter((pk) =>
                     openProject.products.some((pd) => pd.id === pk.product_id),
                   )}
                   clientId={client.id}
+                  agencyLabel={agencySettings.site_title || "us"}
                   products={openProject.products.map((pd) => ({
                     id: pd.id,
                     name: pd.name,
@@ -1570,33 +550,35 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         )}
 
         {!selectedProduct && route === "files" && (
-          <FilesSection
+          <Files
             files={files}
             packs={techpacks}
             clientId={client.id}
+            agencyLabel={agencySettings.site_title || "us"}
             products={projects.flatMap((pr) =>
               pr.products.map((pd) => ({ id: pd.id, name: pd.name, collection: pr.name })),
             )}
           />
         )}
 
-        {!selectedProduct && route === "contracts" && (
-          <>
-            <p className="mb-4 text-[13px] font-medium" style={{ color: "var(--label)" }}>Contracts ({contracts.length})</p>
-            <ContractsList contracts={contracts} />
-          </>
-        )}
+        {!selectedProduct && route === "contracts" && <Contracts contracts={contracts} />}
 
         {!selectedProduct && route === "moodboard" && (
-          <MoodboardTab clientId={client.id} />
+          <MoodboardTab
+            clientId={client.id}
+            collectionName={openProject?.name ?? null}
+            agencyLabel={agencySettings.site_title || "us"}
+          />
         )}
         {!selectedProduct && route === "newproduct" && (
-          <ProductBriefTool
+          <BriefProduct
             clientId={client.id}
             collections={projects.map((p) => ({ id: p.id, name: p.name }))}
           />
         )}
-        {!selectedProduct && route === "references" && <ReferencesTab client={client} projects={projects} />}
+        {!selectedProduct && route === "references" && (
+          <References client={client} projects={projects} />
+        )}
       </PortalShell>
 
       {previewProduct && !selectedProduct && (
@@ -1626,7 +608,15 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
 // Loaded on demand rather than with the rest of the portal: a board can
 // hold a hundred images and most visits never open it.
 
-function MoodboardTab({ clientId }: { clientId: string }) {
+function MoodboardTab({
+  clientId,
+  collectionName,
+  agencyLabel,
+}: {
+  clientId: string;
+  collectionName: string | null;
+  agencyLabel: string;
+}) {
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "error"; message: string }
@@ -1654,22 +644,49 @@ function MoodboardTab({ clientId }: { clientId: string }) {
     return () => { cancelled = true; };
   }, [clientId]);
 
-  if (state.status === "loading") {
-    return <p className="p-6 text-[13px]" style={{ color: "var(--portal-text-secondary)" }}>Opening the board…</p>;
-  }
-  if (state.status === "error") {
-    return <p className="p-6 text-[13px]" style={{ color: "var(--portal-text-secondary)" }}>{state.message}</p>;
+  // The canvas draws its own chrome and always has; what it lacked was
+  // the portal's. Every other screen opens with a title and a line
+  // saying what it is for, and arriving at a bare grey rectangle after
+  // six screens that do read as a different application.
+  const head = (
+    <PageHead
+      title="Moodboard"
+      sub={
+        collectionName
+          ? `A shared board for ${collectionName}. You and ${agencyLabel} can both add to it.`
+          : `A shared board. You and ${agencyLabel} can both add to it.`
+      }
+    />
+  );
+
+  if (state.status !== "ready") {
+    return (
+      <div className="flex flex-col gap-4">
+        {head}
+        <Card>
+          <p className="py-10 text-center text-[12.5px]" style={{ color: "var(--label-2)" }}>
+            {state.status === "loading" ? "Opening the board…" : state.message}
+          </p>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="h-[calc(100vh-190px)] min-h-[520px] p-4">
-      <MoodboardCanvas
-        boardId={state.board.board.id}
-        clientId={clientId}
-        initialItems={state.board.items}
-        initialLinks={state.board.links}
-        products={state.board.products}
-      />
+    <div className="flex flex-col gap-4">
+      {head}
+      {/* The canvas is sized against the viewport rather than its
+          parent: it is absolutely positioned inside, so a percentage
+          height here would collapse it to nothing. */}
+      <div className="h-[calc(100dvh-230px)] min-h-[480px]">
+        <MoodboardCanvas
+          boardId={state.board.board.id}
+          clientId={clientId}
+          initialItems={state.board.items}
+          initialLinks={state.board.links}
+          products={state.board.products}
+        />
+      </div>
     </div>
   );
 }

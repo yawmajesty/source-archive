@@ -525,3 +525,202 @@ export function ProductCard({
     </button>
   );
 }
+
+// ── Form fields ──────────────────────────────────────────────
+
+/**
+ * One labelled question, with its hint under the control.
+ *
+ * The portal's two forms — brief a product, add a reference —
+ * were written months apart and shared nothing: one put labels
+ * above in 11px grey, the other inside the border in 11.5px, and
+ * both drew their own input chrome. They are the only places a
+ * client types anything substantial, so they are the last place
+ * that should look improvised.
+ */
+export function Field({
+  label,
+  hint,
+  required,
+  children,
+  className,
+}: {
+  label: string;
+  hint?: ReactNode;
+  required?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={cx("block min-w-0", className)}>
+      <span className="mb-1.5 block text-[12.5px] font-medium" style={{ color: "var(--label)" }}>
+        {label}
+        {required ? <span style={{ color: "var(--accent)" }}> *</span> : null}
+      </span>
+      {children}
+      {hint ? (
+        <span className="mt-1.5 block text-[11.5px]" style={{ color: "var(--label-3)" }}>
+          {hint}
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
+/** The sunken well every control in a Field sits in. */
+const WELL =
+  "block w-full rounded-[12px] bg-transparent px-3 py-2.5 text-[13px] outline-none placeholder:opacity-60";
+const wellStyle = {
+  background: "var(--fill)",
+  color: "var(--label)",
+  boxShadow: "inset 0 0 0 1px var(--sep)",
+} as const;
+
+export function TextInput({
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  autoFocus,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  type?: "text" | "number" | "date" | "email";
+  autoFocus?: boolean;
+  className?: string;
+}) {
+  return (
+    <input
+      type={type}
+      value={value}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={cx(WELL, type === "number" && "tnum", className)}
+      style={wellStyle}
+    />
+  );
+}
+
+export function TextArea({
+  value,
+  onChange,
+  placeholder,
+  rows = 4,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  rows?: number;
+}) {
+  return (
+    <textarea
+      value={value}
+      rows={rows}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={cx(WELL, "resize-y leading-relaxed")}
+      style={wellStyle}
+    />
+  );
+}
+
+export function SelectInput({
+  value,
+  onChange,
+  children,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={WELL} style={wellStyle}>
+      {children}
+    </select>
+  );
+}
+
+/**
+ * A capsule that is either on or off. Used where the answer is a
+ * short closed list — a category, what a reference is for — and a
+ * dropdown would hide the options behind a click.
+ */
+export function ChipToggle({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className="rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+      style={
+        selected
+          ? { background: "var(--accent)", color: "#fff" }
+          : { background: "var(--fill)", color: "var(--label-2)" }
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The drop zone both forms use. It is a button, not a div with a
+ * drop handler bolted on: a client on a phone has nothing to drag,
+ * and the dashed rectangle has to be tappable there too.
+ */
+export function DropZone({
+  onFiles,
+  busy,
+  label,
+  accept = "image/*",
+  className,
+}: {
+  onFiles: (files: File[]) => void;
+  busy?: boolean;
+  label: string;
+  accept?: string;
+  className?: string;
+}) {
+  return (
+    <label
+      className={cx(
+        "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[12px] px-4 py-7 text-center transition-colors",
+        busy && "pointer-events-none opacity-60",
+        className,
+      )}
+      style={{ boxShadow: "inset 0 0 0 1px var(--sep)", background: "var(--fill)" }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const files = Array.from(e.dataTransfer.files ?? []);
+        if (files.length) onFiles(files);
+      }}
+    >
+      <input
+        type="file"
+        multiple
+        accept={accept}
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          if (files.length) onFiles(files);
+          e.target.value = "";
+        }}
+      />
+      <span className="text-[12.5px]" style={{ color: "var(--label-2)" }}>
+        {busy ? "Uploading…" : label}
+      </span>
+    </label>
+  );
+}

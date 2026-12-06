@@ -208,7 +208,7 @@ export function ProductBriefTool({
   );
 }
 
-function BriefEditor({
+export function BriefEditor({
   briefId, onBack, onSubmitted, onDeleted,
 }: {
   briefId: string;
