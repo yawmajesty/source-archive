@@ -28,6 +28,16 @@ import {
   submitReferenceSampleFromPortal,
 } from "./actions";
 import { downloadInvoicePDF } from "@/lib/invoice-pdf";
+import { Overview } from "./screens/Overview";
+import { Approvals } from "./screens/Approvals";
+import {
+  approvalItems,
+  attentionItems,
+  decidedItems,
+  pendingApprovals,
+  upcomingItems,
+  type AttentionItem,
+} from "./shell/attention";
 import { PortalShell, RightRailToggle, useRightRail, RailSection, Segmented } from "./shell/PortalShell";
 import {
   GalleryView, TableView, KanbanView, TimelineView,
@@ -37,9 +47,6 @@ import { CostingInspector, SampleTimeline } from "./shell/CostingInspector";
 import { StageSelector } from "@/app/(app)/products/[id]/StageSelector";
 import {
   LeftRail,
-  RightRailOverview,
-  attentionItems,
-  upcomingItems,
   type PortalRoute,
   MobileTabBar,
   TopbarMenu,
@@ -52,7 +59,7 @@ import { imageUrl as sizedImage } from "@/lib/image-url";
 import { Lightbox } from "@/components/shared/Lightbox";
 import { PricingPanel } from "./shell/Pricing";
 import { TechPackSignOff } from "./shell/TechPackSignOff";
-import { listClientTechPacks, type ClientTechPack } from "./techpack-actions";
+import type { ClientTechPack } from "./techpack-actions";
 import { MAX_UPLOAD_BYTES } from "@/lib/storage";
 import { uploadPortalFile } from "./file-actions";
 import { FileUploadPrompt, type UploadChoice } from "./shell/FileUploadPrompt";
@@ -95,6 +102,7 @@ interface Props {
   isAgency: boolean;
   canChangeStage?: boolean;
   savedInvoices: SavedInvoice[];
+  techpacks: ClientTechPack[];
 }
 
 // ── Stage config (from spec Prompt 3) ────────────────────────
@@ -197,120 +205,6 @@ function PortalGate({ client, agencySettings }: { client: Client; agencySettings
           <p className="text-[13px]" style={{ color: "var(--portal-text-muted)" }}>Questions? Reach out to your account manager.</p>
         </motion.div>
       </div>
-    </div>
-  );
-}
-
-// ── NavBar ───────────────────────────────────────────────────
-function PortalNavBar({ client, tab, setTab, dark, onToggleTheme }: {
-  client: Client; tab: Tab; setTab: (t: Tab) => void; dark: boolean; onToggleTheme: () => void;
-}) {
-  const TABS: { id: Tab; label: string }[] = [
-    { id: "overview",    label: "Overview" },
-    { id: "sampling",    label: "Invoices" },
-    { id: "projects",    label: "Projects" },
-    { id: "files",       label: "Files" },
-    { id: "contracts",   label: "Contracts" },
-    { id: "moodboard",   label: "Moodboard" },
-    { id: "newproduct",  label: "Brief a product" },
-    { id: "references",  label: "References" },
-  ];
-  return (
-    <header className="sticky top-0 z-10" style={{ borderBottom: "1px solid var(--portal-border)", background: "var(--portal-nav-bg)" }}>
-      <div className="flex items-center justify-between px-4 sm:px-8 py-3 sm:py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-white text-[13px] sm:text-[14px] font-bold select-none" style={{ background: "var(--portal-brand)" }}>
-            {client.logo_initial}
-          </div>
-          <div>
-            <p className="text-[14px] sm:text-[15px] font-medium leading-tight" style={{ color: "var(--portal-text-primary)" }}>{client.name}</p>
-            <p className="text-[11px] sm:text-[12px] leading-tight" style={{ color: "var(--portal-text-tertiary)" }}>Client portal</p>
-          </div>
-        </div>
-        <div className="hidden sm:flex items-center gap-2">
-          {/* Desktop tabs */}
-          <nav className="flex items-center gap-1">
-            {TABS.map((t) => (
-              <button key={t.id} onClick={() => setTab(t.id)}
-                className="rounded-full px-4 py-1.5 text-[12px] transition-colors"
-                style={tab === t.id
-                  ? { backgroundColor: "var(--portal-brand)", color: "#FFFFFF" }
-                  : { backgroundColor: "transparent", color: "var(--portal-text-secondary)", border: "0.5px solid var(--portal-border)" }}
-              >{t.label}</button>
-            ))}
-          </nav>
-          {/* Theme toggle */}
-          <button onClick={onToggleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition-colors"
-            style={{ background: "var(--portal-hover)", color: "var(--portal-text-secondary)" }}
-            title={dark ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {dark ? <Sun size={14} /> : <Moon size={14} />}
-          </button>
-        </div>
-      </div>
-      {/* Mobile tabs row */}
-      <div className="sm:hidden flex items-center gap-1 px-4 pb-3 overflow-x-auto">
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className="rounded-full px-4 py-1.5 text-[12px] whitespace-nowrap transition-colors shrink-0"
-            style={tab === t.id
-              ? { backgroundColor: "var(--portal-brand)", color: "#FFFFFF" }
-              : { backgroundColor: "transparent", color: "var(--portal-text-secondary)", border: "0.5px solid var(--portal-border)" }}
-          >{t.label}</button>
-        ))}
-        <button onClick={onToggleTheme}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full ml-auto"
-          style={{ background: "var(--portal-hover)", color: "var(--portal-text-secondary)" }}
-        >
-          {dark ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
-      </div>
-    </header>
-  );
-}
-
-// ── StatsRow ─────────────────────────────────────────────────
-function StatsRow({ projects, files }: { projects: PortalProject[]; files: PortalFile[] }) {
-  const allProducts = projects.flatMap((p) => p.products);
-  const allMilestones = allProducts.flatMap((p) => p.milestones);
-  const now = new Date();
-
-  const activeProjects = projects.filter((p) => p.products.some((prod) => prod.stage !== "shipped")).length;
-  const categories = new Set(allProducts.map((p) => p.category)).size;
-  const samplesInReview = allProducts.filter((p) => p.stage === "sampling").length;
-
-  const nextMs = allMilestones
-    .filter((m) => !m.completed_at && new Date(m.due_date) >= now)
-    .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime())[0];
-
-  const latestUpload = files.length > 0
-    ? Math.floor((now.getTime() - new Date(Math.max(...files.map((f) => new Date(f.uploaded_at).getTime()))).getTime()) / 86400000)
-    : null;
-
-  const cards = [
-    { label: "Active projects",   value: activeProjects,  sub: `Across ${categories} ${categories === 1 ? "category" : "categories"}` },
-    { label: "Samples in review", value: samplesInReview, sub: "Awaiting your approval" },
-    { label: "Next milestone",    value: nextMs ? formatDate(nextMs.due_date) : "—", sub: nextMs ? "Upcoming deadline" : "No upcoming dates" },
-    { label: "Files uploaded",    value: files.length,    sub: latestUpload != null ? (latestUpload === 0 ? "Last upload today" : `Last upload ${latestUpload}d ago`) : "No files yet" },
-  ];
-
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {cards.map((c) => (
-        <div
-          key={c.label}
-          className="sa-glass flex min-w-0 flex-col gap-1.5 rounded-[var(--sa-r-card)] px-4 py-3.5"
-        >
-          <span className="truncate text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">
-            {c.label}
-          </span>
-          <span className="sa-nums truncate text-[22px] leading-none font-semibold text-[var(--sa-text-primary)]">
-            {c.value}
-          </span>
-          <span className="truncate text-[11px] text-[var(--sa-text-tertiary)]">{c.sub}</span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -855,107 +749,6 @@ function ProductDetailView({ product, files, client, agencyLabel, onClose }: {
   );
 }
 
-function ProductCard({ product, onClick }: { product: PortalProduct; onClick: () => void }) {
-  const previewImg = product.images?.[0];
-  return (
-    <button
-      onClick={onClick}
-      className="w-full flex flex-col text-left rounded-xl overflow-hidden hover:shadow-sm transition-all cursor-pointer"
-      style={{ border: "1px solid var(--portal-border)", background: "var(--portal-surface)" }}
-    >
-      <div className="w-full aspect-[4/5] overflow-hidden" style={{ background: "var(--portal-surface-raised)" }}>
-        {previewImg ? (
-          <img loading="lazy" decoding="async" src={sizedImage(previewImg, 600)} alt={product.name} className="h-full w-full object-cover" />
-        ) : (
-          <div className="h-full flex items-center justify-center">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" opacity={0.25}>
-              <rect x="6" y="3" width="20" height="26" rx="2" stroke="currentColor" strokeWidth="1.5"/>
-              <line x1="10" y1="10" x2="22" y2="10" stroke="currentColor" strokeWidth="1.5"/>
-              <line x1="10" y1="15" x2="22" y2="15" stroke="currentColor" strokeWidth="1.5"/>
-              <line x1="10" y1="20" x2="17" y2="20" stroke="currentColor" strokeWidth="1.5"/>
-            </svg>
-          </div>
-        )}
-      </div>
-      <div className="p-3 flex flex-col gap-2">
-        <p className="text-[12px] font-medium truncate" style={{ color: "var(--portal-text-primary)" }}>{product.name}</p>
-        <p className="text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>
-          MOQ {product.moq != null ? product.moq.toLocaleString() : "TBC"} · {product.client_unit_price_usd ? `$${product.client_unit_price_usd.toFixed(2)}/unit` : "Price to come"}
-        </p>
-        <div className="flex items-center justify-between">
-          <StagePill stage={product.stage} />
-          {product.sample_fee_usd != null && (
-            <span className="text-[11px] font-semibold" style={{ color: "var(--portal-text-primary)" }}>
-              ${product.sample_fee_usd.toFixed(2)} sample
-            </span>
-          )}
-        </div>
-      </div>
-    </button>
-  );
-}
-
-function ProductGrid({ projects, files, onSelect }: { projects: PortalProject[]; files: PortalFile[]; onSelect: (p: PortalProduct) => void }) {
-  const all = projects.flatMap((p) => p.products);
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-[13px] font-medium text-[#1D1D1F]">Your products ({all.length})</p>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {all.map((p) => <ProductCard key={p.id} product={p} onClick={() => onSelect(p)} />)}
-      </div>
-    </div>
-  );
-}
-
-// ── UpdatesFeed ──────────────────────────────────────────────
-function UpdatesFeed({ projects }: { projects: PortalProject[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const now = new Date();
-
-  const all = projects
-    .flatMap((proj) =>
-      proj.products.flatMap((prod) =>
-        prod.updates.map((u) => ({ ...u, productName: prod.name }))
-      )
-    )
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-  const shown = expanded ? all : all.slice(0, 4);
-
-  return (
-    <div className="rounded-lg p-5" style={{ background: "var(--portal-surface)", border: "1px solid var(--portal-border)" }}>
-      <p className="text-[13px] font-medium mb-4" style={{ color: "var(--portal-text-primary)" }}>Latest updates</p>
-      {all.length === 0 ? (
-        <p className="text-[12px]" style={{ color: "var(--portal-text-secondary)" }}>No updates yet — your agency will post progress notes here</p>
-      ) : (
-        <>
-          <div className="flex flex-col gap-4">
-            {shown.map((u) => {
-              const isRecent = (now.getTime() - new Date(u.created_at).getTime()) < 48 * 3600000;
-              return (
-                <div key={u.id} className="flex items-start gap-3">
-                  <div className="mt-1.5 h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: isRecent ? "#1D9E75" : "var(--portal-border)" }} />
-                  <div>
-                    <p className="text-[12px] leading-relaxed" style={{ color: "var(--portal-text-primary)" }}>{u.text}</p>
-                    <p className="mt-0.5 text-[11px]" style={{ color: "var(--portal-text-secondary)" }}>{u.productName} · {relativeTime(u.created_at)}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {all.length > 4 && (
-            <button onClick={() => setExpanded(!expanded)} className="mt-4 text-[11px]" style={{ color: "#0066CC" }}>
-              {expanded ? "Show less" : `View all (${all.length})`}
-            </button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 // ── ProjectsTable ────────────────────────────────────────────
 type SortKey = "stage" | "moq" | "sample_due" | "delivery";
 
@@ -1057,25 +850,17 @@ function TechPackFileRow({ pack, superseded }: { pack: ClientTechPack; supersede
 }
 
 function FilesSection({
-  files, clientId, products,
+  files, packs, clientId, products,
 }: {
   files: PortalFile[];
+  /** Loaded by the page, because Approvals and the overview need them too. */
+  packs: ClientTechPack[];
   clientId: string;
   /** Their own products, for tagging artwork and tech packs. */
   products: Array<{ id: string; name: string; collection: string }>;
 }) {
   const clientFiles = files.filter((f) => f.source === "client");
   const agencyFiles = files.filter((f) => f.source === "agency");
-
-  // Tech packs are not portal_files — they live in their own table because
-  // they are versioned and carry signatures. The empty state below has been
-  // promising they would appear here, so they do.
-  const [packs, setPacks] = useState<ClientTechPack[]>([]);
-  useEffect(() => {
-    let live = true;
-    listClientTechPacks(clientId).then((rows) => { if (live) setPacks(rows); });
-    return () => { live = false; };
-  }, [clientId]);
 
   const current = packs.filter((p) => !p.superseded_at);
   const earlier = packs.filter((p) => p.superseded_at);
@@ -1330,18 +1115,22 @@ const STATUS_CFG: Record<string, { label: string; bg: string; fg: string }> = {
 
 
 function SamplingInvoice({
-  projects, client, agencySettings, isAgency, savedInvoices: initialInvoices,
+  projects, client, agencySettings, isAgency, savedInvoices: initialInvoices, initialRound,
 }: {
   projects: PortalProject[];
   client: Client;
   agencySettings: AgencySettings;
   isAgency: boolean;
   savedInvoices: SavedInvoice[];
+  /** Which one to open — set when they arrived by pressing Pay now. */
+  initialRound?: number | null;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [invoices, setInvoices] = useState<SavedInvoice[]>(initialInvoices);
-  const [activeRound, setActiveRound] = useState<number>(initialInvoices.length > 0 ? initialInvoices[0].round : 1);
+  const [activeRound, setActiveRound] = useState<number>(
+    initialRound ?? (initialInvoices.length > 0 ? initialInvoices[0].round : 1),
+  );
 
   async function handleStatusChange(id: string, status: string) {
     setInvoices((prev) => prev.map((inv) => inv.id === id ? { ...inv, status } : inv));
@@ -2049,17 +1838,26 @@ function CollectionBody({ view, projects, onSelect, exportName }: {
 }
 
 // ── Main portal ──────────────────────────────────────────────
-export function PortalClient({ client, locked, projects, contracts, files, agencySettings, isAgency, canChangeStage, savedInvoices }: Props) {
+export function PortalClient({ client, locked, projects, contracts, files, agencySettings, isAgency, canChangeStage, savedInvoices, techpacks }: Props) {
   const [route, setRoute] = useState<PortalRoute>("overview");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [view, setView] = useState<CollectionView>("gallery");
   const [selectedProduct, setSelectedProduct] = useState<PortalProduct | null>(null);
+  const [openInvoiceRound, setOpenInvoiceRound] = useState<number | null>(null);
   const { dark, toggle } = usePortalTheme();
   const [rightOpen, toggleRight] = useRightRail();
 
   usePortalVisitTracker(client.id, route as Tab, !locked && !isAgency);
 
-  const attention = useMemo(() => attentionItems(projects, savedInvoices), [projects, savedInvoices]);
+  const attention = useMemo(
+    () => attentionItems(projects, savedInvoices, techpacks),
+    [projects, savedInvoices, techpacks],
+  );
+  // The sidebar badge counts approvals, not payments — an unpaid invoice
+  // is on the overview's Needs you list but it is not an approval.
+  const approvals = useMemo(() => approvalItems(attention), [attention]);
+  const pending = useMemo(() => pendingApprovals(projects), [projects]);
+  const decided = useMemo(() => decidedItems(projects, techpacks), [projects, techpacks]);
   const upcoming = useMemo(() => upcomingItems(projects), [projects]);
   const activity = useMemo(
     () =>
@@ -2079,7 +1877,30 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
     [projects],
   );
 
+  // Pressing the button on a Needs you or Approvals row should land on
+  // the thing itself, not on the section that contains it. A client who
+  // presses Pay now and arrives at a list of invoices has been given
+  // another decision instead of the one they just made.
+  const actOn = (item: AttentionItem) => {
+    if (item.kind === "invoice") {
+      const invoice = savedInvoices.find((i) => i.id === item.invoiceId);
+      setOpenInvoiceRound(invoice ? invoice.round : null);
+      setSelectedProduct(null);
+      setSelectedProjectId(null);
+      setRoute("sampling");
+      return;
+    }
+    if (item.productId) openProduct(item.productId);
+  };
+
   if (locked) return <PortalGate client={client} agencySettings={agencySettings} />;
+
+  // Only the product view still has a rail. Overview and Approvals carry
+  // their own second column inside the page, where the handoff puts
+  // Updates, Coming up and Dates, so the floating rail would be a third
+  // column holding a copy of the second.
+  const hasRail = Boolean(selectedProduct);
+
 
   const visibleProjects =
     route === "projects" && selectedProjectId
@@ -2109,7 +1930,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
       {/* On a phone the menu takes the logo's place — it's where people
           already look, and unlike the tab bar it can't be hidden by a
           stylesheet mistake. */}
-      <TopbarMenu route={route} setRoute={goTo} attentionCount={attention.length} />
+      <TopbarMenu route={route} setRoute={goTo} attentionCount={approvals.length} />
 
       <div className="flex min-w-0 items-center gap-2.5">
         <div
@@ -2127,7 +1948,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         {ROUTE_TITLE[route]}
       </span>
 
-      {!selectedProduct && (route === "overview" || route === "projects") && (
+      {!selectedProduct && route === "projects" && (
         <div className="ml-2 hidden md:block">
           <Segmented options={COLLECTION_VIEWS} value={view} onChange={setView} />
         </div>
@@ -2149,7 +1970,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
       >
         {dark ? <SunIcon size={15} strokeWidth={1.6} /> : <MoonIcon size={15} strokeWidth={1.6} />}
       </button>
-      <RightRailToggle open={rightOpen} onToggle={toggleRight} />
+      {hasRail && <RightRailToggle open={rightOpen} onToggle={toggleRight} />}
     </>
   );
 
@@ -2201,7 +2022,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         if (r !== "projects") setSelectedProjectId(null);
       }}
       projects={projects}
-      attentionCount={attention.length}
+      attentionCount={approvals.length}
       agencySettings={agencySettings}
       onSelectProject={(id) => { setSelectedProduct(null); setSelectedProjectId(id); }}
       selectedProjectId={selectedProjectId}
@@ -2245,22 +2066,15 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         )}
       </RailSection>
     </>
-  ) : (
-    <RightRailOverview
-      attention={attention}
-      upcoming={upcoming}
-      updates={activity}
-      onOpenProduct={openProduct}
-    />
-  );
+  ) : null;
 
   return (
     <>
       <PortalShell
         topbar={topbar}
         left={left}
-        right={right}
-        rightOpen={rightOpen}
+        right={hasRail ? right : undefined}
+        rightOpen={hasRail && rightOpen}
         tabbar={
           <MobileTabBar
             route={route}
@@ -2269,7 +2083,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
               setSelectedProduct(null);
               if (r !== "projects") setSelectedProjectId(null);
             }}
-            attentionCount={attention.length}
+            attentionCount={approvals.length}
           />
         }
       >
@@ -2289,34 +2103,31 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         )}
 
         {!selectedProduct && route === "overview" && (
-          <div className="flex flex-col gap-5">
-            <StatsRow projects={projects} files={files} />
-            <CollectionBody view={view} projects={projects} onSelect={setSelectedProduct} exportName={client.name} />
-          </div>
+          <Overview
+            projects={projects}
+            invoices={savedInvoices}
+            attention={attention}
+            upcoming={upcoming}
+            updates={activity}
+            agencyName={agencySettings.site_title || "us"}
+            onOpenProduct={setSelectedProduct}
+            onAct={actOn}
+            onOpenCollection={(id) => { setSelectedProjectId(id); setRoute("projects"); }}
+          />
         )}
 
         {!selectedProduct && route === "approvals" && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-[17px] font-semibold tight" style={{ color: "var(--label)" }}>Approvals</h2>
-            {attention.length === 0 ? (
-              <p className="text-[13px]" style={{ color: "var(--label-2)" }}>Nothing is waiting on you right now.</p>
-            ) : (
-              attention.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => item.productId && openProduct(item.productId)}
-                  className="mac-card mac-card-hover p-3.5 text-left"
-                >
-                  <p className="text-[13.5px] font-medium tight" style={{ color: "var(--label)" }}>{item.title}</p>
-                  <p className="mt-0.5 text-[12.5px]" style={{ color: "var(--label-2)" }}>{item.detail}</p>
-                </button>
-              ))
-            )}
-          </div>
+          <Approvals
+            waiting={approvals}
+            pending={pending}
+            decided={decided}
+            onAct={actOn}
+            onRequestChanges={actOn}
+          />
         )}
 
         {!selectedProduct && route === "sampling" && (
-          <SamplingInvoice projects={projects} client={client} agencySettings={agencySettings} isAgency={isAgency} savedInvoices={savedInvoices} />
+          <SamplingInvoice projects={projects} client={client} agencySettings={agencySettings} isAgency={isAgency} savedInvoices={savedInvoices} initialRound={openInvoiceRound} />
         )}
 
         {!selectedProduct && route === "projects" && (
@@ -2336,6 +2147,7 @@ export function PortalClient({ client, locked, projects, contracts, files, agenc
         {!selectedProduct && route === "files" && (
           <FilesSection
             files={files}
+            packs={techpacks}
             clientId={client.id}
             products={projects.flatMap((pr) =>
               pr.products.map((pd) => ({ id: pd.id, name: pd.name, collection: pr.name })),

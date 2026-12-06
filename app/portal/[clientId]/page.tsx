@@ -21,6 +21,7 @@ import {
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { PortalClient } from "./PortalClient";
+import { listClientTechPacks } from "./techpack-actions";
 import type { Contract, PortalFile, AgencySettings, SavedInvoice } from "@/lib/data";
 import type { CompositionTier, Stage } from "@/lib/mock-data";
 
@@ -115,7 +116,7 @@ export default async function PortalPage({ params }: Props) {
   ]);
 
   if (!client.portal_enabled) {
-    return <PortalClient client={client} locked={true} projects={[]} contracts={contracts} files={files} agencySettings={agencySettings} isAgency={isAgency} canChangeStage={false} savedInvoices={savedInvoices} />;
+    return <PortalClient client={client} locked={true} projects={[]} contracts={contracts} files={files} agencySettings={agencySettings} isAgency={isAgency} canChangeStage={false} savedInvoices={savedInvoices} techpacks={[]} />;
   }
 
   const portalProjects: PortalProject[] = await Promise.all(
@@ -183,6 +184,13 @@ export default async function PortalPage({ params }: Props) {
     })
   );
 
+  // Tech packs are not products and not portal_files — they are
+  // versioned and signed, so they live in their own table. Loaded here
+  // rather than in the Files tab because three screens need them now:
+  // Approvals counts the ones awaiting a signature, the overview's
+  // Needs you lists them, and Files still shows every version.
+  const techpacks = await listClientTechPacks(client.id);
+
   return (
     <PortalClient
       client={client}
@@ -194,6 +202,7 @@ export default async function PortalPage({ params }: Props) {
       isAgency={isAgency}
       canChangeStage={canChangeStage}
       savedInvoices={savedInvoices}
+      techpacks={techpacks}
     />
   );
 }
