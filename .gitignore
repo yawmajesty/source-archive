@@ -24,3 +24,6 @@ out/
 .env.production.local
 # maps old user ids to new ones during the cutover; useless afterwards, and not worth committing
 .clerk-cutover-map.json
+
+# Written by scripts/backfill-payment-labels.ts --apply, so a relabel can be undone.
+scripts/.backfill-payment-labels.json

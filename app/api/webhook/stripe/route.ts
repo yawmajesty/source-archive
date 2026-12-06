@@ -6,6 +6,8 @@ import { getAgencyServiceSupabase } from "@/lib/supabase-agency";
 import { randomBytes } from "crypto";
 import { notifyPortalUpdate } from "@/lib/email/portal-notify";
 import { notifyPaymentReceived } from "@/lib/email/payment-notify";
+import { paymentDescription } from "@/lib/payment-label";
+import { attachInvoiceToCost } from "@/lib/invoice-attach";
 import { revalidatePath } from "next/cache";
 
 // The webhook is called by Stripe with no Clerk auth, so RLS would block
@@ -74,7 +76,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
   // Idempotency: if we've already marked this invoice paid we're done.
   const { data: existing } = await supabase
     .from("sampling_invoices")
-    .select("id, status, paid_at, client_id, title")
+    .select("id, status, paid_at, client_id, title, round, invoice_kind")
     .eq("id", invoiceId)
     .single();
   if (!existing) return;
@@ -165,7 +167,16 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
       product_id: null,
       source_ref: sourceRef,
       category: session.metadata?.invoice_kind === "production" ? "production" : "sampling",
-      description: `Stripe payment · invoice ${invoiceId}`,
+      // Named the way a person would name it. This used to be the raw
+      // invoice UUID, which made the cost tracker unreadable: you could
+      // see that money arrived and not what it bought.
+      description: paymentDescription({
+        clientName: paidClientRow?.name,
+        invoiceId,
+        title: (existing as { title?: string | null }).title ?? null,
+        round: (existing as { round?: number | null }).round ?? null,
+        kind: (existing as { invoice_kind?: string | null }).invoice_kind ?? null,
+      }),
       amount: amountUsd,
       currency: "USD",
       fx_rate: fxRate,
@@ -184,6 +195,19 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
     if (costError) {
       console.error("[stripe webhook] could not record the payment as a cost:", costError.message);
       throw new Error(`Payment recorded but not reconciled: ${costError.message}`);
+    }
+
+    // A copy of what was paid for, filed with the payment. Deliberately
+    // not fatal and deliberately after the insert: the money has landed
+    // either way, and a cost entry without its paperwork is still a
+    // correct cost entry. A failure here is logged and can be backfilled.
+    const attached = await attachInvoiceToCost(supabase, {
+      agencyId,
+      costId,
+      invoiceId,
+    });
+    if (!attached.ok) {
+      console.error("[stripe webhook] invoice not attached to", costId, "-", attached.error);
     }
   }
 

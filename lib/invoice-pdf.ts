@@ -200,6 +200,16 @@ export async function imageToDataUrl(url: string): Promise<string | null> {
     });
     if (!res.ok) return null;
     const blob = await res.blob();
+
+    // The server has no FileReader. It does the same job in two lines, and
+    // the PDF builder now runs in both places — the Stripe webhook attaches
+    // a copy of the invoice to the payment it records.
+    if (typeof FileReader === "undefined") {
+      const bytes = Buffer.from(await blob.arrayBuffer());
+      const type = blob.type || "image/jpeg";
+      return `data:${type};base64,${bytes.toString("base64")}`;
+    }
+
     return await new Promise<string | null>((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve((reader.result as string) ?? null);
@@ -230,6 +240,11 @@ export const CONTENT_W = PAGE_W - MARGIN * 2;
 export async function imageDimensions(
   dataUrl: string,
 ): Promise<{ width: number; height: number } | null> {
+  // No Image on the server. Returning null is not a degradation here:
+  // fitWithin falls back to the box, and every line-item image is already
+  // fetched as a square 300x300 crop, so the box IS the right shape.
+  if (typeof Image === "undefined") return null;
+
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
@@ -268,7 +283,15 @@ export function detectImageFormat(dataUrl: string): "JPEG" | "PNG" | "WEBP" {
   return "JPEG";
 }
 
-export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, agencySettings: AgencySettings, exp?: ExportCurrency): Promise<void> {
+/**
+ * The invoice as a jsPDF document, plus the filename it should carry.
+ *
+ * Split out from downloadInvoicePDF so the same document can be built on
+ * the server: the Stripe webhook attaches a copy to the cost entry it
+ * writes, which is what makes a payment in the cost tracker traceable to
+ * the invoice it paid.
+ */
+export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, agencySettings: AgencySettings, exp?: ExportCurrency): Promise<{ doc: { output: (type: string) => unknown }; filename: string }> {
   // pdf: true so a symbol the built-in font cannot draw falls back to the
   // currency code rather than printing a hollow box on an invoice.
   const m = (usd: number) => exportMoney(usd, exp, { pdf: true });
@@ -676,7 +699,14 @@ export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, 
   const suffix = isConverted(exp) && exp ? `-${exp.currency}` : "";
   const filename = `${safeClient}-${baseName}${suffix}.pdf`;
 
-  const blob: Blob = doc.output("blob");
+  return { doc, filename };
+}
+
+/** The browser half: build it, then hand it to the user as a download. */
+export async function downloadInvoicePDF(invoice: SavedInvoice, client: Client, agencySettings: AgencySettings, exp?: ExportCurrency): Promise<void> {
+  const { doc, filename } = await buildInvoicePDF(invoice, client, agencySettings, exp);
+
+  const blob = doc.output("blob") as Blob;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
