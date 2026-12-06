@@ -175,7 +175,7 @@ export function ClientBriefPanel({
               Lands in their portal against this product
             </span>
           </div>
-          {error && <p className="mt-1.5 text-[11.5px] text-red-500">{error}</p>}
+          {error && <p className="mt-1.5 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
           {notice && <p className="mt-1.5 text-[11.5px] text-[var(--sa-success)]">{notice}</p>}
         </div>
       )}

@@ -74,7 +74,7 @@ function ProductImageUpload({ imageUrl, onUpload }: {
         {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
         <span>{uploading ? "Uploading… / 上传中…" : "Add photo · 添加图片"}</span>
       </button>
-      {uploadError && <p className="mt-1 text-[11px] text-red-500">{uploadError}</p>}
+      {uploadError && <p className="mt-1 text-[11px] text-[var(--sa-warning)]">{uploadError}</p>}
     </div>
   );
 }
@@ -95,7 +95,7 @@ function ProductCard({ row, index, onChange, onRemove, canRemove }: {
           Product {index + 1} &nbsp;·&nbsp; 产品 {index + 1}
         </span>
         {canRemove && (
-          <button type="button" onClick={onRemove} className="p-1 rounded text-[#AEAEB2] hover:text-red-500 transition-colors">
+          <button type="button" onClick={onRemove} className="p-1 rounded text-[#AEAEB2] hover:text-[var(--sa-warning)] transition-colors">
             <Trash2 size={13} />
           </button>
         )}
@@ -317,8 +317,8 @@ export function FactoryPortalClient({ rfq, invite, factoryName, existingSubmissi
         {!isClosed && submitted && (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
             className="rounded-2xl bg-white border border-[#E5E5EA] p-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 mx-auto mb-4">
-              <CheckCircle size={28} strokeWidth={1.5} className="text-emerald-500" />
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sa-success-bg)] mx-auto mb-4">
+              <CheckCircle size={28} strokeWidth={1.5} className="text-[var(--sa-success)]" />
             </div>
             <h2 className="text-[20px] font-semibold text-[#1D1D1F]">Quote submitted · 报价已提交</h2>
             <p className="mt-2 text-[13px] text-[#6E6E73] leading-relaxed">
@@ -334,18 +334,18 @@ export function FactoryPortalClient({ rfq, invite, factoryName, existingSubmissi
 
         {/* Existing banner */}
         {!isClosed && !submitted && existingSubmission && !showForm && (
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 mb-4 flex items-center justify-between">
+          <div className="rounded-2xl bg-[var(--sa-success-bg)] border border-[var(--sa-success)]/40 p-4 mb-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <CheckCircle size={17} className="text-emerald-600 shrink-0" />
+              <CheckCircle size={17} className="text-[var(--sa-success)] shrink-0" />
               <div>
-                <p className="text-[13px] font-semibold text-emerald-900">Quote submitted · 已提交报价</p>
-                <p className="text-[11px] text-emerald-700">
+                <p className="text-[13px] font-semibold text-[var(--sa-success)]">Quote submitted · 已提交报价</p>
+                <p className="text-[11px] text-[var(--sa-success)]">
                   {new Date(existingSubmission.submitted_at).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" })}
                 </p>
               </div>
             </div>
             <button onClick={() => setShowForm(true)}
-              className="text-[12px] font-medium text-emerald-800 border border-emerald-300 rounded-lg px-3 py-1.5 hover:bg-emerald-100 transition-colors">
+              className="text-[12px] font-medium text-[var(--sa-success)] border border-[var(--sa-success)]/40 rounded-lg px-3 py-1.5 hover:bg-[var(--sa-success-bg)] transition-colors">
               Update · 修改
             </button>
           </div>
@@ -393,9 +393,9 @@ export function FactoryPortalClient({ rfq, invite, factoryName, existingSubmissi
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-4 py-3">
-                <AlertCircle size={14} className="text-red-500 shrink-0" />
-                <p className="text-[13px] text-red-700">{error}</p>
+              <div className="flex items-center gap-2 rounded-xl bg-[var(--sa-warning-bg)] border border-[var(--sa-warning)]/40 px-4 py-3">
+                <AlertCircle size={14} className="text-[var(--sa-warning)] shrink-0" />
+                <p className="text-[13px] text-[var(--sa-warning)]">{error}</p>
               </div>
             )}
 

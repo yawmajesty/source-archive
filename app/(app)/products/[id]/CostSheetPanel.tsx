@@ -118,7 +118,7 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
           className="mt-3 rounded-md bg-[var(--sa-accent)] px-3 py-1.5 text-[12.5px] font-medium text-white disabled:opacity-50">
           {busy ? "Creating…" : "Start a cost sheet"}
         </button>
-        {error && <p className="mt-2 text-[11.5px] text-red-500">{error}</p>}
+        {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
       </div>
     );
   }
@@ -140,8 +140,8 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
         </label>
       </div>
 
-      {notice && <p className="mb-2 text-[11.5px] text-emerald-600">{notice}</p>}
-      {error && <p className="mb-2 text-[11.5px] text-red-500">{error}</p>}
+      {notice && <p className="mb-2 text-[11.5px] text-[var(--sa-success)]">{notice}</p>}
+      {error && <p className="mb-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
       {SECTIONS.map((section) => {
         const rows = lines.filter((l) => l.section === section.id);
@@ -191,7 +191,7 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
                           <BookmarkPlus size={13} />
                         </button>
                       )}
-                      <button onClick={() => removeLine(l)} className="text-[var(--sa-text-tertiary)] hover:text-red-500">
+                      <button onClick={() => removeLine(l)} className="text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]">
                         <Trash2 size={13} />
                       </button>
                     </div>
@@ -256,7 +256,7 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
             <Row label={`Retail at ${sheet.target_margin_pct}% margin`} value={money(totals.suggestedRetail, sheet.currency)} />
           )}
           {totals.incomplete > 0 && (
-            <p className="mt-2 text-[11.5px] text-amber-600">
+            <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">
               {totals.incomplete} line{totals.incomplete === 1 ? "" : "s"} still missing a price or consumption — this total is low.
             </p>
           )}
@@ -283,7 +283,7 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
               className="flex items-center gap-1.5 rounded-md bg-[var(--sa-accent)] px-3 py-1.5 text-[12.5px] font-medium text-white">
               {copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
             </button>
-            <button onClick={revoke} className="text-[11.5px] text-[var(--sa-text-tertiary)] hover:text-red-500">Revoke</button>
+            <button onClick={revoke} className="text-[11.5px] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]">Revoke</button>
           </div>
         )}
         <p className="mt-1.5 text-[11.5px] text-[var(--sa-text-tertiary)]">

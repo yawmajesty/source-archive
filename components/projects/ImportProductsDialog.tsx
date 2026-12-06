@@ -171,7 +171,7 @@ export function ImportProductsDialog({
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
           {done ? (
             <div className="py-8 text-center">
-              <Check size={28} className="mx-auto mb-2 text-emerald-600" />
+              <Check size={28} className="mx-auto mb-2 text-[var(--sa-success)]" />
               <p className="text-[14px] font-medium text-[var(--sa-text-primary)]">
                 {done.created > 0 && `${done.created} style${done.created === 1 ? "" : "s"} added`}
                 {done.created > 0 && done.updated > 0 && ", "}
@@ -230,7 +230,7 @@ export function ImportProductsDialog({
               )}
 
               {headerRow < 0 ? (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-[12px] text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+                <div className="rounded-lg border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] px-4 py-3 text-[12px] text-[var(--sa-warning)]">
                   No column headings were recognised on this sheet. Check it has a row naming the columns — Style name,
                   MOQ, Fabric and so on — or pick a different sheet.
                 </div>
@@ -309,7 +309,7 @@ export function ImportProductsDialog({
                   </div>
 
                   {!hasName && (
-                    <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+                    <div className="flex items-start gap-2 rounded-lg border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] px-3 py-2 text-[12px] text-[var(--sa-warning)]">
                       <AlertTriangle size={13} className="mt-0.5 shrink-0" />
                       <span>No column is set to <strong>Style name</strong>. Pick one above — it is the only thing a style cannot be imported without.</span>
                     </div>
@@ -333,7 +333,7 @@ export function ImportProductsDialog({
                 </>
               )}
 
-              {error && <p className="text-[12px] text-red-600">{error}</p>}
+              {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
             </div>
           )}
         </div>

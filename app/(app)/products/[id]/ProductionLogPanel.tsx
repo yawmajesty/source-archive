@@ -85,7 +85,7 @@ export function ProductionLogPanel({ productId, entries, canRelease }: {
         )}
       </div>
 
-      {error && <p className="mb-2 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mb-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
       <div className="flex flex-col gap-3">
         {grouped.map((day) => (
@@ -121,7 +121,7 @@ export function ProductionLogPanel({ productId, entries, canRelease }: {
                       ) : null}
                       <div className="flex-1" />
                       {e.visible_to_client ? (
-                        <span className="flex items-center gap-1 text-[10.5px] text-emerald-600">
+                        <span className="flex items-center gap-1 text-[10.5px] text-[var(--sa-success)]">
                           <Eye size={11} /> Client can see this
                         </span>
                       ) : (
@@ -132,7 +132,7 @@ export function ProductionLogPanel({ productId, entries, canRelease }: {
                     </div>
                     <p className="mt-1 text-[12.5px] text-[var(--sa-text-primary)]">{e.summary}</p>
                     {e.blocked_reason && (
-                      <p className="mt-1 flex items-center gap-1 text-[11.5px] text-amber-600">
+                      <p className="mt-1 flex items-center gap-1 text-[11.5px] text-[var(--sa-warning)]">
                         <AlertTriangle size={11} /> {e.blocked_reason}
                       </p>
                     )}

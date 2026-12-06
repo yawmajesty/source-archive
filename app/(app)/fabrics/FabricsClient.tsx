@@ -277,7 +277,7 @@ export function FabricsClient({ fabrics, canPublish }: { fabrics: Fabric[]; canP
         </div>
       )}
 
-      {error && <p className="text-[12px] text-red-500">{error}</p>}
+      {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
 
       {draft && (
         <div className="rounded-xl border border-[var(--sa-border)] p-4">
@@ -639,7 +639,7 @@ export function FabricsClient({ fabrics, canPublish }: { fabrics: Fabric[]; canP
                       <button
                         onClick={() => detach(u.product_id)}
                         aria-label={`Remove from ${u.product_name}`}
-                        className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
+                        className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--sa-warning)]"
                       >
                         <X size={11} className="text-[var(--sa-text-tertiary)]" />
                       </button>

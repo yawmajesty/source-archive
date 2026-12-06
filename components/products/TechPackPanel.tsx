@@ -218,11 +218,11 @@ export function TechPackPanel({
               )}
             </>
           )}
-          {error && <p className="mt-2 text-[11.5px] text-red-500">{error}</p>}
+          {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
         </div>
       )}
 
-      {!needsTechpack && error && <p className="px-4 pb-3 text-[11.5px] text-red-500">{error}</p>}
+      {!needsTechpack && error && <p className="px-4 pb-3 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
     </section>
   );
 }

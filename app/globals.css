@@ -134,6 +134,7 @@
   --sa-accent-light: rgba(36,96,207,0.10);
   --sa-success: #1B7F45;                 /* good */
   --sa-success-bg: #E3F3E9;              /* goodbg */
+  --sa-warning-bg: #FBE7E2;              /* warnbg — the pale of the one red */
   --sa-warning: #DC2F12;                 /* warn — no amber */
   --sa-danger: #DC2F12;                  /* warn */
   --sa-chip: #E9E9ED;                    /* chip */
@@ -208,6 +209,7 @@
   --sa-accent-light: rgba(76,141,246,0.16);
   --sa-success: #6FCF97;                 /* good */
   --sa-success-bg: #1F3A2B;              /* goodbg */
+  --sa-warning-bg: #3E2520;              /* warnbg — the pale of the one red */
   --sa-warning: #FF7A5C;                 /* warn — no amber */
   --sa-danger: #FF7A5C;                  /* warn */
   --sa-chip: #3D3D42;                    /* chip */

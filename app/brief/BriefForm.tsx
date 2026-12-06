@@ -121,7 +121,7 @@ function FileUploadZone({ urls, onChange, label }: {
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); removeUrl(url); }}
-                className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-white border border-[#D1D1D6] text-[#6E6E73] hover:text-red-500 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm"
+                className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-white border border-[#D1D1D6] text-[#6E6E73] hover:text-[var(--sa-warning)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm"
               >
                 <X size={10} />
               </button>
@@ -162,7 +162,7 @@ function ProductForm({ product, onChange, onRemove, index }: {
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onRemove(); }}
-            className="p-1.5 rounded-lg text-[#AEAEB2] hover:text-red-500 hover:bg-red-50 transition-colors"
+            className="p-1.5 rounded-lg text-[#AEAEB2] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-colors"
           >
             <Trash2 size={14} />
           </button>
@@ -367,8 +367,8 @@ export function BriefForm({
     return (
       <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center px-6" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" }}>
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-6 text-center max-w-sm">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
-            <CheckCircle size={32} strokeWidth={1.5} className="text-emerald-500" />
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--sa-success-bg)]">
+            <CheckCircle size={32} strokeWidth={1.5} className="text-[var(--sa-success)]" />
           </div>
           <div>
             <h2 className="text-[24px] font-semibold text-[#1D1D1F]">Brief received</h2>

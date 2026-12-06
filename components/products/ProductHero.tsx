@@ -243,7 +243,7 @@ export function ProductHero({
                   <X size={12} /> Cancel
                 </button>
               </div>
-              {error && <p className="text-[11.5px] text-red-600">{error}</p>}
+              {error && <p className="text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
             </div>
           ) : description?.trim() ? (
             <p className="whitespace-pre-line text-[13px] leading-relaxed text-[var(--sa-text-secondary)]">

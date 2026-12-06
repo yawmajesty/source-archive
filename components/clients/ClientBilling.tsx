@@ -119,7 +119,7 @@ export function ClientBilling({ clientId, clientName }: { clientId: string; clie
               </label>
             ))}
 
-            {error && <p className="text-[11.5px] text-red-600">{error}</p>}
+            {error && <p className="text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
             <div className="flex items-center gap-2">
               <button

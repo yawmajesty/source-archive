@@ -75,7 +75,7 @@ export function OnboardingForm({ landOnPricing = false }: { landOnPricing?: bool
         </p>
       </div>
 
-      {error && <p className="text-[12px] text-red-500">{error}</p>}
+      {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
 
       <button
         type="submit"

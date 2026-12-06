@@ -54,7 +54,7 @@ function CopyLink({ url }: { url: string }) {
       }}
       className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors"
     >
-      {copied ? <Check size={12} className="text-green-500" /> : <Copy size={12} />}
+      {copied ? <Check size={12} className="text-[var(--sa-success)]" /> : <Copy size={12} />}
       {copied ? "Copied!" : "Copy invite link"}
     </button>
   );
@@ -121,7 +121,7 @@ function AssetUpload({
           <button
             type="button"
             onClick={() => onChange("")}
-            className="flex items-center gap-1 text-[10px] text-[var(--sa-text-tertiary)] hover:text-red-500 transition-colors"
+            className="flex items-center gap-1 text-[10px] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] transition-colors"
           >
             <Trash2 size={9} /> Remove
           </button>
@@ -167,7 +167,7 @@ function AssetUpload({
           )}
         </div>
       </div>
-      {err && <p className="mt-1 text-[11px] text-red-500">{err}</p>}
+      {err && <p className="mt-1 text-[11px] text-[var(--sa-warning)]">{err}</p>}
     </div>
   );
 }
@@ -292,8 +292,8 @@ function BrandSettings({ initial }: { initial: AgencySettings }) {
         </div>
 
         {saveError && (
-          <div className="px-4 py-3 bg-red-50 dark:bg-red-500/10">
-            <p className="text-[11px] text-red-600 dark:text-red-400">Couldn&apos;t save: {saveError}</p>
+          <div className="px-4 py-3 bg-[var(--sa-warning-bg)]">
+            <p className="text-[11px] text-[var(--sa-warning)]">Couldn&apos;t save: {saveError}</p>
           </div>
         )}
 

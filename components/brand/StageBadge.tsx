@@ -1,31 +1,46 @@
 import { stageLabel, type Stage } from "@/lib/brand-catalog";
 import { cn } from "@/lib/utils";
 
-// Colour rules tuned so the pipeline reads at a glance:
-// early stages muted, mid-stage warm, production/QC action colours,
-// shipped/delivered fully "done" green.
-const STAGE_STYLES: Record<Stage, string> = {
-  concept:                 "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  design:                  "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  tech_pack:               "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
-  sampling:                "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  approved_for_production: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  in_production:           "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
-  quality_check:           "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
-  shipped:                 "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
-  delivered:               "bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300",
+/**
+ * A stage, as a chip.
+ *
+ * Under the redesign handoff colour says one of three things: blue is
+ * where you are, green is done, red is a problem. A stage is none of
+ * those — it is a position in a line — and the old rules painted
+ * sampling and quality check amber, which made two perfectly ordinary
+ * steps look like faults.
+ *
+ * So the chip is neutral and carries a dot tinted along the same cool
+ * ramp as the dashboard's stage bar. The order still reads at a
+ * glance, it matches the bar on the dashboard, and the word is there
+ * for anyone the colour does not reach.
+ */
+const STAGE_TINT: Record<Stage, string> = {
+  concept:                 "#C2CCDC",
+  design:                  "#AEBED9",
+  tech_pack:               "#99AFD6",
+  sampling:                "#84A0D3",
+  approved_for_production: "#6F91D1",
+  in_production:           "#4F7CCE",
+  quality_check:           "#2460CF",
+  shipped:                 "#1E55A8",
+  delivered:               "#1B7F45",
 };
 
 export function StageBadge({ stage, size = "sm" }: { stage: Stage; size?: "sm" | "xs" }) {
-  const dims = size === "xs" ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]";
+  const dims = size === "xs" ? "gap-1 px-1.5 py-0.5 text-[9px]" : "gap-1.5 px-2 py-0.5 text-[10px]";
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full font-medium leading-none whitespace-nowrap",
+        "inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium leading-none whitespace-nowrap text-[var(--sa-text-secondary)]",
         dims,
-        STAGE_STYLES[stage] ?? "bg-gray-100 text-gray-700",
       )}
     >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 shrink-0 rounded-full"
+        style={{ background: STAGE_TINT[stage] ?? "var(--sa-text-tertiary)" }}
+      />
       {stageLabel(stage)}
     </span>
   );

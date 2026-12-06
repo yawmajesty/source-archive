@@ -97,7 +97,7 @@ export function PublicPriceTool() {
         </div>
 
         {storageBlocked && (
-          <p className="mt-3 rounded-lg bg-amber-50 p-3 text-[12.5px] leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          <p className="mt-3 rounded-lg bg-[var(--sa-warning-bg)] p-3 text-[12.5px] leading-relaxed text-[var(--sa-warning)]">
             This browser is blocking site storage, so your work can&apos;t be carried through
             sign-up. Create your account first at{" "}
             <a href="/sign-up" className="underline">sign-up</a>, then price the style inside it —

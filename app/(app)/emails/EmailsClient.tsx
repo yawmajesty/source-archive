@@ -104,13 +104,13 @@ export function EmailsClient({
 
       <div className="flex-1 overflow-y-auto">
         {!configured && (
-          <div className="m-6 flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
-            <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="m-6 flex gap-2.5 rounded-xl border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] p-4">
+            <TriangleAlert size={16} className="mt-0.5 shrink-0 text-[var(--sa-warning)]" />
             <div>
-              <p className="text-[13px] font-medium text-amber-900 dark:text-amber-200">
+              <p className="text-[13px] font-medium text-[var(--sa-warning)]">
                 Email isn&apos;t switched on yet
               </p>
-              <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-amber-800 dark:text-amber-300">
+              <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-[var(--sa-warning)]">
                 The automations are running and every message is being recorded below — they just
                 aren&apos;t leaving the building. Add a sending key and a from-address and everything
                 from that moment on goes out for real. Nothing already listed is sent
@@ -145,7 +145,7 @@ export function EmailsClient({
               {saved ? "Saved" : "Save"}
             </button>
           </div>
-          {error && <p className="mt-1.5 text-[12px] text-red-500">{error}</p>}
+          {error && <p className="mt-1.5 text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
 
         {missingEmail.length > 0 && (
@@ -253,7 +253,7 @@ export function EmailsClient({
             </div>
 
             {open.error && (
-              <p className="border-b border-[var(--sa-border)] bg-amber-50 px-4 py-2 text-[12px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+              <p className="border-b border-[var(--sa-border)] bg-[var(--sa-warning-bg)] px-4 py-2 text-[12px] text-[var(--sa-warning)]">
                 {open.error}
               </p>
             )}

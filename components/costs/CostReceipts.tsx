@@ -174,7 +174,7 @@ export function CostReceipts({ costId }: { costId: string }) {
                     onClick={() => drop(receipt)}
                     disabled={removing === receipt.path}
                     title="Remove this file"
-                    className="shrink-0 rounded p-1 text-[var(--sa-text-tertiary)] transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-500/10"
+                    className="shrink-0 rounded p-1 text-[var(--sa-text-tertiary)] transition-colors hover:bg-[var(--sa-warning-bg)] hover:text-[var(--sa-warning)] disabled:opacity-50"
                   >
                     {removing === receipt.path ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                   </button>
@@ -265,7 +265,7 @@ export function StagedReceipts({
               <button
                 onClick={() => onChange(files.filter((_, j) => j !== i))}
                 title="Remove"
-                className="shrink-0 rounded p-0.5 text-[var(--sa-text-tertiary)] hover:text-red-500"
+                className="shrink-0 rounded p-0.5 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
               >
                 <X size={11} />
               </button>

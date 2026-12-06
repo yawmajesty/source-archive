@@ -80,7 +80,7 @@ export function BriefReviewer({
           </button>
         </div>
 
-        {error && <p className="px-5 py-2 text-[12.5px] text-red-500">{error}</p>}
+        {error && <p className="px-5 py-2 text-[12.5px] text-[var(--sa-warning)]">{error}</p>}
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {!data ? (
@@ -211,7 +211,7 @@ export function BriefReviewer({
               </button>
               <button
                 onClick={() => setMode("declined")}
-                className="flex items-center gap-1.5 rounded-md border border-[var(--sa-border)] px-3.5 py-2 text-[13px] text-[var(--sa-text-secondary)] hover:border-red-300 hover:text-red-500"
+                className="flex items-center gap-1.5 rounded-md border border-[var(--sa-border)] px-3.5 py-2 text-[13px] text-[var(--sa-text-secondary)] hover:border-[var(--sa-warning)]/40 hover:text-[var(--sa-warning)]"
               >
                 <Ban size={13} /> Turn it down
               </button>

@@ -79,10 +79,10 @@ export function ClientHome({
       )}
 
       {/* ── Where this client stands ── */}
-      <section className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)]">
+      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
         <div className="flex items-center gap-2 border-b border-[var(--sa-border)] px-4 py-3">
           <LayoutGrid size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
-          <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">
+          <h3 className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
             {clientName ? `${clientName} at a glance` : "At a glance"}
           </h3>
         </div>
@@ -95,8 +95,8 @@ export function ClientHome({
             { label: "Photos", value: String(photos.length) },
           ].map((stat) => (
             <div key={stat.label} className="bg-[var(--sa-window)] px-4 py-3">
-              <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{stat.label}</p>
-              <p className="tnum mt-0.5 text-[18px] font-semibold text-[var(--sa-text-primary)]">{stat.value}</p>
+              <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">{stat.label}</p>
+              <p className="sa-nums mt-0.5 text-[18px] font-semibold text-[var(--sa-text-primary)]">{stat.value}</p>
             </div>
           ))}
         </div>
@@ -111,11 +111,11 @@ export function ClientHome({
                 { label: "Spent", value: formatUsd(money.costUsd), hint: "recorded against them" },
               ].map((stat) => (
                 <div key={stat.label} className="bg-[var(--sa-window)] px-4 py-3">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{stat.label}</p>
+                  <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">{stat.label}</p>
                   <p className={cn(
-                    "tnum mt-0.5 text-[15px] font-semibold",
-                    stat.tone === "good" ? "text-emerald-600"
-                      : stat.tone === "warn" ? "text-amber-700 dark:text-amber-400"
+                    "sa-nums mt-0.5 text-[15px] font-semibold",
+                    stat.tone === "good" ? "text-[var(--sa-success)]"
+                      : stat.tone === "warn" ? "text-[var(--sa-warning)]"
                       : "text-[var(--sa-text-primary)]",
                   )}>
                     {stat.value}
@@ -127,7 +127,7 @@ export function ClientHome({
             <p className="border-t border-[var(--sa-border)] px-4 py-2.5 text-[11px] text-[var(--sa-text-tertiary)]">
               Every figure is in US dollars.
               {money.draftUsd > 0 && (
-                <> A further <span className="tnum font-medium text-[var(--sa-text-secondary)]">{formatUsd(money.draftUsd)}</span>
+                <> A further <span className="sa-nums font-medium text-[var(--sa-text-secondary)]">{formatUsd(money.draftUsd)}</span>
                 {" "}is sitting in {money.counts.draft} draft quote{money.counts.draft === 1 ? "" : "s"}, not yet sent.</>
               )}
             </p>
@@ -140,11 +140,11 @@ export function ClientHome({
       <ClientFiles clientId={clientId} />
 
       {/* ── Tech packs across every collection ── */}
-      <section className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)]">
+      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
         <div className="flex items-center gap-2 border-b border-[var(--sa-border)] px-4 py-3">
           <Ruler size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
-          <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">Tech packs</h3>
-          <span className="tnum shrink-0 text-[11.5px] text-[var(--sa-text-tertiary)]">{(techpacks ?? []).length}</span>
+          <h3 className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">Tech packs</h3>
+          <span className="sa-nums shrink-0 text-[12px] text-[var(--sa-text-tertiary)]">{(techpacks ?? []).length}</span>
         </div>
 
         {(techpacks ?? []).length === 0 ? (
@@ -172,9 +172,9 @@ export function ClientHome({
                   </div>
                   <span className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium leading-none",
-                    tp.supersededAt ? "bg-[var(--sa-hover)] text-[var(--sa-text-tertiary)]"
-                      : signed ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
-                      : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+                    tp.supersededAt ? "bg-[var(--sa-chip)] text-[var(--sa-text-tertiary)]"
+                      : signed ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
+                      : "bg-[var(--sa-selected)] text-[var(--sa-selected-text)]",
                   )}>
                     {state}
                   </span>
@@ -196,10 +196,10 @@ export function ClientHome({
       </section>
 
       {/* ── What they first asked for ── */}
-      <section className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)]">
+      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
         <div className="flex items-center gap-2 border-b border-[var(--sa-border)] px-4 py-3">
           <Inbox size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
-          <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">
+          <h3 className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
             The original enquiry
           </h3>
           {origin && (
@@ -234,12 +234,12 @@ export function ClientHome({
 
             {origin.products.length > 0 && (
               <div className="mb-3 border-t border-[var(--sa-border)] pt-3">
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)]">
+                <p className="mb-2 text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">
                   What they asked for ({origin.products.length})
                 </p>
                 <div className="flex flex-col gap-2">
                   {origin.products.map((p, i) => (
-                    <div key={i} className="rounded-lg bg-[var(--sa-bg)] px-3 py-2">
+                    <div key={i} className="rounded-[var(--sa-r-panel)] bg-[var(--sa-bg)] px-3 py-2">
                       <p className="text-[12.5px] font-medium text-[var(--sa-text-primary)]">
                         {p.name || "Unnamed"}
                         {p.category && <span className="font-normal text-[var(--sa-text-tertiary)]"> · {p.category}</span>}
@@ -260,7 +260,7 @@ export function ClientHome({
 
             {(origin.message || origin.sustainability || origin.moodboardLinks) && (
               <div className="mb-3 border-t border-[var(--sa-border)] pt-3">
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)]">
+                <p className="mb-1.5 text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">
                   In their words
                 </p>
                 {origin.message && (
@@ -279,7 +279,7 @@ export function ClientHome({
 
             {origin.files.length > 0 && (
               <div className="border-t border-[var(--sa-border)] pt-3">
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)]">
+                <p className="mb-2 text-[10px] font-semibold tracking-[0.08em] text-[var(--sa-text-tertiary)] uppercase">
                   What they sent ({origin.files.length})
                 </p>
                 {briefImages.length > 0 && (
@@ -288,7 +288,7 @@ export function ClientHome({
                       <a key={url} href={url} target="_blank" rel="noreferrer" className="block">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img loading="lazy" decoding="async" src={sizedImage(url, 64)} alt=""
-                          className="h-16 w-16 rounded-md border border-[var(--sa-border)] object-cover hover:opacity-90" />
+                          className="h-16 w-16 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] object-cover hover:opacity-90" />
                       </a>
                     ))}
                   </div>
@@ -306,11 +306,11 @@ export function ClientHome({
       </section>
 
       {/* ── Everything photographed since ── */}
-      <section className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)]">
+      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
         <div className="flex items-center gap-2 border-b border-[var(--sa-border)] px-4 py-3">
           <ImageIcon size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
-          <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">Photos</h3>
-          <span className="tnum shrink-0 text-[11.5px] text-[var(--sa-text-tertiary)]">{photos.length}</span>
+          <h3 className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">Photos</h3>
+          <span className="sa-nums shrink-0 text-[12px] text-[var(--sa-text-tertiary)]">{photos.length}</span>
         </div>
 
         {photos.length === 0 ? (
@@ -321,7 +321,7 @@ export function ClientHome({
               {shown.map((photo, i) => (
                 <button key={`${photo.productId}-${photo.url}`} type="button" onClick={() => setViewing(i)}
                   title={photo.productName}
-                  className="group relative aspect-square cursor-zoom-in overflow-hidden rounded-lg border border-[var(--sa-border)]">
+                  className="group relative aspect-square cursor-zoom-in overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img loading="lazy" decoding="async" src={sizedImage(photo.url, 160)} alt={photo.productName}
                     className="h-full w-full object-cover" />

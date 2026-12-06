@@ -213,7 +213,7 @@ export function CrmClient({ clients }: { clients: ClientCrmSummary[] }) {
           {(error || notice) && (
             <p
               className={`border-b border-[var(--sa-border)] px-6 py-2 text-[12.5px] ${
-                error ? "text-red-500" : "text-[var(--sa-success)]"
+                error ? "text-[var(--sa-warning)]" : "text-[var(--sa-success)]"
               }`}
             >
               {error ?? notice}
@@ -287,7 +287,7 @@ export function CrmClient({ clients }: { clients: ClientCrmSummary[] }) {
                               setTimeline((prev) => prev.filter((x) => x.id !== t.id));
                               startTransition(async () => { await deleteTouchpoint(id); });
                             }}
-                            className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
+                            className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--sa-warning)]"
                           >
                             <Trash2 size={12} className="text-[var(--sa-text-tertiary)]" />
                           </button>
@@ -482,7 +482,7 @@ function Contacts({
                   setContacts(contacts.filter((x) => x.id !== c.id));
                   await deleteContact(c.id);
                 }}
-                className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
+                className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--sa-warning)]"
               >
                 <Trash2 size={11} className="text-[var(--sa-text-tertiary)]" />
               </button>

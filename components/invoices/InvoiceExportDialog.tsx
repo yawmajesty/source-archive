@@ -189,7 +189,7 @@ export function InvoiceExportDialog({
                     {lookingUp && <Loader2 size={13} className="shrink-0 animate-spin text-[var(--sa-text-tertiary)]" />}
                   </div>
                   {rateProblem ? (
-                    <p className="mt-1 text-[11px] leading-snug text-amber-700 dark:text-amber-400">{rateProblem}</p>
+                    <p className="mt-1 text-[11px] leading-snug text-[var(--sa-warning)]">{rateProblem}</p>
                   ) : (
                     <p className="mt-1 text-[11px] leading-snug text-[var(--sa-text-tertiary)]">
                       {source === "live"

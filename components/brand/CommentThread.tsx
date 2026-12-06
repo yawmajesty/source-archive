@@ -104,7 +104,7 @@ export function CommentThread({
                 {isMine && (
                   <button
                     onClick={() => handleDelete(c)}
-                    className="opacity-0 group-hover:opacity-100 text-[var(--sa-text-tertiary)] hover:text-red-500 shrink-0"
+                    className="opacity-0 group-hover:opacity-100 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] shrink-0"
                     title="Delete"
                   >
                     <Trash2 size={12} />
@@ -137,7 +137,7 @@ export function CommentThread({
               <Send size={11} /> Post
             </button>
           </div>
-          {error && <p className="mt-1.5 text-[11px] text-red-500">{error}</p>}
+          {error && <p className="mt-1.5 text-[11px] text-[var(--sa-warning)]">{error}</p>}
           <p className="mt-1 text-[10px] text-[var(--sa-text-tertiary)]">⌘/Ctrl + Enter to post</p>
         </form>
       ) : (

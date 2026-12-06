@@ -1,14 +1,17 @@
 import { sampleStatusLabel, type SampleStatus } from "@/lib/brand-sampling";
 import { cn } from "@/lib/utils";
 
+// A sample's status is a real status, so it does take the three
+// colours: in flight is blue, settled is green, and only a sample sent
+// back to be redone is the one red.
 const STYLES: Record<SampleStatus, string> = {
-  requested:       "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  in_progress:     "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
-  shipped:         "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
-  received:        "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  under_review:    "bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300",
-  approved:        "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  rejected_revise: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300",
+  requested:       "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
+  in_progress:     "bg-[var(--sa-selected)] text-[var(--sa-selected-text)]",
+  shipped:         "bg-[var(--sa-selected)] text-[var(--sa-selected-text)]",
+  received:        "bg-[var(--sa-selected)] text-[var(--sa-selected-text)]",
+  under_review:    "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
+  approved:        "bg-[var(--sa-success-bg)] text-[var(--sa-success)]",
+  rejected_revise: "bg-[var(--sa-warning)] text-white dark:text-[#1C1C1E]",
 };
 
 export function SampleStatusBadge({ status, size = "sm" }: { status: SampleStatus; size?: "sm" | "xs" }) {

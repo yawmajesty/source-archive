@@ -140,7 +140,7 @@ function FileUploadList({
                 <div className="flex items-center gap-1.5 rounded-xl border border-[#D1D1D6] bg-white pl-2.5 pr-1.5 py-1.5 text-[11px] max-w-[180px]">
                   <span className="text-[14px] shrink-0">{isPdf(url) ? "📄" : "🔗"}</span>
                   <span className="truncate text-[#3A3A3C] flex-1">{shortName(url)}</span>
-                  <button type="button" onClick={() => remove(i)} className="text-[#AEAEB2] hover:text-red-500 shrink-0">
+                  <button type="button" onClick={() => remove(i)} className="text-[#AEAEB2] hover:text-[var(--sa-warning)] shrink-0">
                     <X size={11} />
                   </button>
                 </div>
@@ -171,7 +171,7 @@ function FileUploadList({
         <input ref={fileRef} type="file" accept="image/*,.pdf" multiple className="hidden" onChange={handleFiles} />
       </div>
       {uploadError && (
-        <p className="mt-2 text-[12px] text-red-500">Upload failed: {uploadError}</p>
+        <p className="mt-2 text-[12px] text-[var(--sa-warning)]">Upload failed: {uploadError}</p>
       )}
 
       {/* URL input */}
@@ -376,7 +376,7 @@ export function TechpackForm() {
       <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center px-4">
         <div className="bg-white rounded-3xl shadow-sm border border-[#E5E5EA] px-10 py-14 max-w-md w-full text-center">
           <div className="flex justify-center mb-5">
-            <CheckCircle size={48} className="text-emerald-500" strokeWidth={1.5} />
+            <CheckCircle size={48} className="text-[var(--sa-success)]" strokeWidth={1.5} />
           </div>
           <h1 className="text-[22px] font-semibold text-[#1D1D1F] mb-2">Tech pack request received.</h1>
           <p className="text-[14px] text-[#6E6E73] leading-relaxed">
@@ -750,7 +750,7 @@ export function TechpackForm() {
 
             {/* Error */}
             {error && (
-              <p className="mt-4 rounded-xl bg-red-50 border border-red-100 px-4 py-2.5 text-[13px] text-red-600">{error}</p>
+              <p className="mt-4 rounded-xl bg-[var(--sa-warning-bg)] border border-[var(--sa-warning)]/40 px-4 py-2.5 text-[13px] text-[var(--sa-warning)]">{error}</p>
             )}
 
             {/* Navigation */}

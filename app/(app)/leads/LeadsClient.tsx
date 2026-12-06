@@ -16,11 +16,11 @@ import { imageUrl as sizedImage } from "@/lib/image-url";
 interface Props { leads: Lead[] }
 
 const STATUS_CFG: Record<string, { label: string; cls: string; dot: string }> = {
-  new:           { label: "New",           cls: "bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400" , dot: "bg-blue-500" },
-  contacted:     { label: "Contacted",     cls: "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400" , dot: "bg-amber-500" },
+  new:           { label: "New",           cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" , dot: "bg-[var(--sa-accent)]" },
+  contacted:     { label: "Contacted",     cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" , dot: "bg-[var(--sa-warning)]" },
   qualified:     { label: "Qualified",     cls: "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" , dot: "bg-purple-500" },
-  proposal_sent: { label: "Proposal sent", cls: "bg-orange-50 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400" , dot: "bg-orange-500" },
-  converted:     { label: "Converted",     cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400" , dot: "bg-emerald-500" },
+  proposal_sent: { label: "Proposal sent", cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" , dot: "bg-[var(--sa-warning)]" },
+  converted:     { label: "Converted",     cls: "bg-[var(--sa-success-bg)] text-[var(--sa-success)]" , dot: "bg-[var(--sa-success)]" },
   lost:          { label: "Lost",          cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" , dot: "bg-gray-400" },
 };
 
@@ -42,7 +42,7 @@ function CopyLink({ label, path }: { label: string; path: string }) {
         className={cn(
           "flex items-center gap-1 px-2.5 py-1.5 border-l border-[var(--sa-border)] font-medium transition-colors whitespace-nowrap",
           copied
-            ? "text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-500/10"
+            ? "text-[var(--sa-success)] bg-[var(--sa-success-bg)]"
             : "text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]"
         )}
       >
@@ -250,7 +250,7 @@ function LeadDetail({ lead: initial, onClose, onDelete }: { lead: Lead; onClose:
           <button
             onClick={handleDelete}
             disabled={deleting}
-            className="p-1.5 rounded-lg text-[var(--sa-text-tertiary)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-lg text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-colors disabled:opacity-40"
             title="Delete lead"
           >
             <Trash2 size={14} />
@@ -443,7 +443,7 @@ function LeadDetail({ lead: initial, onClose, onDelete }: { lead: Lead; onClose:
             The brand first, then a page per product with its references. For sending to the team or a
             factory.
           </p>
-          {pdfError && <p className="mt-1 text-[11px] text-red-500">{pdfError}</p>}
+          {pdfError && <p className="mt-1 text-[11px] text-[var(--sa-warning)]">{pdfError}</p>}
         </div>
 
         {!isConverted && (
@@ -548,12 +548,12 @@ function LeadDetail({ lead: initial, onClose, onDelete }: { lead: Lead; onClose:
           {isConverted && convertedClientId ? (
             <a
               href={`/clients/${convertedClientId}`}
-              className="flex items-center justify-center gap-2 w-full rounded-xl py-3 text-[13px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
+              className="flex items-center justify-center gap-2 w-full rounded-xl py-3 text-[13px] font-semibold bg-[var(--sa-success-bg)] text-[var(--sa-success)] hover:bg-[var(--sa-success-bg)] transition-colors"
             >
               <Check size={14} /> View client profile <ArrowRight size={14} />
             </a>
           ) : isConverted ? (
-            <div className="flex items-center justify-center gap-2 w-full rounded-xl py-3 text-[13px] font-semibold bg-emerald-50 text-emerald-700">
+            <div className="flex items-center justify-center gap-2 w-full rounded-xl py-3 text-[13px] font-semibold bg-[var(--sa-success-bg)] text-[var(--sa-success)]">
               <Check size={14} /> Already converted to client
             </div>
           ) : (

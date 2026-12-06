@@ -111,26 +111,26 @@ function VerbIcon({ verb }: { verb: ActivityVerb }) {
     case "collection.created":
     case "collection.updated":
     case "collection.deleted":
-      return <span className={`${cls} bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400`}><Layers {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-selected)] text-[var(--sa-accent)]`}><Layers {...iconProps} /></span>;
     case "product.created":
     case "product.updated":
     case "product.deleted":
-      return <span className={`${cls} bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400`}><Package {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-success-bg)] text-[var(--sa-success)]`}><Package {...iconProps} /></span>;
     case "product.stage_changed":
       return <span className={`${cls} bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400`}><ArrowRight {...iconProps} /></span>;
     case "product.costing_updated":
-      return <span className={`${cls} bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400`}><Coins {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]`}><Coins {...iconProps} /></span>;
     case "sample.round_created":
     case "sample.round_updated":
     case "sample.status_changed":
       return <span className={`${cls} bg-pink-100 text-pink-600 dark:bg-pink-500/15 dark:text-pink-400`}><Camera {...iconProps} /></span>;
     case "sample.comment_added":
     case "comment.added":
-      return <span className={`${cls} bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400`}><MessageSquare {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-selected)] text-[var(--sa-accent)]`}><MessageSquare {...iconProps} /></span>;
     case "milestone.created":
     case "milestone.done":
     case "milestone.deleted":
-      return <span className={`${cls} bg-orange-100 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400`}><Flag {...iconProps} /></span>;
+      return <span className={`${cls} bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]`}><Flag {...iconProps} /></span>;
     case "supplier.created":
     case "supplier.updated":
       return <span className={`${cls} bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-400`}><Store {...iconProps} /></span>;

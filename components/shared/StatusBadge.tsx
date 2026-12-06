@@ -1,17 +1,37 @@
 import { cn } from "@/lib/utils";
+import { stageTint } from "@/lib/stage-tints";
 import type { Stage } from "@/lib/mock-data";
 
-const STAGE_CONFIG: Record<Stage, { label: string; className: string }> = {
-  brief:      { label: "Concept",    className: "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400" },
-  pattern:    { label: "Pattern",    className: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-400" },
-  sourcing:   { label: "Sourcing",   className: "bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400" },
-  sampling:   { label: "Sampling",   className: "bg-amber-50 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400" },
-  review:     { label: "Review",     className: "bg-pink-50 text-pink-700 dark:bg-pink-500/20 dark:text-pink-400" },
-  approved:   { label: "Approved",   className: "bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-400" },
-  revision:   { label: "Revision",   className: "bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400" },
-  production: { label: "Production", className: "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" },
-  qc:         { label: "QC",         className: "bg-orange-50 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400" },
-  shipped:    { label: "Shipped",    className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400" },
+/**
+ * A stage, as a chip.
+ *
+ * These used to be nine different hues — pink for review, purple for
+ * production, amber for sampling. Under the redesign handoff colour
+ * means one of three things and nothing else: blue is where you are,
+ * green is done, red is a problem. A stage is none of those; it is a
+ * position in a line, and painting sampling amber made a perfectly
+ * normal step look like a fault.
+ *
+ * So the chip itself is neutral and carries a dot tinted along the same
+ * cool ramp the dashboard's stage bar uses. The position still reads at
+ * a glance, it matches the bar on the dashboard, and the word is always
+ * there for anyone the colour does not reach.
+ *
+ * The ramp itself lives in lib/stage-tints.ts — it was copied into four
+ * files and they had already drifted.
+ */
+
+const STAGE_LABELS: Record<Stage, string> = {
+  brief: "Concept",
+  pattern: "Pattern",
+  sourcing: "Sourcing",
+  sampling: "Sampling",
+  review: "Review",
+  approved: "Approved",
+  revision: "Revision",
+  production: "Production",
+  qc: "QC",
+  shipped: "Shipped",
 };
 
 interface Props {
@@ -20,37 +40,46 @@ interface Props {
 }
 
 export function StatusBadge({ stage, className }: Props) {
-  const config = STAGE_CONFIG[stage] ?? {
-    label: String(stage),
-    className: "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400",
-  };
+  const label = STAGE_LABELS[stage] ?? String(stage);
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-none tracking-wide",
-        config.className,
-        className
+        "inline-flex items-center gap-1.5 rounded-full bg-[var(--sa-chip)] px-2 py-0.5",
+        "text-[11px] leading-none font-medium whitespace-nowrap text-[var(--sa-text-secondary)]",
+        className,
       )}
     >
-      {config.label}
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 shrink-0 rounded-full"
+        style={{ background: stageTint(stage) }}
+      />
+      {label}
     </span>
   );
 }
 
+/**
+ * A sample's status.
+ *
+ * This one is a status, so it does take the three colours: in the post
+ * is simply in progress, approved is green, and rejected is the one
+ * red. Nothing here is amber.
+ */
 export function SampleStatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    sent:       "bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400",
-    in_transit: "bg-amber-50 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400",
-    received:   "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400",
-    approved:   "bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-400",
-    rejected:   "bg-red-50 text-red-600 dark:bg-red-500/20 dark:text-red-400",
+    sent: "bg-[var(--sa-selected)] text-[var(--sa-selected-text)]",
+    in_transit: "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
+    received: "bg-[var(--sa-selected)] text-[var(--sa-selected-text)]",
+    approved: "bg-[var(--sa-success-bg)] text-[var(--sa-success)]",
+    rejected: "bg-[var(--sa-warning)] text-white dark:text-[#1C1C1E]",
   };
   const label = status.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-none",
-        map[status] ?? "bg-gray-100 text-gray-600"
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap",
+        map[status] ?? "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
       )}
     >
       {label}

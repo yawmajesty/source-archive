@@ -57,7 +57,7 @@ export function EnquireForm() {
       <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center px-4">
         <div className="bg-white rounded-3xl shadow-sm border border-[#E5E5EA] px-10 py-14 max-w-md w-full text-center">
           <div className="flex justify-center mb-5">
-            <CheckCircle size={48} className="text-emerald-500" strokeWidth={1.5} />
+            <CheckCircle size={48} className="text-[var(--sa-success)]" strokeWidth={1.5} />
           </div>
           <h1 className="text-[22px] font-semibold text-[#1D1D1F] mb-2">Thanks, we'll be in touch.</h1>
           <p className="text-[14px] text-[#6E6E73] leading-relaxed">

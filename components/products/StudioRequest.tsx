@@ -220,7 +220,7 @@ export function StudioRequest({ productId }: { productId: string }) {
           </div>
         )}
 
-        {error && <p className="mt-2 text-[11.5px] text-red-500">{error}</p>}
+        {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
         <Link
           href="/techpacks"
@@ -290,7 +290,7 @@ export function StudioRequest({ productId }: { productId: string }) {
         {rush ? "Marked urgent — it goes to the top of their list" : "Mark it urgent"}
       </button>
 
-      {error && <p className="mt-1.5 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mt-1.5 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
       <button
         onClick={send}

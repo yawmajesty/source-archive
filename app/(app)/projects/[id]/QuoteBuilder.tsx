@@ -720,7 +720,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                                 <button
                                   onClick={() => togglePack(p.id)}
                                   title="Take the tech pack off this style"
-                                  className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-red-500"
+                                  className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
                                 >
                                   <X size={12} />
                                 </button>
@@ -906,7 +906,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                           />
                         </div>
                       )}
-                      <button onClick={() => removeService(line.id)} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-red-500">
+                      <button onClick={() => removeService(line.id)} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]">
                         <Trash2 size={12} />
                       </button>
                     </div>
@@ -999,7 +999,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
 
             {/* Footer */}
             {builderError && (
-              <p className="px-5 pt-3 text-[11.5px] text-red-600">{builderError}</p>
+              <p className="px-5 pt-3 text-[11.5px] text-[var(--sa-warning)]">{builderError}</p>
             )}
             <div className="flex items-center justify-between px-5 py-3 bg-[var(--sa-bg)]">
               <div>
@@ -1086,7 +1086,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                         </span>
                       )}
                       {isDeposit && (
-                        <span className="rounded-full bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300 leading-none">
+                        <span className="rounded-full bg-[var(--sa-warning-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--sa-warning)] leading-none">
                           Deposit ({deposit.toFixed(deposit % 1 === 0 ? 0 : 2)}%)
                         </span>
                       )}
@@ -1136,7 +1136,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                       {inv.status === "sent" && (
                         <button
                           onClick={() => handleMarkPaid(inv.id, dueNow)}
-                          className="flex items-center gap-1 rounded-lg border border-emerald-500 px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors"
+                          className="flex items-center gap-1 rounded-lg border border-[var(--sa-success)]/40 px-2.5 py-1 text-[11px] font-medium text-[var(--sa-success)] hover:bg-[var(--sa-success-bg)] transition-colors"
                           title="Mark this invoice as paid manually (bank transfer, cash, etc.)"
                         >
                           <CheckCircle2 size={11} /> Mark paid
@@ -1157,12 +1157,12 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                         </span>
                       )}
                       {inv.status === "paid" && !isDeposit && (
-                        <span className="flex items-center gap-1 text-[11px] text-emerald-600">
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--sa-success)]">
                           <CheckCircle2 size={11} /> Paid
                         </span>
                       )}
                       {inv.status !== "draft" && inv.status !== "sent" && inv.status !== "paid" && (
-                        <span className="flex items-center gap-1 text-[11px] text-emerald-600">
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--sa-success)]">
                           <CheckCircle2 size={11} /> Visible to client
                         </span>
                       )}
@@ -1176,7 +1176,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                       <InvoiceExportButton onClick={() => setExportingId(inv.id)} />
                       <button
                         onClick={() => handleDelete(inv.id, inv.round)}
-                        className="rounded p-1.5 text-[var(--sa-text-tertiary)] hover:text-red-500 hover:bg-red-50 transition-colors"
+                        className="rounded p-1.5 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-colors"
                         title="Delete"
                       >
                         <Trash2 size={12} />
@@ -1236,7 +1236,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                               )}
                               <button
                                 onClick={() => removeEditLine(i)}
-                                className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-red-500"
+                                className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
                                 title="Remove this line"
                               >
                                 <Trash2 size={12} />
@@ -1274,7 +1274,7 @@ export function QuoteBuilder({ project, client, products: allProducts, savedInvo
                       </div>
 
                       {editError && (
-                        <p className="px-5 pb-2 text-[11.5px] text-red-600">{editError}</p>
+                        <p className="px-5 pb-2 text-[11.5px] text-[var(--sa-warning)]">{editError}</p>
                       )}
 
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sa-border)] bg-[var(--sa-bg)] px-5 py-3">

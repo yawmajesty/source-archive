@@ -99,7 +99,7 @@ export function NoteImagePicker({
                 type="button"
                 onClick={() => onChange(images.filter((u) => u !== url))}
                 title="Remove"
-                className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity hover:bg-red-500 group-hover:opacity-100"
+                className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity hover:bg-[var(--sa-warning)] group-hover:opacity-100"
               >
                 <X size={10} />
               </button>
@@ -126,7 +126,7 @@ export function NoteImagePicker({
         <ImagePlus size={11} />
         {uploading ? "Uploading…" : full ? `${MAX_NOTE_IMAGES} is the limit` : "Attach a screenshot"}
       </button>
-      {error && <p className="text-[11px] text-red-600">{error}</p>}
+      {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
     </div>
   );
 }

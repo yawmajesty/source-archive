@@ -149,7 +149,7 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
       {(error || notice) && (
         <p
           className={`border-b border-[var(--sa-border)] px-6 py-2 text-[12.5px] ${
-            error ? "text-red-500" : "text-[var(--sa-success)]"
+            error ? "text-[var(--sa-warning)]" : "text-[var(--sa-success)]"
           }`}
         >
           {error ?? notice}

@@ -15,6 +15,7 @@ import { ProductRow } from "@/components/shared/ProductRow";
 import { StageTrack } from "@/components/shared/StageTrack";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn } from "@/lib/utils";
+import { stageTint } from "@/lib/stage-tints";
 import { RfqSheetDialog } from "@/components/projects/RfqSheetDialog";
 import { ImportProductsDialog } from "@/components/projects/ImportProductsDialog";
 import { PRODUCT_CATEGORY_GROUPS } from "@/lib/product-categories";
@@ -44,18 +45,6 @@ type ViewMode = "dashboard" | "list" | "table" | "quotes";
 const STAGE_ORDER: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
 const STAGES: Stage[] = STAGE_ORDER;
 
-const STAGE_COLORS: Record<Stage, string> = {
-  brief:      "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
-  pattern:    "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
-  sourcing:   "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  sampling:   "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  review:     "bg-pink-50 text-pink-700 dark:bg-pink-950 dark:text-pink-300",
-  approved:   "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  revision:   "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
-  production: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  qc:         "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300",
-  shipped:    "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
-};
 
 function fmt(v: number | null | undefined, prefix = "$") {
   if (v == null) return "—";
@@ -210,7 +199,7 @@ function AddProductModal({ projectId, factories, onClose }: {
             </div>
           </div>
 
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
 
         <div className="flex justify-end gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
@@ -478,12 +467,12 @@ function CollectionTable({
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", STAGE_COLORS[p.stage])}>
+                        <span className={cn("inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium whitespace-nowrap capitalize text-[var(--sa-text-secondary)]", "gap-1.5", "px-2 py-0.5 text-[10px] font-medium capitalize")}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stageTint(p.stage) }} />
                           {p.stage}
                         </span>
                         {p.production_excluded_at && (
                           <span
-                            className="inline-block h-1.5 w-1.5 rounded-full bg-red-500"
+                            className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--sa-warning)]"
                             title={`Excluded from P&L${p.production_excluded_reason ? ` · ${p.production_excluded_reason}` : ""}`}
                             aria-label="Excluded from P&L"
                           />
@@ -547,12 +536,12 @@ function CollectionTable({
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", STAGE_COLORS[p.stage])}>
+                        <span className={cn("inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium whitespace-nowrap capitalize text-[var(--sa-text-secondary)]", "gap-1.5", "px-2 py-0.5 text-[10px] font-medium capitalize")}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stageTint(p.stage) }} />
                           {p.stage}
                         </span>
                         {p.production_excluded_at && (
                           <span
-                            className="inline-block h-1.5 w-1.5 rounded-full bg-red-500"
+                            className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--sa-warning)]"
                             title={`Excluded from P&L${p.production_excluded_reason ? ` · ${p.production_excluded_reason}` : ""}`}
                             aria-label="Excluded from P&L"
                           />
@@ -623,12 +612,12 @@ function CollectionTable({
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", STAGE_COLORS[p.stage])}>
+                        <span className={cn("inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium whitespace-nowrap capitalize text-[var(--sa-text-secondary)]", "gap-1.5", "px-2 py-0.5 text-[10px] font-medium capitalize")}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stageTint(p.stage) }} />
                           {p.stage}
                         </span>
                         {p.production_excluded_at && (
                           <span
-                            className="inline-block h-1.5 w-1.5 rounded-full bg-red-500"
+                            className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--sa-warning)]"
                             title={`Excluded from P&L${p.production_excluded_reason ? ` · ${p.production_excluded_reason}` : ""}`}
                             aria-label="Excluded from P&L"
                           />
@@ -814,7 +803,7 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
                   className="rounded px-1.5 py-0.5 text-[12px] font-medium outline-none min-w-0 w-40"
                   style={{ border: "1px solid var(--sa-accent)", background: "var(--sa-bg)", color: "var(--sa-text-primary)" }}
                 />
-                <button onClick={commitRename} className="flex items-center justify-center rounded p-0.5 text-green-600 hover:bg-green-50 transition-colors">
+                <button onClick={commitRename} className="flex items-center justify-center rounded p-0.5 text-[var(--sa-success)] hover:bg-[var(--sa-success-bg)] transition-colors">
                   <Check size={12} />
                 </button>
                 <button onClick={() => setEditingName(false)} className="flex items-center justify-center rounded p-0.5 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-bg)] transition-colors">
@@ -897,7 +886,7 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
               <span className="hidden sm:inline">Add</span>
             </button>
             <button onClick={handleDelete} title="Delete collection"
-              className="flex items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-red-50 text-[var(--sa-text-tertiary)] hover:text-red-600"
+              className="flex items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-[var(--sa-warning-bg)] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
             >
               <Trash2 size={13} />
             </button>

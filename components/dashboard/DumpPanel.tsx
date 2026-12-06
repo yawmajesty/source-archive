@@ -181,7 +181,7 @@ export function DumpPanel({ autoListen = false }: { autoListen?: boolean } = {})
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors",
                   listening
-                    ? "border-red-400 bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                    ? "border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]"
                     : "border-[var(--sa-border)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]",
                 )}
               >
@@ -208,7 +208,7 @@ export function DumpPanel({ autoListen = false }: { autoListen?: boolean } = {})
           </div>
         </div>
 
-        {error && <p className="mt-2.5 text-[12px] text-red-600">{error}</p>}
+        {error && <p className="mt-2.5 text-[12px] text-[var(--sa-warning)]">{error}</p>}
 
         {/* ── What it understood ── */}
         {actions && actions.length > 0 && (
@@ -243,7 +243,7 @@ export function DumpPanel({ autoListen = false }: { autoListen?: boolean } = {})
                           {a.targetLabel && <span className="truncate">{a.targetLabel}</span>}
                         </p>
                         {a.warning && (
-                          <p className="mt-1 flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
+                          <p className="mt-1 flex items-start gap-1 text-[11px] text-[var(--sa-warning)]">
                             <AlertTriangle size={11} className="mt-0.5 shrink-0" /> {a.warning}
                           </p>
                         )}
@@ -343,9 +343,9 @@ export function DumpPanel({ autoListen = false }: { autoListen?: boolean } = {})
             {results.map((r) => (
               <p key={r.id} className={cn(
                 "flex items-start gap-1.5 text-[11.5px]",
-                r.ok ? "text-[var(--sa-text-secondary)]" : "text-red-600",
+                r.ok ? "text-[var(--sa-text-secondary)]" : "text-[var(--sa-warning)]",
               )}>
-                {r.ok ? <Check size={11} className="mt-0.5 shrink-0 text-emerald-600" /> : <X size={11} className="mt-0.5 shrink-0" />}
+                {r.ok ? <Check size={11} className="mt-0.5 shrink-0 text-[var(--sa-success)]" /> : <X size={11} className="mt-0.5 shrink-0" />}
                 {r.message}
               </p>
             ))}

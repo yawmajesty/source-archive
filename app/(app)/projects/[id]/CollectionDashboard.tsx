@@ -3,23 +3,12 @@
 import { useRouter } from "next/navigation";
 import { Package, TrendingUp, TrendingDown, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { stageTint } from "@/lib/stage-tints";
 import type { Product, Stage, PriceTier } from "@/lib/mock-data";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 
 const STAGE_ORDER: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
 
-const STAGE_COLORS: Record<Stage, string> = {
-  brief:      "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
-  pattern:    "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
-  sourcing:   "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  sampling:   "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  review:     "bg-pink-50 text-pink-700 dark:bg-pink-950 dark:text-pink-300",
-  approved:   "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  revision:   "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
-  production: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  qc:         "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300",
-  shipped:    "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
-};
 
 // If volume tiers exist, use the middle tier (median by MOQ);
 // otherwise fall back to the single client_unit_price_usd / quoted_cost_usd.
@@ -206,8 +195,8 @@ export function CollectionDashboard({ products, onOpenProduct }: Props) {
             {marginPct != null && (
               <div className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-2 text-[12px] font-medium",
-                inProfit ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                         : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                inProfit ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
+                         : "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]"
               )}>
                 {inProfit ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 <span>{inProfit ? "In profit" : "Below target"} · {Math.abs(marginPct).toFixed(1)}% margin</span>
@@ -217,8 +206,8 @@ export function CollectionDashboard({ products, onOpenProduct }: Props) {
             {!hasRevenue && hasSpread && spreadPct != null && (
               <div className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-2 text-[12px] font-medium",
-                spreadAboveTarget ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                  : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                spreadAboveTarget ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
+                                  : "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]"
               )}>
                 {spreadAboveTarget ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 <span>
@@ -253,8 +242,8 @@ export function CollectionDashboard({ products, onOpenProduct }: Props) {
             {sampleMarginPct != null && samplingItems.length > 0 && (
               <div className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-2 text-[12px] font-medium",
-                sampleProfitable ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                 : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                sampleProfitable ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
+                                 : "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]"
               )}>
                 {sampleProfitable ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 <span>{sampleProfitable ? "Sampling profitable" : "Sampling at a loss"} · {Math.abs(sampleMarginPct).toFixed(1)}% margin</span>
@@ -272,7 +261,7 @@ export function CollectionDashboard({ products, onOpenProduct }: Props) {
             <div className="flex flex-wrap gap-2">
               {activeStages.map(([stage, count]) => (
                 <div key={stage} className="flex items-center gap-2 rounded-full border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-1">
-                  <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", STAGE_COLORS[stage])}>
+                  <span className={cn("inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium whitespace-nowrap capitalize text-[var(--sa-text-secondary)]", "gap-1.5", "px-2 py-0.5 text-[10px] font-medium capitalize")}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stageTint(stage) }} />
                     {stage}
                   </span>
                   <span className="text-[12px] font-semibold text-[var(--sa-text-primary)]">{count}</span>
@@ -314,7 +303,7 @@ function StatTile({ label, value, hint, icon }: { label: string; value: string; 
         {icon}<span>{label}</span>
       </div>
       <p className="mt-1.5 text-[18px] font-semibold text-[var(--sa-text-primary)] font-mono">{value}</p>
-      {hint && <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">{hint}</p>}
+      {hint && <p className="mt-0.5 text-[10px] text-[var(--sa-warning)]">{hint}</p>}
     </div>
   );
 }
@@ -358,12 +347,12 @@ function ProductTile({ product, onClick }: { product: Product; onClick: () => vo
         )}
         <div className="flex items-center justify-between gap-1">
           <span className="inline-flex items-center gap-1">
-            <span className={cn("inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize", STAGE_COLORS[product.stage])}>
+            <span className={cn("inline-flex items-center rounded-full bg-[var(--sa-chip)] font-medium whitespace-nowrap capitalize text-[var(--sa-text-secondary)]", "gap-1", "px-1.5 py-0.5 text-[9px] font-medium capitalize")}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stageTint(product.stage) }} />
               {product.stage}
             </span>
             {product.production_excluded_at && (
               <span
-                className="inline-block h-1.5 w-1.5 rounded-full bg-red-500"
+                className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--sa-warning)]"
                 title={`Excluded from P&L${product.production_excluded_reason ? ` · ${product.production_excluded_reason}` : ""}`}
                 aria-label="Excluded from P&L"
               />

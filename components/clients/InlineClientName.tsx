@@ -85,7 +85,7 @@ export function InlineClientName({
           className="shrink-0 text-[var(--sa-text-tertiary)] opacity-0 transition-opacity group-hover/n:opacity-100 focus-visible:opacity-100"
         />
       </button>
-      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
     </>
   );
 }

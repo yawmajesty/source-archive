@@ -3,27 +3,17 @@
 import { Package, Shirt, Home, Sofa, FlameKindling } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { stageTint } from "@/lib/stage-tints";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import type { Product, Factory, Stage } from "@/lib/mock-data";
 
-const STAGE_DOT_COLORS: Record<Stage, string> = {
-  brief: "bg-gray-400",
-  pattern: "bg-indigo-500",
-  sourcing: "bg-blue-500",
-  sampling: "bg-amber-500",
-  review: "bg-pink-500",
-  approved: "bg-green-600",
-  revision: "bg-rose-500",
-  production: "bg-purple-600",
-  qc: "bg-orange-500",
-  shipped: "bg-emerald-600",
-};
 
 function StageDot({ stage }: { stage: Stage }) {
   return (
     <span
       title={stage.charAt(0).toUpperCase() + stage.slice(1)}
-      className={cn("inline-block h-2 w-2 shrink-0 rounded-full", STAGE_DOT_COLORS[stage])}
+      className="inline-block h-2 w-2 shrink-0 rounded-full"
+      style={{ background: stageTint(stage) }}
     />
   );
 }
@@ -127,7 +117,7 @@ export function ProductRow({ product, factory, selected, onClick, onDoubleClick 
         <div className="flex items-center gap-1 shrink-0">
           {product.production_excluded_at && (
             <span
-              className="inline-block h-1.5 w-1.5 rounded-full bg-red-500"
+              className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--sa-warning)]"
               title={`Excluded from P&L${product.production_excluded_reason ? ` · ${product.production_excluded_reason}` : ""}`}
               aria-label="Excluded from P&L"
             />

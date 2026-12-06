@@ -113,7 +113,7 @@ export function ImageField({
       </div>
 
       {hint && <p className="text-[11px] text-[var(--sa-text-tertiary)]">{hint}</p>}
-      {error && <p className="text-[11.5px] text-red-600">{error}</p>}
+      {error && <p className="text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
       <input
         ref={input}

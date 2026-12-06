@@ -23,9 +23,9 @@ const STATUS_CONFIG: Record<
 > = {
   todo:             { label: "To Do",           icon: Circle,       color: "text-[var(--sa-text-tertiary)]" },
   in_progress:      { label: "In Progress",     icon: Loader2,      color: "text-[var(--sa-accent)]" },
-  waiting_client:   { label: "Waiting: Client", icon: Clock,        color: "text-amber-500" },
-  waiting_factory:  { label: "Waiting: Factory",icon: Clock,        color: "text-orange-500" },
-  done:             { label: "Done",            icon: CheckCircle2, color: "text-emerald-500" },
+  waiting_client:   { label: "Waiting: Client", icon: Clock,        color: "text-[var(--sa-warning)]" },
+  waiting_factory:  { label: "Waiting: Factory",icon: Clock,        color: "text-[var(--sa-warning)]" },
+  done:             { label: "Done",            icon: CheckCircle2, color: "text-[var(--sa-success)]" },
 };
 
 function formatDate(d: string | null) {
@@ -219,7 +219,7 @@ function AddTaskModal({ projects, products, onClose, defaultProjectId, defaultPr
             <label className={labelCls}>Notes</label>
             <textarea ref={notesRef} className={inputCls + " resize-none"} rows={2} placeholder="Optional notes…" />
           </div>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
         <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
           <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>

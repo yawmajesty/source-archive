@@ -45,7 +45,7 @@ export function ProductFabrics({
         )}
       </div>
 
-      {error && <p className="mt-1.5 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mt-1.5 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
 
       {fabrics.length === 0 ? (
         <p className="mt-1.5 text-[12px] text-[var(--sa-text-tertiary)]">
@@ -94,7 +94,7 @@ export function ProductFabrics({
                     await unlinkFabricFromProduct(f.id, productId);
                   }}
                   aria-label={`Remove ${f.name}`}
-                  className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
+                  className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--sa-warning)]"
                 >
                   <X size={12} className="text-[var(--sa-text-tertiary)]" />
                 </button>

@@ -382,7 +382,7 @@ function ExpensesTab({ expenses: initial, rates }: { expenses: Expense[]; rates:
                 <p className="text-[17px] font-semibold text-[var(--sa-text-primary)]">{selected.description}</p>
                 <p className="text-[12px] text-[var(--sa-text-tertiary)] mt-0.5">{selected.vendor ? `${selected.vendor} · ` : ""}{selected.date}</p>
               </div>
-              <button onClick={() => handleDelete(selected.id)} className="p-1.5 rounded-lg transition-colors text-[var(--sa-text-tertiary)] hover:text-red-600 hover:bg-red-50">
+              <button onClick={() => handleDelete(selected.id)} className="p-1.5 rounded-lg transition-colors text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)]">
                 <Trash2 size={14} />
               </button>
             </div>
@@ -604,7 +604,7 @@ function CostBuilderTab({ products: initial, items: initialItems, rates, onRates
               }} className="field-input text-[11px]">
                 {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
               </select>
-              <button onClick={() => handleDeleteProduct(selected.id)} className="p-1.5 rounded-lg text-[var(--sa-text-tertiary)] hover:text-red-600 hover:bg-red-50 transition-colors">
+              <button onClick={() => handleDeleteProduct(selected.id)} className="p-1.5 rounded-lg text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-colors">
                 <Trash2 size={14} />
               </button>
             </div>
@@ -636,7 +636,7 @@ function CostBuilderTab({ products: initial, items: initialItems, rates, onRates
                   <span className="text-[11px] font-mono text-[var(--sa-text-secondary)]">{item.quantity}</span>
                   <span className="text-[11px] font-mono text-[var(--sa-text-secondary)]">{item.currency} {item.unit_amount.toFixed(2)}</span>
                   <span className="text-[12px] font-semibold font-mono text-[var(--sa-text-primary)]">{baseCurrency} {lineTotalBase.toFixed(2)}</span>
-                  <button onClick={() => handleDeleteItem(item.id)} className="flex items-center justify-center text-[var(--sa-text-tertiary)] hover:text-red-600 transition-colors">
+                  <button onClick={() => handleDeleteItem(item.id)} className="flex items-center justify-center text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] transition-colors">
                     <X size={12} />
                   </button>
                 </div>
@@ -678,13 +678,13 @@ function CostBuilderTab({ products: initial, items: initialItems, rates, onRates
                   className="field-input font-mono text-[13px] w-28 text-right"
                   placeholder="0.00" />
                 {margin !== null && (
-                  <span className={`text-[12px] font-semibold rounded-full px-2.5 py-0.5 ${margin < 50 ? "bg-red-100 text-red-700" : margin < 65 ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"}`}>
+                  <span className={`text-[12px] font-semibold rounded-full px-2.5 py-0.5 ${margin < 50 ? "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" : margin < 65 ? "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" : "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"}`}>
                     {margin.toFixed(1)}% margin
                   </span>
                 )}
               </div>
               {margin !== null && margin < 50 && (
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-red-700 bg-red-50 rounded-lg px-3 py-2">
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--sa-warning)] bg-[var(--sa-warning-bg)] rounded-lg px-3 py-2">
                   <AlertTriangle size={12} /> Margin below 50% — this price doesn&apos;t cover enough profit. Minimum: {baseCurrency} {priceForMargin(cogs, 50).toFixed(2)}
                 </div>
               )}

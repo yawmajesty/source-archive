@@ -64,18 +64,18 @@ export function BackupsClient({ runs: initial, tableCount }: { runs: BackupRun[]
             >
               {busy ? "Backing up…" : "Back up now"}
             </button>
-            {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
+            {error && <p className="mt-2 text-[12px] text-[var(--sa-warning)]">{error}</p>}
             {notice && <p className="mt-2 text-[12px] text-[var(--sa-success)]">{notice}</p>}
           </div>
 
           {/* The honest caveat */}
-          <div className="mt-4 flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
-            <TriangleAlert size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="mt-4 flex gap-2.5 rounded-xl border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] p-4">
+            <TriangleAlert size={15} className="mt-0.5 shrink-0 text-[var(--sa-warning)]" />
             <div>
-              <p className="text-[12.5px] font-medium text-amber-900 dark:text-amber-200">
+              <p className="text-[12.5px] font-medium text-[var(--sa-warning)]">
                 Download at least one and keep it somewhere else
               </p>
-              <p className="mt-1 max-w-lg text-[12px] leading-relaxed text-amber-800 dark:text-amber-300">
+              <p className="mt-1 max-w-lg text-[12px] leading-relaxed text-[var(--sa-warning)]">
                 These are stored in the same Supabase account as the data they&apos;re backing up.
                 That covers a bad migration or a mistaken delete — it does not cover losing the
                 account itself. A copy on your own machine or drive is the part that does.

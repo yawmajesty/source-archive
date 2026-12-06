@@ -148,7 +148,7 @@ export function SharePortalModal({ clientId, clientName, onClose }: {
                       <Send size={11} /> Resend
                     </button>
                   )}
-                  <button onClick={() => remove(m)} className="text-[var(--sa-text-tertiary)] hover:text-red-500" title="Remove">
+                  <button onClick={() => remove(m)} className="text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Remove">
                     <Trash2 size={13} />
                   </button>
                 </div>
@@ -183,7 +183,7 @@ export function SharePortalModal({ clientId, clientName, onClose }: {
         </div>
 
         {notice && <p className="mt-3 text-[12px]" style={{ color: "var(--sa-success)" }}>{notice}</p>}
-        {error && <p className="mt-3 text-[12px] text-red-500">{error}</p>}
+        {error && <p className="mt-3 text-[12px] text-[var(--sa-warning)]">{error}</p>}
       </div>
     </div>
   );

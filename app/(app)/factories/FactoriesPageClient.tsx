@@ -47,7 +47,7 @@ function CopyButton({ text }: { text: string }) {
   }
   return (
     <button onClick={handleCopy} className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-[var(--sa-border)] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-primary)] hover:bg-[var(--sa-hover)] transition-colors">
-      {copied ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+      {copied ? <Check size={11} className="text-[var(--sa-success)]" /> : <Copy size={11} />}
       {copied ? "Copied" : "Copy link"}
     </button>
   );
@@ -57,7 +57,7 @@ function CopyButton({ text }: { text: string }) {
 function RfqStatusPill({ status }: { status: Rfq["status"] }) {
   const map = {
     draft: "bg-[var(--sa-hover)] text-[var(--sa-text-secondary)]",
-    sent: "bg-blue-50 text-blue-700",
+    sent: "bg-[var(--sa-selected)] text-[var(--sa-accent)]",
     closed: "bg-[var(--sa-hover)] text-[var(--sa-text-tertiary)]",
   };
   return (
@@ -165,7 +165,7 @@ function NewRfqDrawer({ factories, onClose }: { factories: Factory[]; onClose: (
             )}
           </div>
 
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
 
         <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
@@ -262,7 +262,7 @@ function AssignModal({
               </div>
             );
           })}
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
       </motion.div>
     </div>
@@ -353,11 +353,11 @@ function RfqDetailPanel({ rfq, projects, products, onClose }: { rfq: Rfq; projec
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           {inv.submitted_at ? (
-                            <span className="flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
+                            <span className="flex items-center gap-1 text-[11px] text-[var(--sa-success)] font-medium">
                               <CheckCircle2 size={12} /> Submitted
                             </span>
                           ) : inv.viewed_at ? (
-                            <span className="flex items-center gap-1 text-[11px] text-blue-500">
+                            <span className="flex items-center gap-1 text-[11px] text-[var(--sa-accent)]">
                               <Clock size={11} /> Viewed
                             </span>
                           ) : (
@@ -421,7 +421,7 @@ function RfqDetailPanel({ rfq, projects, products, onClose }: { rfq: Rfq; projec
                                         <p className="font-medium text-[var(--sa-text-primary)] leading-tight">{p.name}</p>
                                         {p.description && <p className="text-[11px] text-[var(--sa-text-tertiary)] leading-tight mt-0.5 line-clamp-2">{p.description}</p>}
                                         {p.assigned_product_id && (
-                                          <span className="inline-flex items-center gap-1 mt-1 text-[10px] text-emerald-600 font-medium">
+                                          <span className="inline-flex items-center gap-1 mt-1 text-[10px] text-[var(--sa-success)] font-medium">
                                             <CheckCircle2 size={10} /> Assigned
                                           </span>
                                         )}
@@ -620,7 +620,7 @@ function AddFactoryDrawer({ onClose }: { onClose: () => void }) {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)] mb-3">Notes</p>
             <textarea ref={notesRef} className={inputCls + " resize-none"} rows={3} placeholder="Any additional notes about this factory…" />
           </section>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
         <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
           <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
@@ -657,7 +657,7 @@ function DeleteFactoryModal({ factory, onClose }: { factory: Factory; onClose: (
         </div>
         <p className="text-[13px] text-[var(--sa-text-secondary)] mb-2"><span className="font-semibold text-[var(--sa-text-primary)]">{factory.name}</span> will be permanently removed from your network.</p>
         <p className="text-[12px] text-[var(--sa-text-tertiary)] mb-4">Products assigned to this factory will keep their data but lose the factory link.</p>
-        {error && <p className="text-[12px] text-red-500 mb-3">{error}</p>}
+        {error && <p className="text-[12px] text-[var(--sa-warning)] mb-3">{error}</p>}
         <div className="flex gap-2">
           <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
           <button onClick={handleDelete} disabled={deleting} className="flex-1 rounded-lg bg-[var(--sa-danger)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity">{deleting ? "Deleting…" : "Delete"}</button>

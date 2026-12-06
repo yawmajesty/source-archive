@@ -156,7 +156,7 @@ export function PriceBuilder({
                       <button
                         aria-label="Remove line"
                         onClick={() => removeLine(l.id)}
-                        className="shrink-0 px-1 text-[var(--sa-text-tertiary)] hover:text-red-500"
+                        className="shrink-0 px-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]"
                       >
                         <Trash2 size={13} />
                       </button>

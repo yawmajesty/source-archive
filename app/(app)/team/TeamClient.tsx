@@ -136,7 +136,7 @@ export function TeamClient({ agencyName, currentUserId, isAdmin, members, unatta
       </div>
 
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 pb-10 pt-4 md:px-6">
-      {error && <p className="text-[12.5px] text-red-500">{error}</p>}
+      {error && <p className="text-[12.5px] text-[var(--sa-warning)]">{error}</p>}
 
       {isAdmin && (
         <div className="rounded-xl border border-[var(--sa-border)] p-4">
@@ -179,7 +179,7 @@ export function TeamClient({ agencyName, currentUserId, isAdmin, members, unatta
                       Invited as {ROLE_LABEL[i.role] ?? i.role} · not accepted yet
                     </p>
                   </div>
-                  <button onClick={() => cancelInvite(i)} className="text-[var(--sa-text-tertiary)] hover:text-red-500" title="Revoke">
+                  <button onClick={() => cancelInvite(i)} className="text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Revoke">
                     <X size={13} />
                   </button>
                 </div>
@@ -211,7 +211,7 @@ export function TeamClient({ agencyName, currentUserId, isAdmin, members, unatta
                 <button
                   onClick={() => removeStray(a)}
                   disabled={busy === a.id}
-                  className="rounded-md border border-[var(--sa-border)] px-2.5 py-1 text-[11.5px] text-[var(--sa-text-secondary)] hover:border-red-400 hover:text-red-500 disabled:opacity-40"
+                  className="rounded-md border border-[var(--sa-border)] px-2.5 py-1 text-[11.5px] text-[var(--sa-text-secondary)] hover:border-[var(--sa-warning)]/40 hover:text-[var(--sa-warning)] disabled:opacity-40"
                 >
                   {busy === a.id ? "Removing…" : "Remove"}
                 </button>
@@ -222,9 +222,9 @@ export function TeamClient({ agencyName, currentUserId, isAdmin, members, unatta
       )}
 
       {isAdmin && pending.length > 0 && (
-        <div className="rounded-xl border border-amber-300/60 bg-amber-50/40 p-4 dark:bg-amber-500/5">
+        <div className="rounded-xl border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)]/40 p-4">
           <div className="mb-2 flex items-center gap-2">
-            <AlertCircle size={14} className="text-amber-600" />
+            <AlertCircle size={14} className="text-[var(--sa-warning)]" />
             <p className="text-[13px] font-medium text-[var(--sa-text-primary)]">
               {pending.length} {pending.length === 1 ? "person" : "people"} signed up but landed outside {agencyName}
             </p>
@@ -281,7 +281,7 @@ export function TeamClient({ agencyName, currentUserId, isAdmin, members, unatta
                 </select>
 
                 {isAdmin && !isSelf && (
-                  <button onClick={() => remove(m)} className="text-[var(--sa-text-tertiary)] hover:text-red-500" title="Remove from agency">
+                  <button onClick={() => remove(m)} className="text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Remove from agency">
                     <Trash2 size={14} />
                   </button>
                 )}

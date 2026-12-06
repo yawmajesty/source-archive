@@ -33,18 +33,18 @@ function formatDate(d: string) {
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-  sampling:   "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400",
-  shipping:   "bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400",
+  sampling:   "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]",
+  shipping:   "bg-[var(--sa-selected)] text-[var(--sa-accent)]",
   factory:    "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400",
-  travel:     "bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-400",
+  travel:     "bg-[var(--sa-success-bg)] text-[var(--sa-success)]",
   translation:"bg-gray-100 text-gray-700 dark:bg-gray-500/20 dark:text-gray-400",
-  inspection: "bg-orange-50 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400",
+  inspection: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]",
   other:      "bg-gray-100 text-gray-600 dark:bg-gray-500/20 dark:text-gray-400",
 };
 
 const STAGE_COLORS: Record<string, string> = {
-  brief: "bg-gray-400", sourcing: "bg-blue-500", sampling: "bg-amber-500",
-  approved: "bg-green-600", production: "bg-purple-600", qc: "bg-orange-500", shipped: "bg-emerald-600",
+  brief: "bg-gray-400", sourcing: "bg-[var(--sa-accent)]", sampling: "bg-[var(--sa-warning)]",
+  approved: "bg-[var(--sa-success)]", production: "bg-purple-600", qc: "bg-[var(--sa-warning)]", shipped: "bg-[var(--sa-success)]",
 };
 
 function ProductDrillDown({ products }: { products: Product[] }) {
@@ -439,7 +439,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
             className={cn(
               "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] transition-colors",
               showDeleted
-                ? "border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+                ? "border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]"
                 : "border-[var(--sa-border)] bg-[var(--sa-window)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]",
             )}
             title={showDeleted ? "Switch back to active entries" : "Show deleted entries"}
@@ -497,7 +497,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                               : <ArrowUpRight size={12} className="text-[var(--sa-danger)]" />
                             }
                             <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", CATEGORY_COLORS[cost.category])}>{cost.category}</span>
-                            {isDeleted && <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">Deleted</span>}
+                            {isDeleted && <span className="rounded-full bg-[var(--sa-warning-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--sa-warning)]">Deleted</span>}
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={cn("font-mono font-semibold", cost.direction === "in" ? "text-[var(--sa-success)]" : "text-[var(--sa-text-primary)]", isDeleted && "line-through")}>
@@ -515,7 +515,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                                 <button onClick={() => setEditingCost(cost)} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)]" title="Edit">
                                   <Pencil size={12} />
                                 </button>
-                                <button onClick={() => { setDeletingCost(cost); setDeleteReason(""); }} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-red-500" title="Delete">
+                                <button onClick={() => { setDeletingCost(cost); setDeleteReason(""); }} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Delete">
                                   <Trash2 size={12} />
                                 </button>
                               </>
@@ -539,7 +539,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                           <span>{cost.paid_by}</span>
                           {cost.billable_to_client && <span className="text-[var(--sa-success)] font-medium">· Billable</span>}
                           {isDeleted && cost.deleted_at && (
-                            <span className="text-amber-700 dark:text-amber-400">
+                            <span className="text-[var(--sa-warning)]">
                               · deleted {formatDate(cost.deleted_at)}{cost.deleted_reason ? ` · ${cost.deleted_reason}` : ""}
                             </span>
                           )}
@@ -556,7 +556,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                         <span className="text-[var(--sa-text-tertiary)]">
                           {formatDate(cost.date_paid)}
                           {isDeleted && cost.deleted_at && (
-                            <span className="block text-[10px] text-amber-700 dark:text-amber-400">
+                            <span className="block text-[10px] text-[var(--sa-warning)]">
                               deleted {formatDate(cost.deleted_at)}
                             </span>
                           )}
@@ -605,7 +605,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                               </button>
                               <button
                                 onClick={() => { setDeletingCost(cost); setDeleteReason(""); }}
-                                className="opacity-0 group-hover:opacity-100 flex items-center justify-center rounded p-1 text-[var(--sa-text-tertiary)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all"
+                                className="opacity-0 group-hover:opacity-100 flex items-center justify-center rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-all"
                                 title="Delete"
                               >
                                 <Trash2 size={12} />
@@ -615,7 +615,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                             <button
                               onClick={() => handleRestore(cost)}
                               disabled={restoringId === cost.id}
-                              className="flex items-center justify-center rounded p-1 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/10 transition-all disabled:opacity-50"
+                              className="flex items-center justify-center rounded p-1 text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-all disabled:opacity-50"
                               title={`Restore — ${cost.deleted_reason ?? "no reason given"}`}
                             >
                               <RotateCcw size={12} />
@@ -750,7 +750,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                 <button
                   onClick={handleConfirmDelete}
                   disabled={deleting}
-                  className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--sa-warning)] px-3 py-2 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
                 >
                   <Trash2 size={12} />
                   {deleting ? "Deleting…" : "Delete"}

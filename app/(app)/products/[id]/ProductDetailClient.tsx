@@ -195,7 +195,7 @@ function EditProductDrawer({
               </p>
             </div>
           </div>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
         </div>
         <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
           <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
@@ -302,7 +302,7 @@ function ExcludeProductModal({
           <button
             onClick={() => canSubmit && onConfirm(reason)}
             disabled={!canSubmit}
-            className="flex-1 rounded-lg bg-amber-600 py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="flex-1 rounded-lg bg-[var(--sa-warning)] py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             {saving ? "Saving…" : "Exclude"}
           </button>
@@ -384,7 +384,7 @@ function MediaSection({ productId, images, onChange }: {
               </button>
               <button
                 onClick={() => removeImage(url)}
-                className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white hover:bg-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white hover:bg-[var(--sa-warning)] transition-colors opacity-0 group-hover:opacity-100"
               >
                 <Trash2 size={11} />
               </button>
@@ -505,7 +505,7 @@ function AutoTagsSection({ product, onSaved }: { product: Product; onSaved: (p: 
         </div>
       </div>
 
-      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
 
       {editing ? (
         <div className="grid grid-cols-2 gap-2.5">
@@ -622,7 +622,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
                   onChange={(e) => updateVariant(vi, { color: e.target.value })}
                 />
                 <span className="text-[11px] font-mono text-[var(--sa-text-secondary)] shrink-0">Total: {variantTotal.toLocaleString()}</span>
-                <button onClick={() => removeVariant(vi)} className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-red-500" title="Remove colour variant">
+                <button onClick={() => removeVariant(vi)} className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Remove colour variant">
                   <Trash2 size={12} />
                 </button>
               </div>
@@ -645,7 +645,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
                       value={s.qty || ""}
                       onChange={(e) => updateSize(vi, si, { qty: parseInt(e.target.value) || 0 })}
                     />
-                    <button onClick={() => removeSize(vi, si)} className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-red-500" title="Remove size">
+                    <button onClick={() => removeSize(vi, si)} className="rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Remove size">
                       <Trash2 size={11} />
                     </button>
                   </div>
@@ -673,7 +673,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
         />
       </div>
 
-      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
 
       <div className="flex items-center justify-between pt-1">
         <span className="text-[11px] text-[var(--sa-text-tertiary)]">{variants.length} variant{variants.length !== 1 ? "s" : ""} · {totals.toLocaleString()} units total</span>
@@ -955,7 +955,7 @@ function CompositionPricingCard({
                   <button
                     onClick={() => setRows((p) => p.filter((_, j) => j !== i))}
                     aria-label="Remove this blend"
-                    className="mt-[18px] shrink-0 rounded-md p-1 text-[var(--sa-text-tertiary)] transition-colors hover:text-red-600"
+                    className="mt-[18px] shrink-0 rounded-md p-1 text-[var(--sa-text-tertiary)] transition-colors hover:text-[var(--sa-warning)]"
                   >
                     <X size={12} />
                   </button>
@@ -1014,7 +1014,7 @@ function CompositionPricingCard({
                 {saving ? "Saving…" : "Save"}
               </button>
             </div>
-            {saveError && <p className="text-[11.5px] text-red-500">{saveError}</p>}
+            {saveError && <p className="text-[11.5px] text-[var(--sa-warning)]">{saveError}</p>}
           </div>
         )}
       </div>
@@ -1170,7 +1170,7 @@ function VolumePricingCard({ product, onSaved, kind, onClientPriceChanged }: {
                     </div>
                     <button
                       onClick={() => removeRow(i)}
-                      className="rounded-md p-1.5 text-[var(--sa-text-tertiary)] hover:text-red-500 transition-colors"
+                      className="rounded-md p-1.5 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] transition-colors"
                       title="Remove tier"
                     >
                       <Trash2 size={12} />
@@ -1212,7 +1212,7 @@ function VolumePricingCard({ product, onSaved, kind, onClientPriceChanged }: {
               <Plus size={11} /> Add tier
             </button>
             {saveError && (
-              <p className="text-[11px] text-red-500 mt-1">
+              <p className="text-[11px] text-[var(--sa-warning)] mt-1">
                 Couldn't save: {saveError}
                 {/column.*does not exist/i.test(saveError) && (
                   <span className="block text-[10px] text-[var(--sa-text-tertiary)] mt-0.5">
@@ -1311,7 +1311,7 @@ function PriceHistoryCard({ history }: { history: ProductPriceHistoryEntry[] }) 
                     {delta && (
                       <span className={cn(
                         "ml-1 font-mono text-[10px] font-semibold",
-                        delta.positive === true ? "text-emerald-600" : delta.positive === false ? "text-red-500" : "text-[var(--sa-text-tertiary)]",
+                        delta.positive === true ? "text-[var(--sa-success)]" : delta.positive === false ? "text-[var(--sa-warning)]" : "text-[var(--sa-text-tertiary)]",
                       )}>
                         {delta.text}
                       </span>
@@ -1437,7 +1437,7 @@ function PricingCard({ product, onSaved, onClientPriceChanged }: {
                 <input className={inputCls} type="date" value={sampleDate} onChange={(e) => setSampleDate(e.target.value)} /></div>
             </div>
             {saveError && (
-              <p className="text-[11px] text-red-500 mt-1">Couldn't save: {saveError}</p>
+              <p className="text-[11px] text-[var(--sa-warning)] mt-1">Couldn't save: {saveError}</p>
             )}
           </>
         ) : (
@@ -1594,7 +1594,7 @@ function AddMaterialModal({
               <input className={inputCls} type="number" step="0.01" value={form.unit_cost_usd} onChange={(e) => setForm((f) => ({ ...f, unit_cost_usd: e.target.value }))} placeholder="0.00" /></div>
             <div><label className="block text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-1">Notes</label>
               <input className={inputCls} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></div>
-            {error && <p className="text-[12px] text-red-500">{error}</p>}
+            {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
           </div>
           <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
             <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>
@@ -1738,7 +1738,7 @@ function AddSampleModal({
                 <Upload size={12} /> {uploading ? "Uploading…" : "Upload photos/video"}
               </button>
             </div>
-            {error && <p className="text-[12px] text-red-500">{error}</p>}
+            {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
           </div>
           <div className="flex gap-2 px-5 py-4 border-t border-[var(--sa-border)]">
             <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">Cancel</button>
@@ -1813,7 +1813,7 @@ function DocumentsSection({ productId, initialDocs }: { productId: string; initi
               </div>
               <span className="text-[10px] text-[var(--sa-text-tertiary)] shrink-0">{doc.visible_to_client ? "Client visible" : "Internal"}</span>
               <button onClick={() => removeDoc(doc.id)}
-                className="hidden group-hover:flex h-6 w-6 items-center justify-center rounded-md hover:bg-red-50 hover:text-[var(--sa-danger)] transition-colors text-[var(--sa-text-tertiary)]">
+                className="hidden group-hover:flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--sa-warning-bg)] hover:text-[var(--sa-danger)] transition-colors text-[var(--sa-text-tertiary)]">
                 <X size={12} />
               </button>
             </div>
@@ -1999,7 +1999,7 @@ export function ProductDetailClient({
             <button
               onClick={() => setProductionExclusion(null)}
               disabled={excludeSaving}
-              className="flex items-center gap-1.5 rounded-lg border border-amber-500 px-3 py-1.5 text-[12px] text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--sa-warning)]/40 px-3 py-1.5 text-[12px] text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-colors disabled:opacity-50"
               title="Restore — include in P&L again"
             >
               <CheckCircle size={11} /> Restore
@@ -2031,21 +2031,21 @@ export function ProductDetailClient({
 
       {/* Exclusion banner */}
       {product.production_excluded_at && (
-        <div className="px-6 py-2.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900/50 flex items-center gap-2.5 text-[12px]">
-          <X size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+        <div className="px-6 py-2.5 bg-[var(--sa-warning-bg)] border-b border-[var(--sa-warning)]/40 flex items-center gap-2.5 text-[12px]">
+          <X size={13} className="text-[var(--sa-warning)] shrink-0" />
           <div className="flex-1 min-w-0">
-            <span className="font-semibold text-amber-900 dark:text-amber-200">Excluded from production</span>
+            <span className="font-semibold text-[var(--sa-warning)]">Excluded from production</span>
             {product.production_excluded_reason && (
-              <span className="text-amber-700 dark:text-amber-300"> · {product.production_excluded_reason}</span>
+              <span className="text-[var(--sa-warning)]"> · {product.production_excluded_reason}</span>
             )}
-            <span className="text-amber-600 dark:text-amber-400 ml-2 text-[11px]">
+            <span className="text-[var(--sa-warning)] ml-2 text-[11px]">
               Hidden from all P&L totals, financial estimates, and the client portal.
             </span>
           </div>
           <button
             onClick={() => setProductionExclusion(null)}
             disabled={excludeSaving}
-            className="text-[11px] font-medium text-amber-700 hover:text-amber-900 dark:text-amber-300 hover:underline disabled:opacity-50 shrink-0"
+            className="text-[11px] font-medium text-[var(--sa-warning)] hover:text-[var(--sa-warning)] hover:underline disabled:opacity-50 shrink-0"
           >
             Restore
           </button>
@@ -2149,9 +2149,9 @@ export function ProductDetailClient({
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[11px] font-medium",
                     variancePct > 5
-                      ? "bg-green-50 text-[var(--sa-success)] dark:bg-green-500/15"
+                      ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
                       : variancePct < -5
-                      ? "bg-red-50 text-[var(--sa-danger)] dark:bg-red-500/15"
+                      ? "bg-[var(--sa-warning-bg)] text-[var(--sa-danger)]"
                       : "bg-[var(--sa-hover)] text-[var(--sa-text-secondary)]"
                   )}
                 >
@@ -2453,7 +2453,7 @@ export function ProductDetailClient({
                 </button>
               </div>
               {updateError && (
-                <p className="pt-1.5 text-[11.5px] text-red-600">{updateError}</p>
+                <p className="pt-1.5 text-[11.5px] text-[var(--sa-warning)]">{updateError}</p>
               )}
             </div>
 

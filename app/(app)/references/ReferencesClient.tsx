@@ -18,17 +18,17 @@ interface Props {
 }
 
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
-  submitted:   { label: "Submitted",   cls: "bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400" },
-  in_transit:  { label: "In transit",  cls: "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400" },
-  arrived:     { label: "Arrived",     cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400" },
+  submitted:   { label: "Submitted",   cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
+  in_transit:  { label: "In transit",  cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" },
+  arrived:     { label: "Arrived",     cls: "bg-[var(--sa-success-bg)] text-[var(--sa-success)]" },
   in_factory:  { label: "At factory",  cls: "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" },
   returned:    { label: "Returned",    cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" },
 };
 
 const PURPOSE_CFG: Record<string, { label: string; cls: string }> = {
   shape:   { label: "Shape",   cls: "bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-400" },
-  fit:     { label: "Fit",     cls: "bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400" },
-  fabric:  { label: "Fabric",  cls: "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400" },
+  fit:     { label: "Fit",     cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
+  fabric:  { label: "Fabric",  cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" },
   other:   { label: "Other",   cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" },
 };
 

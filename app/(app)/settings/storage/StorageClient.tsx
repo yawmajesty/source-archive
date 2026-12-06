@@ -172,7 +172,7 @@ export function StorageClient({ report }: { report: StorageReport }) {
           )}
         </section>
 
-        {error && <p className="mt-3 text-[12px] text-red-500">{error}</p>}
+        {error && <p className="mt-3 text-[12px] text-[var(--sa-warning)]">{error}</p>}
 
         <p className="mt-4 text-[11.5px] leading-relaxed text-[var(--sa-text-tertiary)]">
           Deleting a file here removes it from storage but not the record pointing at it, so a product

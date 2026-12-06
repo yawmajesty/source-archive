@@ -65,12 +65,12 @@ export function StageSelector({ productId, stage, canChange, needsDesign, needsT
       <div className="mb-2 flex items-center gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)]">Stage</p>
         {justMoved && (
-          <span className="flex items-center gap-1 text-[11px] text-emerald-600">
+          <span className="flex items-center gap-1 text-[11px] text-[var(--sa-success)]">
             <Check size={11} /> Client can see this
           </span>
         )}
         {justConfirmed && (
-          <span className="flex items-center gap-1 text-[11px] text-emerald-600">
+          <span className="flex items-center gap-1 text-[11px] text-[var(--sa-success)]">
             <Check size={11} /> Noted — still here
           </span>
         )}
@@ -123,7 +123,7 @@ export function StageSelector({ productId, stage, canChange, needsDesign, needsT
         </p>
       )}
 
-      {error && <p className="mt-1.5 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mt-1.5 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
     </div>
   );
 }

@@ -12,10 +12,10 @@ import type { TechpackSubmission } from "@/lib/data";
 interface Props { submissions: TechpackSubmission[] }
 
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
-  new:         { label: "New",         cls: "bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400" },
-  reviewing:   { label: "Reviewing",   cls: "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400" },
+  new:         { label: "New",         cls: "bg-[var(--sa-selected)] text-[var(--sa-accent)]" },
+  reviewing:   { label: "Reviewing",   cls: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]" },
   in_progress: { label: "In progress", cls: "bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" },
-  complete:    { label: "Complete",    cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400" },
+  complete:    { label: "Complete",    cls: "bg-[var(--sa-success-bg)] text-[var(--sa-success)]" },
   sent:        { label: "Sent",        cls: "bg-gray-100 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400" },
 };
 
@@ -409,7 +409,7 @@ function CopyLink({ label, path }: { label: string; path: string }) {
         className={cn(
           "flex items-center gap-1 px-2.5 py-1.5 border-l border-[var(--sa-border)] font-medium transition-colors whitespace-nowrap",
           copied
-            ? "text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-500/10"
+            ? "text-[var(--sa-success)] bg-[var(--sa-success-bg)]"
             : "text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]"
         )}
       >

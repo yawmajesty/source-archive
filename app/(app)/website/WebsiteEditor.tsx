@@ -121,9 +121,9 @@ export function WebsiteEditor({
       </header>
 
       {setupNeeded && (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[12.5px] leading-relaxed text-amber-900">
+        <p className="rounded-xl border border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] px-4 py-3 text-[12.5px] leading-relaxed text-[var(--sa-warning)]">
           The website editor needs a one-time database step. Run{" "}
-          <code className="rounded bg-amber-100 px-1 py-0.5">migrations/057_site_content.sql</code>{" "}
+          <code className="rounded bg-[var(--sa-warning-bg)] px-1 py-0.5">migrations/057_site_content.sql</code>{" "}
           in Supabase and this page starts saving. Until then the site shows its original copy and
           nothing here can be saved.
         </p>
@@ -175,7 +175,7 @@ export function WebsiteEditor({
           type="button"
           onClick={reset}
           disabled={resetting}
-          className="flex items-center gap-1.5 self-start text-[11.5px] text-[var(--sa-text-tertiary)] hover:text-red-600 disabled:opacity-50"
+          className="flex items-center gap-1.5 self-start text-[11.5px] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] disabled:opacity-50"
         >
           {resetting ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
           Put the website back to its original copy
@@ -198,7 +198,7 @@ export function WebsiteEditor({
 
           <span className="min-w-0 flex-1 text-[11.5px] text-[var(--sa-text-tertiary)]">
             {error ? (
-              <span className="text-red-600">{error}</span>
+              <span className="text-[var(--sa-warning)]">{error}</span>
             ) : dirty ? (
               "Unsaved changes."
             ) : saved ? (
@@ -467,7 +467,7 @@ function ListInput({
                   onClick={() => remove(i)}
                   disabled={atMin}
                   aria-label={`Remove ${title}`}
-                  className="shrink-0 rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-red-600 disabled:opacity-25"
+                  className="shrink-0 rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-[var(--sa-warning)] disabled:opacity-25"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -538,7 +538,7 @@ function GalleryInput({
             type="button"
             onClick={() => onChange(images.filter((_, j) => j !== i))}
             aria-label={`Remove image ${i + 1}`}
-            className="mt-5 shrink-0 rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-red-600"
+            className="mt-5 shrink-0 rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-[var(--sa-warning)]"
           >
             <Trash2 size={12} />
           </button>

@@ -120,7 +120,7 @@ function PortalActivityPanel({ activity, client, portalEnabled, onBack, backLabe
                 className={cn(
                   "flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
                   copied
-                    ? "border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10"
+                    ? "border-[var(--sa-success)]/40 text-[var(--sa-success)] bg-[var(--sa-success-bg)]"
                     : "border-[var(--sa-border)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]",
                 )}
               >
@@ -291,7 +291,7 @@ function ProjectDetailPanel({ data, portalEnabled, onNavigate, onBack, onShowAct
           <div
             className={cn(
               "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-              portalEnabled ? "bg-green-50 dark:bg-green-500/15" : "bg-[var(--sa-hover)]"
+              portalEnabled ? "bg-[var(--sa-success-bg)]" : "bg-[var(--sa-hover)]"
             )}
           >
             {portalEnabled
@@ -473,7 +473,7 @@ function AddProjectModal({ clientId, onClose }: { clientId: string; onClose: () 
           </div>
           <div><label className={labelCls}>Target completion</label><input ref={targetRef} type="date" className={inputCls} /></div>
           <div><label className={labelCls}>Notes</label><textarea ref={notesRef} className={inputCls + " resize-none"} rows={2} placeholder="Optional project notes…" /></div>
-          {error && <p className="text-[12px] text-red-500">{error}</p>}
+          {error && <p className="text-[12px] text-[var(--sa-warning)]">{error}</p>}
           <div className="flex gap-2 pt-1">
             <button onClick={onClose} className="flex-1 rounded-lg border border-[var(--sa-border)] py-2 text-[13px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors">Cancel</button>
             <button onClick={handleSave} disabled={saving} className="flex-1 rounded-lg bg-[var(--sa-accent)] py-2 text-[13px] font-medium text-white hover:opacity-90 transition-opacity disabled:opacity-60">
@@ -562,7 +562,7 @@ export function ClientsPageClient({ client, projectData, portalActivity, clientM
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-50",
                   portalEnabled
-                    ? "bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-500/15 dark:text-green-400"
+                    ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)] hover:bg-[var(--sa-success-bg)]"
                     : "bg-[var(--sa-hover)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-border)]"
                 )}
               >
@@ -625,7 +625,7 @@ export function ClientsPageClient({ client, projectData, portalActivity, clientM
                           className={cn(
                             "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium",
                             project.status === "active"
-                              ? "bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-400"
+                              ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
                               : "bg-gray-100 text-gray-500"
                           )}
                         >
@@ -748,7 +748,7 @@ function FabricAccessControl({ client }: { client: Client }) {
           ? "They can browse every published fabric from their portal — code, composition, price, MOQ and lead time. Your cost and mill notes are never sent."
           : "Off. Turn this on for clients paying for library access."}
       </p>
-      {error && <p className="mt-1 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mt-1 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
     </div>
   );
 }
@@ -803,7 +803,7 @@ function ClientStatusControl({ client }: { client: Client }) {
           ))}
         </div>
       </div>
-      {error && <p className="mt-2 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
     </section>
   );
 }
@@ -860,7 +860,7 @@ function ClientPeople({ clientId, initial }: { clientId: string; initial: Client
                   {m.claimed_at ? " · signed in" : " · invite not used yet"}
                 </p>
               </div>
-              <button onClick={() => remove(m)} className="text-[var(--sa-text-tertiary)] hover:text-red-500" title="Remove">
+              <button onClick={() => remove(m)} className="text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Remove">
                 <Trash2 size={13} />
               </button>
             </div>
@@ -888,7 +888,7 @@ function ClientPeople({ clientId, initial }: { clientId: string; initial: Client
           {busy ? "Adding…" : "Add"}
         </button>
       </div>
-      {error && <p className="mt-2 text-[11.5px] text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
     </section>
   );
 }
@@ -927,7 +927,7 @@ function ClientNameField({ client }: { client: Client }) {
             className="shrink-0 text-[var(--sa-text-tertiary)] opacity-60 transition-opacity group-hover/name:opacity-100"
           />
         </button>
-        {error && <p className="text-[11px] text-red-500">{error}</p>}
+        {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
       </>
     );
   }

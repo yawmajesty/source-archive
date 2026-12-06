@@ -102,7 +102,7 @@ export function OnboardingForm() {
         </p>
       </div>
 
-      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-[var(--sa-warning)]">{error}</p>}
 
       <button
         type="submit"
