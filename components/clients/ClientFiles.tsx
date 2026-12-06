@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, Upload, Trash2, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Upload, Trash2, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { uploadFile, MAX_UPLOAD_BYTES } from "@/lib/storage";
 import {
   listClientFiles, shareFilesWithClient, deleteSharedFile,
   type SharedFile, type ShareableFile,
 } from "@/app/(app)/clients/file-actions";
 import { FILE_TAGS, FILE_TAG_LABEL } from "@/lib/portal-file-tags";
+import { Panel, PanelHeader } from "@/components/surface";
 
 // ─────────────────────────────────────────────────────────────
 // Files, both directions.
@@ -107,24 +108,25 @@ export function ClientFiles({ clientId }: { clientId: string }) {
 
   if (setupNeeded) {
     return (
-      <section className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)] p-4">
-        <p className="text-[12.5px] text-[var(--sa-text-secondary)]">
+      <Panel>
+        <PanelHeader title="Files" hint="Needs a one-time database step" />
+        <p className="px-4 pb-4 text-[12.5px] text-[var(--sa-text-secondary)]">
           File sharing needs a one-time database step — run{" "}
           <code className="text-[11.5px]">migrations/047_portal_file_sharing.sql</code>.
         </p>
-      </section>
+      </Panel>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)]">
-      <div className="flex items-center gap-2 border-b border-[var(--sa-border)] px-4 py-3">
-        <FileText size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
-        <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">Files</h3>
-        <span className="tnum shrink-0 text-[11.5px] text-[var(--sa-text-tertiary)]">{files.length}</span>
-      </div>
+    <Panel>
+      <PanelHeader
+        title="Files"
+        count={files.length > 0 ? files.length : null}
+        hint={files.length === 0 ? "Both directions — what you send and what they send" : null}
+      />
 
-      <div className="px-4 py-3">
+      <div className="px-4 pt-1 pb-4">
         {loading ? (
           <p className="text-[12.5px] text-[var(--sa-text-tertiary)]">Loading…</p>
         ) : files.length === 0 ? (
@@ -198,6 +200,6 @@ export function ClientFiles({ clientId }: { clientId: string }) {
 
         {error && <p className="mt-2 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
       </div>
-    </section>
+    </Panel>
   );
 }

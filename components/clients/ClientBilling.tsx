@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Receipt, Pencil, Check, X } from "lucide-react";
+import { Pencil, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   BILLING_FIELDS, TAX_LABELS, EMPTY_BILLING, hasBilling, billingLines,
   type ClientBilling as Billing,
 } from "@/lib/client-billing";
 import { getClientBilling, saveClientBilling } from "@/app/(app)/clients/billing-actions";
+import { Button, Panel, PanelHeader } from "@/components/surface";
 
 /**
  * Bill-to details for a client.
@@ -50,24 +51,25 @@ export function ClientBilling({ clientId, clientName }: { clientId: string; clie
   const lines = billingLines(billing, clientName);
 
   return (
-    <section className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)]">
-      <div className="flex items-center gap-2 border-b border-[var(--sa-border)] px-4 py-3">
-        <Receipt size={14} className="shrink-0 text-[var(--sa-text-tertiary)]" />
-        <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">
-          Invoice details
-        </h3>
-        {!editing && !loading && !setupNeeded && (
-          <button
-            onClick={() => { setDraft(billing); setEditing(true); }}
-            title="Edit the bill-to details"
-            className="flex shrink-0 items-center gap-1 text-[11.5px] text-[var(--sa-text-tertiary)] transition-colors hover:text-[var(--sa-accent)]"
-          >
-            <Pencil size={11} /> {hasBilling(billing) ? "Edit" : "Add"}
-          </button>
-        )}
-      </div>
+    <Panel>
+      <PanelHeader
+        title="Invoice details"
+        hint="What the bill-to block on their invoices says"
+        right={
+          !editing && !loading && !setupNeeded ? (
+            <Button
+              kind="glass"
+              onClick={() => { setDraft(billing); setEditing(true); }}
+              title="Edit the bill-to details"
+              className="h-[28px] px-3 text-[12px]"
+            >
+              <Pencil size={11} /> {hasBilling(billing) ? "Edit" : "Add"}
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="px-4 py-3.5">
+      <div className="px-4 pt-1 pb-4">
         {loading ? (
           <p className="text-[12.5px] text-[var(--sa-text-tertiary)]">Loading…</p>
         ) : setupNeeded ? (
@@ -154,6 +156,6 @@ export function ClientBilling({ clientId, clientName }: { clientId: string; clie
           </p>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
