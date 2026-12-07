@@ -131,6 +131,15 @@
   --sa-text-secondary: #3A3A3F;          /* txt2 */
   --sa-text-tertiary: #62646B;           /* mut  */
   --sa-accent: #2460CF;                  /* blue */
+  /* The cost-build ramp, darkest first. One stacked bar on the product
+     page splits a client price into what each part of it buys, and a
+     categorical palette there reads as five unrelated things rather
+     than five slices of one number. */
+  --sa-s1: #0A3D91;
+  --sa-s2: #2460CF;
+  --sa-s3: #5B9BF5;
+  --sa-s4: #A6C8FA;
+  --sa-s5: #D6E5FD;
   --sa-accent-light: rgba(36,96,207,0.10);
   --sa-success: #1B7F45;                 /* good */
   --sa-success-bg: #E3F3E9;              /* goodbg */
@@ -206,6 +215,11 @@
   --sa-text-secondary: #C9CBD0;          /* txt2 */
   --sa-text-tertiary: #A0A3AA;           /* mut  */
   --sa-accent: #4C8DF6;                  /* blue */
+  --sa-s1: #1E4FA8;
+  --sa-s2: #3F7BE0;
+  --sa-s3: #7FAAF2;
+  --sa-s4: #B4CDF8;
+  --sa-s5: #DDE8FC;
   --sa-accent-light: rgba(76,141,246,0.16);
   --sa-success: #6FCF97;                 /* good */
   --sa-success-bg: #1F3A2B;              /* goodbg */

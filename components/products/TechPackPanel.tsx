@@ -87,32 +87,26 @@ export function TechPackPanel({
   const current = packs.find((p) => !p.superseded_at) ?? packs[0] ?? null;
   const history = packs.filter((p) => p.id !== current?.id);
 
-  const phasesOn = [needsDesign && "Design", needsTechpack && "Tech pack"].filter(Boolean) as string[];
-
+  // The two phase switches moved into the Stage card, which is the only
+  // thing they change. This panel is the versions — and it shows them
+  // whether or not the phase is on the timeline, because a signed pack
+  // from before somebody switched the phase off is still the spec the
+  // sample was made from.
   return (
     <Panel>
       <PanelHeader
-        title="Extra phases"
-        count={phasesOn.length > 0 ? phasesOn.length : null}
-        hint={phasesOn.length > 0 ? phasesOn.join(" · ") : "Neither is on this timeline"}
+        title="Tech pack"
+        count={packs.length > 0 ? packs.length : null}
+        hint={
+          current
+            ? current.client_signed_at && current.agency_signed_at
+              ? "Signed by both sides"
+              : "Not signed by both sides yet"
+            : "Nothing uploaded yet"
+        }
       />
 
-      <div className="flex flex-col gap-2.5 px-4 pb-4">
-        {([
-          ["design", "Design", needsDesign, "We're drawing it up."],
-          ["techpack", "Tech pack", needsTechpack, "A spec both sides sign before sampling."],
-        ] as const).map(([id, label, on, hint]) => (
-          <Switch
-            key={id}
-            checked={on}
-            onChange={(next) => togglePhase(id, next)}
-            label={label}
-            hint={hint}
-          />
-        ))}
-      </div>
-
-      {needsTechpack && (
+      {true && (
         <div className="border-t border-[var(--sa-border)] px-4 py-3">
           {/* Who's drawing it, and by when. Above the versions because the
               deadline is decided before there is anything to upload. */}
@@ -218,7 +212,7 @@ export function TechPackPanel({
         </div>
       )}
 
-      {!needsTechpack && error && <p className="px-4 pb-3 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
+      {error && <p className="px-4 pb-3 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
     </Panel>
   );
 }

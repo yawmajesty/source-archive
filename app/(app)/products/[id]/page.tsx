@@ -9,7 +9,6 @@ import { getJobForProduct, type ProductJobSummary } from "@/app/(app)/techpacks/
 import { ProductDetailClient } from "./ProductDetailClient";
 import { ProductionLogPanel } from "./ProductionLogPanel";
 import { StageSelector } from "./StageSelector";
-import { CostSheetPanel } from "./CostSheetPanel";
 import { ProductFabrics } from "./ProductFabrics";
 import { ClientBriefPanel } from "./ClientBriefPanel";
 import { getBriefForProduct } from "./brief-actions";
@@ -91,6 +90,19 @@ export default async function ProductDetailPage({ params }: Props) {
       priceHistory={priceHistory}
       tasks={tasks}
       techpackJob={techpackJob}
+      costSheet={costSheet}
+      costSheetLines={costLines}
+      canEditCosts={ctx ? can(ctx.role, ctx.permissions, "cost.view") : false}
+      productFabrics={
+        <ProductFabrics
+          productId={id}
+          initial={productFabrics}
+          library={fabricLibrary.map((f) => ({
+            id: f.id, name: f.name, code: f.code, tier: f.tier, category: f.category,
+          }))}
+          canEdit={ctx ? can(ctx.role, ctx.permissions, "fabric.edit") : false}
+        />
+      }
       stageSelector={
         <StageSelector
           productId={id}
@@ -110,20 +122,6 @@ export default async function ProductDetailPage({ params }: Props) {
             canReply={ctx ? can(ctx.role, ctx.permissions, "product.edit") : false}
           />
         )}
-        <ProductFabrics
-          productId={id}
-          initial={productFabrics}
-          library={fabricLibrary.map((f) => ({
-            id: f.id, name: f.name, code: f.code, tier: f.tier, category: f.category,
-          }))}
-          canEdit={ctx ? can(ctx.role, ctx.permissions, "fabric.edit") : false}
-        />
-        <CostSheetPanel
-          productId={id}
-          sheet={costSheet}
-          lines={costLines}
-          canEdit={ctx ? can(ctx.role, ctx.permissions, "cost.view") : false}
-        />
         <ProductionLogPanel
           productId={id}
           entries={logEntries}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Link2, Copy, Check, BookmarkPlus, Calculator } from "lucide-react";
 import {
   SECTIONS, UNITS, STATUS_LABEL, money, lineCost, computeBreakdown, canSaveToLibrary,
@@ -11,11 +11,21 @@ import {
   saveLineToFabricLibrary, shareWithFactory, revokeFactoryLink,
 } from "./cost-sheet-actions";
 
-export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialLines, canEdit }: {
+export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialLines, canEdit, onChange, bare }: {
   productId: string;
   sheet: CostSheet | null;
   lines: CostSheetLine[];
   canEdit: boolean;
+  /**
+   * Reports the sheet and its lines upward on every change.
+   *
+   * The panel owns them — it creates the sheet, adds lines and edits
+   * them in place — so a parent that needs the running total (the
+   * dialog's four figures) has to be told rather than ask.
+   */
+  onChange?: (sheet: CostSheet | null, lines: CostSheetLine[]) => void;
+  /** Inside the dialog the border and the title are the dialog's own. */
+  bare?: boolean;
 }) {
   const [sheet, setSheet] = useState(initialSheet);
   const [lines, setLines] = useState(initialLines);
@@ -29,6 +39,12 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
     () => (sheet ? computeBreakdown(sheet, lines) : null),
     [sheet, lines],
   );
+
+  // In an effect, not inside each setter: a dozen call sites set these,
+  // and a parent setState called during this component's render is the
+  // "Cannot update a component while rendering a different component"
+  // warning that follows.
+  useEffect(() => { onChange?.(sheet, lines); }, [sheet, lines, onChange]);
 
   async function start() {
     setBusy(true); setError(null);
@@ -124,8 +140,8 @@ export function CostSheetPanel({ productId, sheet: initialSheet, lines: initialL
   }
 
   return (
-    <div className="rounded-xl border border-[var(--sa-border)] p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className={bare ? "" : "rounded-xl border border-[var(--sa-border)] p-4"}>
+      <div className={bare ? "mb-3 hidden" : "mb-3 flex flex-wrap items-center gap-2"}>
         <Calculator size={15} className="text-[var(--sa-text-tertiary)]" />
         <p className="text-[13px] font-medium text-[var(--sa-text-primary)]">Production cost sheet</p>
         <span className="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"

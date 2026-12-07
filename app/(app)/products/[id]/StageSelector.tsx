@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { changeProductStage, confirmProductStage } from "./stage-actions";
+import { setProductPhases } from "./techpack-actions";
 import { STAGE_LABEL, stagesForProduct } from "@/lib/stages";
-import { Panel, PanelHeader } from "@/components/surface";
+import { Panel, PanelHeader, Switch } from "@/components/surface";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,9 +28,33 @@ export function StageSelector({ productId, stage, canChange, needsDesign, needsT
   needsDesign?: boolean;
   needsTechpack?: boolean;
 }) {
+  // The two optional phases live here rather than in their own card.
+  // They are the only thing that changes what this list contains, and
+  // keeping them in a separate panel meant switching one on and
+  // watching a list somewhere else grow a step — with two components
+  // holding their own copy of the same flag, which went out of step
+  // the moment either was toggled.
+  const [design, setDesign] = useState(Boolean(needsDesign));
+  const [techpack, setTechpack] = useState(Boolean(needsTechpack));
+  const [phaseError, setPhaseError] = useState<string | null>(null);
+
+  async function togglePhase(which: "design" | "techpack", next: boolean) {
+    setPhaseError(null);
+    if (which === "design") setDesign(next); else setTechpack(next);
+    const res = await setProductPhases(
+      productId,
+      which === "design" ? { needs_design: next } : { needs_techpack: next },
+    );
+    if (!res.success) {
+      setPhaseError(res.error);
+      // Put the switch back, or it claims something that did not happen.
+      if (which === "design") setDesign(!next); else setTechpack(!next);
+    }
+  }
+
   // A product cannot be moved into a phase it never signed up for, so the
   // list it offers is the product's own, not the canonical one.
-  const stages = stagesForProduct({ needs_design: needsDesign, needs_techpack: needsTechpack });
+  const stages = stagesForProduct({ needs_design: design, needs_techpack: techpack });
   const [current, setCurrent] = useState(stage);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +161,30 @@ export function StageSelector({ productId, stage, canChange, needsDesign, needsT
       )}
 
       {error && <p className="px-4 pb-3 text-[11.5px] text-[var(--sa-warning)]">{error}</p>}
+
+      <div className="flex flex-col gap-2.5 border-t border-[var(--sa-border)] px-4 py-3.5">
+        <p className="text-[11px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase">
+          Extra phases
+        </p>
+        <p className="text-[12px] text-[var(--sa-text-tertiary)]">
+          Switch one on and it joins the bar at the top, making up to nine stages.
+        </p>
+        <Switch
+          checked={design}
+          onChange={(next) => togglePhase("design", next)}
+          disabled={!canChange}
+          label="Design"
+          hint="We draw it up."
+        />
+        <Switch
+          checked={techpack}
+          onChange={(next) => togglePhase("techpack", next)}
+          disabled={!canChange}
+          label="Tech pack"
+          hint="A spec both sides sign before sampling."
+        />
+        {phaseError && <p className="text-[11.5px] text-[var(--sa-warning)]">{phaseError}</p>}
+      </div>
     </Panel>
   );
 }

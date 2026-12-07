@@ -1,37 +1,40 @@
 "use client";
 
-import { mediaKindFor } from "@/lib/product-media";
-
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ChevronDown, ChevronRight, Package,
-  CheckCircle, Plus, Upload, Edit2, X, Trash2, Image as ImageIcon,
-  FileText, TrendingUp, TrendingDown, DollarSign, Video, Sparkles,
+  ChevronRight, CheckCircle, Plus, Upload, Edit2, X, Trash2,
+  FileText, Video, Sparkles,
 } from "lucide-react";
 import { StageTrack } from "@/components/shared/StageTrack";
-import { StatusBadge, SampleStatusBadge } from "@/components/shared/StatusBadge";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UpdateItem } from "@/components/shared/UpdateItem";
 import { addProductUpdate, setUpdateVisibility } from "./update-actions";
-import { ProductHero } from "@/components/products/ProductHero";
-import { TrafficDot } from "@/components/shared/TrafficLight";
 import { cn } from "@/lib/utils";
 import { createTask } from "../../tasks/actions";
 import { uploadFile } from "@/lib/storage";
 import type { Product, Factory, Milestone, Update, Sample, Cost, Project, Client, Stage, BomItem, DocumentItem, PriceTier, CompositionTier, ProductionVariant, ProductionSize, ProductPriceHistoryEntry, Task } from "@/lib/mock-data";
-import { autoTagProduct, updateAutoTags, updateProductFields, deleteProductRow, createSampleForProduct, updateProductImages, updateProductDocuments, recordAgencyProductMedia } from "./actions";
+import { autoTagProduct, updateAutoTags, updateProductFields, deleteProductRow, createSampleForProduct, updateProductDocuments } from "./actions";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 import { Lightbox } from "@/components/shared/Lightbox";
 import { TechPackPanel } from "@/components/products/TechPackPanel";
 import { PriceChangeNotice } from "@/components/products/PriceChangeNotice";
-import { pricesDiffer } from "@/lib/price-notify";
 import { ProductDates } from "@/components/products/ProductDates";
 import { Button, Chip, Panel, PanelHeader, Toolbar } from "@/components/surface";
+import type { CostSheet, CostSheetLine } from "@/lib/cost-sheet";
+import { Section, SectionNav } from "./sections/Primitives";
+import { Overview } from "./sections/Overview";
+import { PriceSection } from "./sections/PriceSection";
+import { MaterialsSection, SamplesSection } from "./sections/MaterialsSamples";
+import { CostSheetDialog } from "./sections/CostSheetDialog";
 import type { ProductJobSummary } from "@/app/(app)/techpacks/production-actions";
 
+// Still the drawer's, which keeps the stored stage strings and the
+// quote currencies the rest of the page no longer asks about.
 const STAGES: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
 const CURRENCIES = ["USD", "GBP", "EUR", "CNY"];
+
 
 interface Props {
   product: Product;
@@ -52,6 +55,12 @@ interface Props {
   productionLog?: React.ReactNode;
   /** Rendered at the top of the right column — the stage control. */
   stageSelector?: React.ReactNode;
+  /** The cost sheet behind the price, opened from the Price section. */
+  costSheet?: CostSheet | null;
+  costSheetLines?: CostSheetLine[];
+  canEditCosts?: boolean;
+  /** The fabric library links, shown inside the Materials section. */
+  productFabrics?: React.ReactNode;
 }
 
 function EditProductDrawer({
@@ -319,105 +328,6 @@ function ExcludeProductModal({
  * in both — two copies of the state meant uploading a photo left the
  * gallery showing the old set until a reload.
  */
-function MediaSection({ productId, images, onChange }: {
-  productId: string;
-  images: string[];
-  onChange: (next: string[]) => void;
-}) {
-  const [viewing, setViewing] = useState<number | null>(null);
-  const setImages = onChange;
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
-    setUploading(true);
-    setUploadError(null);
-    const newUrls: string[] = [];
-    for (const file of files) {
-      const path = `${productId}/${Date.now()}-${file.name}`;
-      const { url, error } = await uploadFile("product-media", path, file);
-      if (error) { setUploadError(error); }
-      else if (url) { newUrls.push(url); }
-    }
-    if (newUrls.length) {
-      // Record attribution first — recordAgencyProductMedia re-derives
-      // products.images from product_media, so it keeps both in step.
-      const media = await recordAgencyProductMedia(
-        productId,
-        newUrls.map((u) => ({ url: u, kind: mediaKindFor(u) })),
-      );
-      if (!media.success) {
-        // Fall back to the plain images write so an upload is never lost.
-        const updated = [...images, ...newUrls];
-        const res = await updateProductImages(productId, updated);
-        if (!res.success) { setUploadError(`Saved to storage but DB update failed: ${res.error}`); }
-        else { setImages(updated); }
-      } else {
-        setImages([...images, ...newUrls]);
-      }
-    }
-    setUploading(false);
-    if (fileRef.current) fileRef.current.value = "";
-  }
-
-  async function removeImage(url: string) {
-    const updated = images.filter((u) => u !== url);
-    await updateProductImages(productId, updated);
-    setImages(updated);
-  }
-
-  return (
-    <div>
-      {images.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
-          {images.map((url) => (
-            <div key={url} className="group relative aspect-square rounded-[var(--sa-r-panel)] overflow-hidden border border-[var(--sa-border)] bg-[var(--sa-bg)]">
-              <button
-                type="button"
-                onClick={() => setViewing(images.indexOf(url))}
-                aria-label="View the full image"
-                className="block h-full w-full cursor-zoom-in"
-              >
-                <img loading="lazy" decoding="async" src={sizedImage(url, 300)} alt="" className="h-full w-full object-cover" />
-              </button>
-              <button
-                onClick={() => removeImage(url)}
-                className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white hover:bg-[var(--sa-warning)] transition-colors opacity-0 group-hover:opacity-100"
-              >
-                <Trash2 size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {viewing !== null && (
-        <Lightbox
-          items={images.map((u) => ({ url: u }))}
-          startIndex={viewing}
-          onClose={() => setViewing(null)}
-        />
-      )}
-      {images.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-[var(--sa-r-panel)] border border-dashed border-[var(--sa-border)] py-8 mb-3">
-          <ImageIcon size={24} className="text-[var(--sa-text-tertiary)]" />
-          <p className="text-[12px] text-[var(--sa-text-tertiary)]">No images yet</p>
-        </div>
-      )}
-      <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleUpload} />
-      <button
-        onClick={() => fileRef.current?.click()}
-        disabled={uploading}
-        className="flex items-center gap-1.5 rounded-[var(--sa-r-field)] border border-[var(--sa-border)] px-3 py-1.5 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] transition-colors disabled:opacity-60"
-      >
-        <Upload size={12} /> {uploading ? "Uploading…" : "Upload images / video"}
-      </button>
-      {uploadError && <p className="mt-2 text-[11px] text-[var(--sa-danger)]">Upload failed: {uploadError}</p>}
-    </div>
-  );
-}
 
 function formatDate(d: string | null) {
   if (!d) return "—";
@@ -690,547 +600,7 @@ function ProductionBreakdownSection({ product, onSaved }: { product: Product; on
   );
 }
 
-function CollapsibleSection({
-  title,
-  count,
-  hint,
-  defaultOpen = true,
-  children,
-}: {
-  title: string;
-  /** Sits with the title, the way it does on every other panel. */
-  count?: number | string | null;
-  hint?: string | null;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <Panel>
-      <PanelHeader
-        title={title}
-        count={count}
-        hint={hint}
-        onClick={() => setOpen((o) => !o)}
-        open={open}
-        right={
-          <motion.div animate={{ rotate: open ? 0 : -90 }} transition={{ duration: 0.2 }} className="shrink-0">
-            <ChevronDown size={13} className="text-[var(--sa-text-tertiary)]" />
-          </motion.div>
-        }
-      />
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="overflow-hidden"
-          >
-            <div className="px-4 pt-1 pb-4">{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Panel>
-  );
-}
 
-/**
- * A heading in the sidebar that folds a run of cards away.
- *
- * The right-hand column had grown to eleven stacked panels, four of them
- * tier editors that are empty on most styles. Rather than a card inside a
- * card — which reads as a mistake — this is a plain row of text with a
- * chevron, so what it hides keeps its own shape when opened.
- */
-function SidebarGroup({
-  title, summary, defaultOpen = false, children,
-}: {
-  title: string;
-  summary: string;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <Panel>
-      <PanelHeader
-        title={title}
-        hint={open ? null : summary}
-        onClick={() => setOpen((v) => !v)}
-        open={open}
-        right={
-          <motion.div animate={{ rotate: open ? 0 : -90 }} transition={{ duration: 0.18 }} className="shrink-0">
-            <ChevronDown size={12} className="text-[var(--sa-text-tertiary)]" />
-          </motion.div>
-        }
-      />
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeInOut" }}
-            className="overflow-hidden"
-          >
-            <div className="space-y-3 px-4 pt-1 pb-4">{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Panel>
-  );
-}
-
-interface TierRow { moq: string; unit_price_usd: string }
-
-const MARGIN_PRESETS: ReadonlyArray<{ label: string; value: number }> = [
-  { label: "Low",  value: 0.30 },
-  { label: "Med",  value: 0.50 },
-  { label: "High", value: 0.65 },
-];
-
-// Looks up the supplier (internal) cost relevant to a given client MOQ.
-// Picks the largest internal tier whose moq <= the row moq, or the smallest tier if below all,
-// otherwise falls back to the flat quoted_cost_usd. Returns null if no reference is available.
-function supplierCostForMoq(product: Product, moq: number): number | null {
-  const internal = product.internal_price_tiers ?? [];
-  if (internal.length > 0) {
-    const sorted = [...internal].sort((a, b) => a.moq - b.moq);
-    let best: PriceTier | null = null;
-    for (const t of sorted) {
-      if (t.moq <= moq) best = t;
-      else break;
-    }
-    return (best ?? sorted[0]).unit_price_usd;
-  }
-  return product.quoted_cost_usd ?? null;
-}
-
-/**
- * Pricing by cloth rather than quantity.
- *
- * A cashmere scarf has a price for 100% cashmere, another for 70/30 with
- * wool, another for a 50/50 — and the brand picks the blend before the
- * quantity. Volume tiers cannot say that, because what varies is the
- * material.
- *
- * Kept separate from the volume card rather than folded into it: the client
- * list and the supplier list are different numbers, and a blend is a choice
- * while a quantity is a consequence.
- */
-function CompositionPricingCard({
-  product, onSaved, kind, onClientPriceChanged,
-}: {
-  product: Product;
-  onSaved: (p: Partial<Product>) => void;
-  kind: "client" | "internal";
-  onClientPriceChanged: (fields: string[]) => void;
-}) {
-  const field = kind === "client" ? "composition_tiers" : "internal_composition_tiers";
-  const title = kind === "client" ? "Composition pricing (client)" : "Composition pricing (internal)";
-  const subtitle = kind === "client" ? "Shown in their portal when set" : "Supplier costs — internal only";
-  const source = (kind === "client" ? product.composition_tiers : product.internal_composition_tiers) ?? [];
-
-  type Row = { label: string; unit_price_usd: string; moq: string; note: string };
-  const initial: Row[] = source.map((t) => ({
-    label: t.label,
-    unit_price_usd: String(t.unit_price_usd),
-    moq: t.moq != null ? String(t.moq) : "",
-    note: t.note ?? "",
-  }));
-
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [rows, setRows] = useState<Row[]>(initial);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  const BLANK: Row = { label: "", unit_price_usd: "", moq: "", note: "" };
-
-  function startEdit() {
-    setRows(initial.length > 0 ? initial : [{ ...BLANK }]);
-    setSaveError(null);
-    setEditing(true);
-  }
-
-  async function handleSave() {
-    setSaving(true);
-    setSaveError(null);
-    const parsed: CompositionTier[] = rows
-      .map((r) => ({
-        label: r.label.trim(),
-        unit_price_usd: parseFloat(r.unit_price_usd),
-        moq: r.moq.trim() ? parseInt(r.moq) : null,
-        note: r.note.trim() || null,
-      }))
-      .filter((r) => r.label && Number.isFinite(r.unit_price_usd) && r.unit_price_usd > 0)
-      // Cheapest first, which is the order a brand reads them in.
-      .sort((a, b) => a.unit_price_usd - b.unit_price_usd);
-
-    const updates: Partial<Product> = { [field]: parsed };
-    const res = await updateProductFields(product.id, updates as Record<string, unknown>);
-    setSaving(false);
-    if (!res.success) {
-      // The columns arrive with migration 042.
-      setSaveError(
-        /composition_tiers/.test(res.error)
-          ? "Composition pricing needs a one-time database step — run migrations/042_composition_pricing.sql."
-          : res.error,
-      );
-      return;
-    }
-    const movedForClient = kind === "client" && source.length > 0 && pricesDiffer(source, parsed);
-    onSaved(updates);
-    setEditing(false);
-    if (movedForClient) onClientPriceChanged(["composition_tiers"]);
-  }
-
-  const inputCls =
-    "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
-  const miniLabel = "mb-0.5 block text-[9.5px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)]";
-
-  return (
-    <section className="overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)]">
-      <div className="flex items-center justify-between gap-2 px-4 py-3 panel-border-b">
-        <div className="min-w-0">
-          <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">{title}</span>
-          <span className="ml-2 text-[10px] text-[var(--sa-text-tertiary)]">{subtitle}</span>
-        </div>
-        {!editing && (
-          <button onClick={startEdit}
-            className="shrink-0 rounded-md border border-[var(--sa-border)] px-2.5 py-1 text-[11px] text-[var(--sa-text-secondary)] transition-colors hover:bg-[var(--sa-hover)]">
-            {source.length > 0 ? "Edit" : "Add blends"}
-          </button>
-        )}
-      </div>
-
-      <div className="px-4 py-3">
-        {kind === "client" && (
-          <p className="mb-2.5 text-[11px] leading-snug text-[var(--sa-text-tertiary)]">
-            Listed in the portal on its own, separately from volume pricing. Each price here is the
-            price — nothing is added to it or worked out from it.
-          </p>
-        )}
-        {!editing ? (
-          source.length === 0 ? (
-            <p className="text-[12px] text-[var(--sa-text-tertiary)]">
-              {kind === "client"
-                ? "No blends set. Add them for anything quoted by composition — wool, cashmere, blends."
-                : "No supplier blends set yet."}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {source.map((t, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[12.5px] leading-snug text-[var(--sa-text-primary)]">{t.label}</span>
-                    {(t.note || t.moq != null) && (
-                      <span className="block text-[11px] text-[var(--sa-text-tertiary)]">
-                        {[t.note, t.moq != null ? `min ${t.moq.toLocaleString()}` : null].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 sa-nums text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
-                    ${t.unit_price_usd.toFixed(2)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )
-        ) : (
-          <div className="flex flex-col gap-2">
-            {rows.map((r, i) => (
-              <div key={i} className="rounded-[var(--sa-r-field)] border border-[var(--sa-border)] p-2">
-                {/* This card lives in a 256-320px column, so roughly 230px of
-                    usable width. Four fields across a row cannot fit, and a
-                    w-full input used directly as a flex child will not shrink
-                    to try — which is how the first version burst its card. */}
-                <div className="flex items-start gap-1.5">
-                  <div className="min-w-0 flex-1">
-                    <label className={miniLabel}>Blend</label>
-                    <input
-                      className={inputCls}
-                      placeholder="100% cashmere"
-                      value={r.label}
-                      onChange={(e) => setRows((p) => p.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                    />
-                  </div>
-                  <button
-                    onClick={() => setRows((p) => p.filter((_, j) => j !== i))}
-                    aria-label="Remove this blend"
-                    className="mt-[18px] shrink-0 rounded-md p-1 text-[var(--sa-text-tertiary)] transition-colors hover:text-[var(--sa-warning)]"
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
-
-                <div className="mt-1.5 flex gap-1.5">
-                  <div className="min-w-0 flex-1">
-                    <label className={miniLabel}>Price / unit</label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-[var(--sa-text-tertiary)]">
-                        $
-                      </span>
-                      <input
-                        className={inputCls + " pl-5 sa-nums"}
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        value={r.unit_price_usd}
-                        onChange={(e) => setRows((p) => p.map((x, j) => (j === i ? { ...x, unit_price_usd: e.target.value } : x)))}
-                      />
-                    </div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <label className={miniLabel}>MOQ</label>
-                    <input
-                      className={inputCls + " sa-nums"}
-                      inputMode="numeric"
-                      placeholder="optional"
-                      value={r.moq}
-                      onChange={(e) => setRows((p) => p.map((x, j) => (j === i ? { ...x, moq: e.target.value } : x)))}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-1.5">
-                  <label className={miniLabel}>Note</label>
-                  <input
-                    className={inputCls}
-                    placeholder="handfeel, weight — optional"
-                    value={r.note}
-                    onChange={(e) => setRows((p) => p.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
-                  />
-                </div>
-              </div>
-            ))}
-            <button onClick={() => setRows((p) => [...p, { ...BLANK }])}
-              className="w-full rounded-md border border-dashed border-[var(--sa-border)] py-1.5 text-[11px] text-[var(--sa-text-secondary)] transition-colors hover:bg-[var(--sa-hover)]">
-              + Add a blend
-            </button>
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <button onClick={() => { setRows(initial); setSaveError(null); setEditing(false); }}
-                className="rounded-md px-2.5 py-1 text-[11px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]">
-                Cancel
-              </button>
-              <button onClick={handleSave} disabled={saving}
-                className="rounded-md bg-[var(--sa-accent)] px-3 py-1 text-[11px] font-medium text-white disabled:opacity-50">
-                {saving ? "Saving…" : "Save"}
-              </button>
-            </div>
-            {saveError && <p className="text-[11.5px] text-[var(--sa-warning)]">{saveError}</p>}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function VolumePricingCard({ product, onSaved, kind, onClientPriceChanged }: {
-  product: Product;
-  onSaved: (p: Partial<Product>) => void;
-  kind: "client" | "internal";
-  onClientPriceChanged: (fields: string[]) => void;
-}) {
-  const field = kind === "client" ? "price_tiers" : "internal_price_tiers";
-  const title = kind === "client" ? "Volume pricing (client)" : "Volume pricing (internal)";
-  const subtitle = kind === "client" ? "Shown to client when set" : "Supplier costs — internal only";
-  const source = (kind === "client" ? product.price_tiers : product.internal_price_tiers) ?? [];
-
-  const initial: TierRow[] = source.map((t) => ({
-    moq: String(t.moq),
-    unit_price_usd: String(t.unit_price_usd),
-  }));
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [rows, setRows] = useState<TierRow[]>(initial);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [suggestRow, setSuggestRow] = useState<number | null>(null);
-
-  function startEdit() {
-    setRows(initial.length > 0 ? initial : [{ moq: "", unit_price_usd: "" }]);
-    setSaveError(null);
-    setEditing(true);
-  }
-
-  function cancel() {
-    setRows(initial);
-    setSaveError(null);
-    setEditing(false);
-  }
-
-  function addRow() { setRows((prev) => [...prev, { moq: "", unit_price_usd: "" }]); }
-  function updateRow(i: number, patch: Partial<TierRow>) { setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, ...patch } : r)); }
-  function removeRow(i: number) { setRows((prev) => prev.filter((_, idx) => idx !== i)); }
-
-  async function handleSave() {
-    setSaving(true);
-    setSaveError(null);
-    const parsed: PriceTier[] = rows
-      .map((r) => ({ moq: parseInt(r.moq), unit_price_usd: parseFloat(r.unit_price_usd) }))
-      .filter((r) => Number.isFinite(r.moq) && r.moq > 0 && Number.isFinite(r.unit_price_usd) && r.unit_price_usd > 0)
-      .sort((a, b) => a.moq - b.moq);
-    const updates: Partial<Product> = { [field]: parsed };
-    const res = await updateProductFields(product.id, updates as Record<string, unknown>);
-    setSaving(false);
-    if (!res.success) {
-      setSaveError(res.error);
-      return;
-    }
-    // Tiers appearing for the first time are new information, not a
-    // change to something they were already quoted.
-    const movedForClient = kind === "client" && source.length > 0 && pricesDiffer(source, parsed);
-    onSaved(updates);
-    setEditing(false);
-    if (movedForClient) onClientPriceChanged(["price_tiers"]);
-  }
-
-  const inputCls = "w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-2.5 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors sa-nums";
-  const tiers = source;
-
-  return (
-    <section className="overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)]">
-      <div className="flex items-center justify-between px-4 py-3 panel-border-b">
-        <div>
-          <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sa-text-secondary)]">{title}</span>
-          <span className="ml-2 text-[10px] text-[var(--sa-text-tertiary)]">{subtitle}</span>
-        </div>
-        {!editing ? (
-          <button onClick={startEdit} className="text-[11px] text-[var(--sa-accent)] hover:opacity-70 transition-opacity">
-            {tiers.length > 0 ? "Edit" : "Add tiers"}
-          </button>
-        ) : (
-          <div className="flex items-center gap-2">
-            <button onClick={cancel} className="text-[11px] text-[var(--sa-text-tertiary)] hover:opacity-70">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="text-[11px] font-medium text-[var(--sa-accent)] hover:opacity-70 disabled:opacity-50 transition-opacity">
-              {saving ? "Saving…" : "Save"}
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="px-4 py-3">
-        {!editing ? (
-          tiers.length === 0 ? (
-            <p className="text-[12px] text-[var(--sa-text-tertiary)] italic">
-              {kind === "client"
-                ? "No volume tiers set. The single Quoted price will be shown to the client."
-                : "No supplier tiers set yet."}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-[12px]">
-                <thead>
-                  <tr className="text-left">
-                    <th className="pb-1.5 text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)] font-semibold">Units</th>
-                    <th className="pb-1.5 text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)] font-semibold text-right">Unit price</th>
-                    <th className="pb-1.5 text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)] font-semibold text-right">Line total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--sa-border)]">
-                  {tiers.map((t, i) => (
-                    <tr key={i}>
-                      <td className="py-1.5 sa-nums text-[var(--sa-text-secondary)]">{t.moq.toLocaleString()}</td>
-                      <td className="py-1.5 sa-nums font-semibold text-[var(--sa-text-primary)] text-right">${t.unit_price_usd.toFixed(2)}</td>
-                      <td className="py-1.5 sa-nums text-[var(--sa-text-tertiary)] text-right">${(t.moq * t.unit_price_usd).toLocaleString("en-US", { maximumFractionDigits: 0 })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : (
-          <div className="flex flex-col gap-2">
-            {rows.map((r, i) => {
-              const moqNum = parseInt(r.moq);
-              const cost = kind === "client" && Number.isFinite(moqNum) && moqNum > 0
-                ? supplierCostForMoq(product, moqNum)
-                : null;
-              const showSuggest = kind === "client" && suggestRow === i && cost != null && cost > 0;
-              return (
-                <div key={i} className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <input
-                        className={inputCls}
-                        type="number"
-                        min="1"
-                        placeholder="Units (e.g. 100)"
-                        value={r.moq}
-                        onChange={(e) => updateRow(i, { moq: e.target.value })}
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <input
-                        className={inputCls}
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        placeholder="Unit price USD"
-                        value={r.unit_price_usd}
-                        onFocus={() => kind === "client" && setSuggestRow(i)}
-                        onBlur={() => setTimeout(() => setSuggestRow((cur) => cur === i ? null : cur), 150)}
-                        onChange={(e) => updateRow(i, { unit_price_usd: e.target.value })}
-                      />
-                    </div>
-                    <button
-                      onClick={() => removeRow(i)}
-                      className="rounded-md p-1.5 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] transition-colors"
-                      title="Remove tier"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                  {showSuggest && (
-                    <div className="flex items-center flex-wrap gap-1.5 pl-1">
-                      <span className="flex items-center gap-1 text-[10px] text-[var(--sa-text-tertiary)]">
-                        <Sparkles size={10} className="text-[var(--sa-accent)]" /> Suggested
-                      </span>
-                      {MARGIN_PRESETS.map((m) => {
-                        const price = cost! / (1 - m.value);
-                        return (
-                          <button
-                            key={m.label}
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              updateRow(i, { unit_price_usd: price.toFixed(2) });
-                              setSuggestRow(null);
-                            }}
-                            className="rounded-md border border-[var(--sa-border)] bg-[var(--sa-window)] px-2 py-0.5 text-[10px] text-[var(--sa-text-primary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors"
-                          >
-                            {m.label} · ${price.toFixed(2)}
-                            <span className="ml-1 text-[9px] text-[var(--sa-text-tertiary)]">{Math.round(m.value * 100)}% margin</span>
-                          </button>
-                        );
-                      })}
-                      <span className="text-[10px] text-[var(--sa-text-tertiary)] italic">based on ${cost!.toFixed(2)} cost</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            <button
-              onClick={addRow}
-              className="flex items-center justify-center gap-1 rounded-[var(--sa-r-field)] border border-dashed border-[var(--sa-border)] py-1.5 text-[11px] font-medium text-[var(--sa-text-secondary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors"
-            >
-              <Plus size={11} /> Add tier
-            </button>
-            {saveError && (
-              <p className="text-[11px] text-[var(--sa-warning)] mt-1">
-                Couldn't save: {saveError}
-                {/column.*does not exist/i.test(saveError) && (
-                  <span className="block text-[10px] text-[var(--sa-text-tertiary)] mt-0.5">
-                    Run the ALTER TABLE migration in Supabase to add the price_tiers / internal_price_tiers columns.
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
 
 const PRICE_FIELD_LABELS: Record<string, string> = {
   target_cost_usd: "Target cost",
@@ -1329,226 +699,6 @@ function PriceHistoryCard({ history }: { history: ProductPriceHistoryEntry[] }) 
   );
 }
 
-function PricingCard({ product, onSaved, onClientPriceChanged }: {
-  product: Product;
-  onSaved: (p: Partial<Product>) => void;
-  /** Fired when a figure the client can see has actually moved. */
-  onClientPriceChanged: (fields: string[]) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  // IMPORTANT: do not use String(value) directly — when value is null it produces
-  // the literal string "null" which contaminates the input. Render empty instead.
-  const [target, setTarget] = useState(product.target_cost_usd != null ? String(product.target_cost_usd) : "");
-  const [quoted, setQuoted] = useState(product.quoted_cost_usd != null ? String(product.quoted_cost_usd) : "");
-  const [currency, setCurrency] = useState<"USD" | "GBP" | "EUR" | "CNY">((product.quoted_cost_currency as any) ?? "USD");
-  const [orderQty, setOrderQty] = useState(product.order_qty != null ? String(product.order_qty) : "");
-  const [sampleFee, setSampleFee] = useState(product.sample_fee_usd != null ? String(product.sample_fee_usd) : "");
-  const [sampleCost, setSampleCost] = useState(product.sample_cost_usd != null ? String(product.sample_cost_usd) : "");
-  const [sampleDate, setSampleDate] = useState(product.expected_sample_date ?? "");
-
-  // Parse a user-entered numeric string. Returns null for empty/invalid input
-  // so we don't silently write 0 over a real price.
-  const parseNum = (raw: string): number | null => {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? n : null;
-  };
-
-  async function handleSave() {
-    setSaving(true);
-    setSaveError(null);
-    const updates: Partial<Product> = {
-      target_cost_usd: parseNum(target),
-      quoted_cost_usd: parseNum(quoted),
-      quoted_cost_currency: currency,
-      order_qty: parseNum(orderQty),
-      sample_fee_usd: parseNum(sampleFee),
-      sample_cost_usd: parseNum(sampleCost),
-      expected_sample_date: sampleDate || null,
-    };
-    const res = await updateProductFields(product.id, updates as Record<string, unknown>);
-    setSaving(false);
-    if (!res.success) { setSaveError(res.error); return; }
-    // Of everything on this card, only the quoted price reaches the
-    // client. Target cost, sample cost and order quantity are ours.
-    //
-    // Setting a price for the first time is not a price change — there is
-    // nothing the client could already have been told — so the prompt
-    // only appears when there was a figure there before.
-    const movedForClient =
-      product.quoted_cost_usd != null &&
-      pricesDiffer(product.quoted_cost_usd, updates.quoted_cost_usd);
-    onSaved(updates);
-    setEditing(false);
-    if (movedForClient) onClientPriceChanged(["quoted_cost_usd"]);
-  }
-
-  const inputCls = "sa-nums w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)] transition-colors";
-  const labelCls = "text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)] mb-1";
-
-  return (
-    <Panel>
-      <PanelHeader
-        title="Pricing"
-        hint={
-          product.quoted_cost_usd != null
-            ? `${product.quoted_cost_currency} ${product.quoted_cost_usd.toFixed(2)} to the client`
-            : "No price to the client yet"
-        }
-        right={
-          !editing ? (
-            <Button kind="glass" onClick={() => setEditing(true)} className="h-[28px] px-3 text-[12px]">Edit</Button>
-          ) : (
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button kind="quiet" onClick={() => setEditing(false)} className="h-[28px] px-2.5 text-[12px]">Cancel</Button>
-              <Button kind="primary" onClick={handleSave} disabled={saving} className="h-[28px] px-3 text-[12px]">
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          )
-        }
-      />
-      <div className="space-y-3 px-4 pt-1 pb-4">
-        {editing ? (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <p className={labelCls}>Target cost (USD)</p>
-                <p className="text-[10px] text-[var(--sa-text-tertiary)] -mt-0.5 mb-1">Our internal target — cost side of P&L</p>
-                <input className={inputCls} type="number" step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="e.g. 17" />
-              </div>
-              <div>
-                <p className={labelCls}>Price to client</p>
-                <p className="text-[10px] text-[var(--sa-text-tertiary)] -mt-0.5 mb-1">Final unit price you quote the client — revenue side</p>
-                <input className={inputCls} type="number" step="0.01" value={quoted} onChange={(e) => setQuoted(e.target.value)} placeholder="e.g. 24" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div><p className={labelCls}>Currency</p>
-                <select className={inputCls} value={currency} onChange={(e) => setCurrency(e.target.value as any)}>
-                  {["USD", "GBP", "EUR", "CNY"].map((c) => <option key={c} value={c}>{c}</option>)}
-                </select></div>
-              <div><p className={labelCls}>Order qty</p>
-                <input className={inputCls} type="number" value={orderQty} onChange={(e) => setOrderQty(e.target.value)} placeholder="TBD" /></div>
-            </div>
-            <div className="border-t border-[var(--sa-border)] pt-3">
-              <p className="text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-2">Sampling</p>
-              <div className="grid grid-cols-2 gap-2 mb-2">
-                <div><p className={labelCls}>Sample fee (client)</p>
-                  <input className={inputCls} type="number" step="0.01" value={sampleFee} onChange={(e) => setSampleFee(e.target.value)} placeholder="0.00" /></div>
-                <div><p className={labelCls}>Sample cost (internal)</p>
-                  <input className={inputCls} type="number" step="0.01" value={sampleCost} onChange={(e) => setSampleCost(e.target.value)} placeholder="0.00" /></div>
-              </div>
-              <div><p className={labelCls}>Expected sample date</p>
-                <input className={inputCls} type="date" value={sampleDate} onChange={(e) => setSampleDate(e.target.value)} /></div>
-            </div>
-            {saveError && (
-              <p className="text-[11px] text-[var(--sa-warning)] mt-1">Couldn't save: {saveError}</p>
-            )}
-          </>
-        ) : (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: "Target", value: product.target_cost_usd != null ? `$${product.target_cost_usd.toFixed(2)}` : "—" },
-                { label: "Price to client", value: product.quoted_cost_usd != null ? `${product.quoted_cost_currency} ${product.quoted_cost_usd.toFixed(2)}` : "—" },
-                { label: "Order qty", value: product.order_qty?.toLocaleString() ?? "—" },
-                { label: "Sample fee", value: product.sample_fee_usd != null ? `$${product.sample_fee_usd.toFixed(2)}` : "—" },
-              ].map(({ label, value }) => (
-                <div key={label} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                  <p className="sa-nums mt-0.5 text-[13px] font-semibold text-[var(--sa-text-primary)]">{value}</p>
-                </div>
-              ))}
-            </div>
-            {(product.sample_cost_usd != null || product.expected_sample_date) && (
-              <div className="space-y-1 rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-hover)] px-3 py-2">
-                {product.sample_cost_usd != null && (
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[var(--sa-text-tertiary)]">Sample cost (internal)</span>
-                    <span className="sa-nums text-[var(--sa-text-secondary)]">${product.sample_cost_usd.toFixed(2)}</span>
-                  </div>
-                )}
-                {product.expected_sample_date && (
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[var(--sa-text-tertiary)]">Expected sample</span>
-                    <span className="text-[var(--sa-text-secondary)]">{formatDate(product.expected_sample_date)}</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function SampleCard({ sample }: { sample: Sample }) {
-  // A sample that has arrived is waiting on us, not in trouble. Red is
-  // spent on one thing here: a sample that came back rejected.
-  const trafficStatus =
-    sample.status === "approved"
-      ? "green"
-      : sample.status === "rejected"
-      ? "red"
-      : "grey";
-
-  return (
-    <div className="space-y-3 rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <TrafficDot status={trafficStatus} />
-          <span className="text-[13px] font-semibold text-[var(--sa-text-primary)]">
-            Round {sample.round}
-          </span>
-        </div>
-        <SampleStatusBadge status={sample.status} />
-      </div>
-
-      {/* Timeline */}
-      <div className="flex items-center gap-2 text-[12px] text-[var(--sa-text-secondary)]">
-        <span>Sent {formatDate(sample.sent_date)}</span>
-        {sample.received_date && (
-          <>
-            <span className="text-[var(--sa-text-tertiary)]">→</span>
-            <span>Received {formatDate(sample.received_date)}</span>
-          </>
-        )}
-      </div>
-
-      {/* Courier */}
-      <div className="flex items-center gap-2 text-[12px] text-[var(--sa-text-tertiary)]">
-        <span>{sample.courier}</span>
-        {sample.tracking_number && (
-          <>
-            <span>·</span>
-            <span className="sa-nums">{sample.tracking_number}</span>
-          </>
-        )}
-      </div>
-
-      {/* Feedback */}
-      {sample.feedback && (
-        <div className="rounded-[var(--sa-r-field)] bg-[var(--sa-hover)] p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sa-text-tertiary)] mb-1">Feedback</p>
-          <p className="text-[12px] text-[var(--sa-text-secondary)] leading-relaxed">{sample.feedback}</p>
-        </div>
-      )}
-
-      {/* Approve button */}
-      {sample.status === "received" && !sample.approved_at && (
-        <Button kind="primary" className="w-full">
-          <CheckCircle size={13} strokeWidth={2.5} />
-          Mark as approved
-        </Button>
-      )}
-    </div>
-  );
-}
 
 function AddMaterialModal({
   productId, existingBom, onClose, onSaved,
@@ -1860,6 +1010,10 @@ export function ProductDetailClient({
   techpackJob,
   productionLog,
   stageSelector,
+  costSheet = null,
+  costSheetLines = [],
+  canEditCosts = false,
+  productFabrics,
 }: Props) {
   const router = useRouter();
   const [product, setProduct] = useState(initialProduct);
@@ -1872,6 +1026,23 @@ export function ProductDetailClient({
   // Which client-facing price fields were just saved, if any. Set by the
   // pricing cards and cleared when the prompt is answered or dismissed.
   const [priceNotice, setPriceNotice] = useState<string[] | null>(null);
+  const [showCostSheet, setShowCostSheet] = useState(false);
+
+  /**
+   * A date under each step of the bar, from what the product already
+   * knows rather than from a column nobody writes to. Only the steps
+   * that have one get a line; the rest stay blank rather than showing
+   * an invented date.
+   */
+  const stageDates: Record<string, string> = {};
+  if (product.expected_sample_date) {
+    const when = formatDate(product.expected_sample_date);
+    stageDates[product.stage === "revision" ? "revision" : "sampling"] =
+      `Round ${product.sample_round ?? 1} due ${when}`;
+  }
+  if (product.lead_time_days != null) {
+    stageDates.production = `${product.lead_time_days} day run`;
+  }
 
   async function setProductionExclusion(reason: string | null) {
     setExcludeSaving(true);
@@ -2045,436 +1216,239 @@ export function ProductDetailClient({
         </div>
       )}
 
-      {/* The name, where it is, and the track it is on. */}
-      <motion.div
-        initial={{ opacity: 0, y: -6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="shrink-0 px-4 pt-1 pb-4 md:px-6"
-      >
-        <div className="mb-3 flex min-w-0 flex-col gap-1.5">
-          <h1 className="text-[22px] leading-tight font-semibold text-[var(--sa-text-primary)]">
+      {/* The name, the track it is on, and the jump list. All of it
+          fixed above the scroll: on a page this long the stage bar is
+          the one thing you want still on screen when you are three
+          sections down looking at a cost. */}
+      <div className="shrink-0 px-4 pt-1 pb-3 md:px-6">
+        <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2.5">
+          <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-[var(--sa-text-primary)]">
             {product.name}
           </h1>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <StatusBadge stage={product.stage} />
-            {product.category && <Chip>{product.category}</Chip>}
-            {factory && <Chip>{factory.name}</Chip>}
-          </div>
+          <StatusBadge stage={product.stage} />
+          {product.category && <Chip>{product.category}</Chip>}
+          {factory && <Chip>{factory.name}</Chip>}
         </div>
 
-        {/* Stage track — animated, with labels */}
         <div className="sa-glass rounded-[var(--sa-r-card)] px-4 py-3.5">
-          <StageTrack currentStage={product.stage} animated showLabels size="md" />
-        </div>
-      </motion.div>
-
-      {/* Body — the hero across the top, then two columns under it.
-          One scroll for the whole page: the columns used to scroll
-          separately, which cannot work with something full width above
-          them, and a page read like a shop scrolls as one thing. */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="px-4 pt-5 md:px-6">
-          <ProductHero
-            product={product}
-            images={productImages}
-            description={(product as unknown as { description?: string | null }).description ?? null}
-            onSaveDescription={saveDescription}
+          <StageTrack
+            currentStage={product.stage}
+            animated
+            showLabels
+            size="md"
+            phases={{ needs_design: product.needs_design, needs_techpack: product.needs_techpack }}
+            dates={stageDates}
           />
         </div>
 
-        <div className="md:flex">
-        {/* Left column */}
-        <div className="px-4 md:px-6 py-5 space-y-4 md:flex-[7] md:min-w-0">
+        {/* Said once, at the top, because everything below it assumes
+            you know: this page shows the cost build and the margin,
+            and the client's own page shows neither. */}
+        <p className="mt-3 rounded-[var(--sa-r-panel)] bg-[var(--sa-chip)] px-3 py-2 text-[12px] text-[var(--sa-text-tertiary)]">
+          Agency view: full cost build, your margin, and the price the client pays.
+        </p>
 
-          {/* Details */}
-          <CollapsibleSection title="Details">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {[
-                { label: "Factory", value: factory?.name ?? "Not assigned" },
-                { label: "City / Country", value: factory ? [factory.city, factory.country].filter(Boolean).join(", ") || "—" : "—" },
-                { label: "MOQ", value: product.moq != null ? product.moq.toLocaleString() : "—" },
-                { label: "Order qty", value: product.order_qty ? product.order_qty.toLocaleString() : "—" },
-                { label: "Lead time", value: product.lead_time_days != null ? `${product.lead_time_days} days` : "—" },
-                { label: "Quote currency", value: product.quoted_cost_currency },
-              ].map(({ label, value }) => (
-                <div key={label} className="flex flex-col gap-0.5">
-                  <span className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</span>
-                  <span className="text-[13px] text-[var(--sa-text-primary)]">{value}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Cost comparison */}
-            <div className="mt-4 flex items-center gap-4 rounded-[var(--sa-r-panel)] bg-[var(--sa-bg)] p-3">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Target</span>
-                <span className="sa-nums text-[15px] font-semibold text-[var(--sa-text-primary)]">
-                  ${product.target_cost_usd}
-                </span>
-              </div>
-              <ChevronRight size={14} className="text-[var(--sa-text-tertiary)]" />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">Quoted</span>
-                <span
-                  className={cn(
-                    "sa-nums text-[15px] font-semibold",
-                    product.quoted_cost_usd == null
-                      ? "text-[var(--sa-text-tertiary)]"
-                      : variancePct != null && Math.abs(variancePct) > 5
-                      ? variancePct > 0
-                        ? "text-[var(--sa-success)]"
-                        : "text-[var(--sa-danger)]"
-                      : "text-[var(--sa-text-primary)]"
-                  )}
-                >
-                  {product.quoted_cost_usd != null ? `$${product.quoted_cost_usd}` : "—"}
-                </span>
-              </div>
-              {variancePct != null && (
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    variancePct > 5
-                      ? "bg-[var(--sa-success-bg)] text-[var(--sa-success)]"
-                      : variancePct < -5
-                      ? "bg-[var(--sa-warning-bg)] text-[var(--sa-danger)]"
-                      : "bg-[var(--sa-hover)] text-[var(--sa-text-secondary)]"
-                  )}
-                >
-                  {variancePct > 0 ? "+" : ""}{variancePct.toFixed(1)}%
-                </span>
-              )}
-            </div>
-          </CollapsibleSection>
-
-          {/* Media */}
-          <CollapsibleSection title="Images & video">
-            <MediaSection productId={product.id} images={productImages} onChange={setProductImages} />
-          </CollapsibleSection>
-
-          {/* Auto tags */}
-          <CollapsibleSection title="Auto tags">
-            <AutoTagsSection product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} />
-          </CollapsibleSection>
-
-          {/* Production breakdown */}
-          <CollapsibleSection title="Production breakdown" hint="Sizes × colours, as the factory invoice reads it">
-            <ProductionBreakdownSection product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} />
-          </CollapsibleSection>
-
-          {/* BOM */}
-          <CollapsibleSection title="Bill of materials">
-            {localBom.length === 0 ? (
-              <p className="text-[13px] text-[var(--sa-text-tertiary)]">No materials added yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-[12px]">
-                  <thead>
-                    <tr className="border-b border-[var(--sa-border)]">
-                      {["Material", "Supplier", "Unit cost", "Notes"].map((h) => (
-                        <th key={h} className="pb-2 text-left font-semibold text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {localBom.map((item) => (
-                      <tr key={item.id} className="border-b border-[var(--sa-border)] last:border-0">
-                        <td className="py-2 pr-4 font-medium text-[var(--sa-text-primary)]">{item.material}</td>
-                        <td className="py-2 pr-4 text-[var(--sa-text-secondary)]">{item.supplier}</td>
-                        <td className="py-2 pr-4 sa-nums text-[var(--sa-text-primary)]">${item.unit_cost_usd}</td>
-                        <td className="py-2 text-[var(--sa-text-tertiary)] italic">{item.notes || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <button onClick={() => setShowAddMaterial(true)} className="mt-3 flex items-center gap-1.5 text-[12px] text-[var(--sa-accent)] hover:opacity-80 transition-opacity">
-              <Plus size={12} strokeWidth={2.5} /> Add material
-            </button>
-          </CollapsibleSection>
-
-          {/* Colorways */}
-          {product.colorways.length > 0 && (
-            <CollapsibleSection title="Colourways & variants">
-              <div className="flex flex-wrap gap-2">
-                {product.colorways.map((c) => (
-                  <span
-                    key={c}
-                    className="rounded-full border border-[var(--sa-border-strong)] px-3 py-1 text-[12px] font-medium text-[var(--sa-text-secondary)] hover:border-[var(--sa-accent)] hover:text-[var(--sa-accent)] transition-colors cursor-default"
-                  >
-                    {c}
-                  </span>
-                ))}
-              </div>
-            </CollapsibleSection>
-          )}
-
-          {/* Samples */}
-          <CollapsibleSection title="Samples" count={localSamples.length}>
-            {localSamples.length === 0 ? (
-              <p className="text-[13px] text-[var(--sa-text-tertiary)]">No samples yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {localSamples.map((s) => <SampleCard key={s.id} sample={s} />)}
-              </div>
-            )}
-            <button onClick={() => setShowAddSample(true)} className="mt-3 flex items-center gap-1.5 text-[12px] text-[var(--sa-accent)] hover:opacity-80 transition-opacity">
-              <Plus size={12} strokeWidth={2.5} /> Add sample
-            </button>
-          </CollapsibleSection>
-
-          {/* Costs */}
-          {costs.length > 0 && (
-            <CollapsibleSection title="Production costs">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-[12px]">
-                  <thead>
-                    <tr className="border-b border-[var(--sa-border)]">
-                      {["Date", "Category", "Description", "Amount", "Billable"].map((h) => (
-                        <th key={h} className="pb-2 text-left font-semibold text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {costs.map((c) => (
-                      <tr key={c.id} className="border-b border-[var(--sa-border)] last:border-0">
-                        <td className="py-2 pr-4 text-[var(--sa-text-tertiary)]">{formatDate(c.date_paid)}</td>
-                        <td className="py-2 pr-4">
-                          <span className="rounded-full bg-[var(--sa-hover)] px-2 py-0.5 text-[10px] capitalize text-[var(--sa-text-secondary)]">
-                            {c.category}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-4 text-[var(--sa-text-primary)]">{c.description}</td>
-                        <td className="py-2 pr-4 sa-nums text-[var(--sa-text-primary)]">
-                          ${c.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                        </td>
-                        <td className="py-2">
-                          {c.billable_to_client ? (
-                            <span className="text-[10px] text-[var(--sa-success)]">Yes</span>
-                          ) : (
-                            <span className="text-[10px] text-[var(--sa-text-tertiary)]">No</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CollapsibleSection>
-          )}
-
-          {/* Documents */}
-          <CollapsibleSection title="Documents" hint="Tech packs and specs">
-            <DocumentsSection productId={product.id} initialDocs={localDocs} />
-          </CollapsibleSection>
-
-          {/* Profit & Sampling P&L */}
-          {(product.quoted_cost_usd != null || product.sample_fee_usd != null || product.sample_cost_usd != null) && (
-            <CollapsibleSection title="Profit & Sampling P&L">
-              {(() => {
-                const hasProd = product.quoted_cost_usd != null;
-                const hasSampling = product.sample_fee_usd != null || product.sample_cost_usd != null;
-                const unitMargin = hasProd && product.target_cost_usd != null ? product.quoted_cost_usd! - product.target_cost_usd : null;
-                const marginPct = unitMargin != null && product.target_cost_usd != null && product.target_cost_usd > 0 ? (unitMargin / product.target_cost_usd) * 100 : null;
-                const qty = product.order_qty ?? product.moq ?? 0;
-                const totalMargin = unitMargin != null ? unitMargin * qty : null;
-                const isProfit = unitMargin != null ? unitMargin >= 0 : null;
-                const sampleFee = product.sample_fee_usd ?? 0;
-                const sampleCost = product.sample_cost_usd ?? 0;
-                const sampleMargin = sampleFee - sampleCost;
-                const sampleMarginPct = sampleFee > 0 ? (sampleMargin / sampleFee) * 100 : null;
-
-                return (
-                  <div className="space-y-4">
-                    {hasProd && (
-                      <div className="space-y-3">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)]">Production Margin</p>
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          {[
-                            { label: "Target cost", value: product.target_cost_usd != null ? `$${product.target_cost_usd.toFixed(2)}` : "—", neutral: true },
-                            { label: "Quoted / sell", value: `$${product.quoted_cost_usd!.toFixed(2)}`, neutral: true },
-                            { label: "Unit margin", value: unitMargin != null ? `${unitMargin >= 0 ? "+" : ""}$${unitMargin.toFixed(2)}` : "—", neutral: unitMargin == null, positive: isProfit ?? false },
-                            { label: `Total (×${qty.toLocaleString()})`, value: totalMargin != null ? `${totalMargin >= 0 ? "+" : ""}$${totalMargin.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "—", neutral: totalMargin == null, positive: isProfit ?? false },
-                          ].map(({ label, value, neutral, positive }) => (
-                            <div key={label} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3">
-                              <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                              <p className={cn("mt-0.5 sa-nums text-[15px] font-semibold", neutral ? "text-[var(--sa-text-primary)]" : positive ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>{value}</p>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex items-center gap-2 rounded-[var(--sa-r-field)] bg-[var(--sa-hover)] px-3 py-2">
-                          {isProfit ? <TrendingUp size={13} className="text-[var(--sa-success)] shrink-0" /> : <TrendingDown size={13} className="text-[var(--sa-danger)] shrink-0" />}
-                          <span className={cn("text-[13px] font-semibold", isProfit ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>
-                            {isProfit ? "In profit" : "Below target"} · {marginPct != null ? `${Math.abs(marginPct).toFixed(1)}% margin` : "—"}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {hasSampling && (
-                      <div className="space-y-3">
-                        {hasProd && <div className="border-t border-[var(--sa-border)]" />}
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)]">Sampling P&L</p>
-                        <div className="grid grid-cols-3 gap-3">
-                          {[
-                            { label: "Fee charged", value: sampleFee > 0 ? `$${sampleFee.toFixed(2)}` : "—", neutral: true },
-                            { label: "Internal cost", value: sampleCost > 0 ? `$${sampleCost.toFixed(2)}` : "—", neutral: true },
-                            { label: "Sample margin", value: `${sampleMargin >= 0 ? "+" : ""}$${sampleMargin.toFixed(2)}`, positive: sampleMargin >= 0 },
-                          ].map(({ label, value, neutral, positive }) => (
-                            <div key={label} className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] p-3">
-                              <p className="text-[10px] uppercase tracking-wide text-[var(--sa-text-tertiary)]">{label}</p>
-                              <p className={cn("mt-0.5 sa-nums text-[15px] font-semibold", neutral ? "text-[var(--sa-text-primary)]" : positive ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>{value}</p>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex items-center gap-2 rounded-[var(--sa-r-field)] bg-[var(--sa-hover)] px-3 py-2">
-                          {sampleMargin >= 0 ? <TrendingUp size={13} className="text-[var(--sa-success)] shrink-0" /> : <TrendingDown size={13} className="text-[var(--sa-danger)] shrink-0" />}
-                          <span className={cn("text-[13px] font-semibold", sampleMargin >= 0 ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]")}>
-                            {sampleMargin >= 0 ? "Sampling profitable" : "Sampling at a loss"}
-                            {sampleMarginPct != null ? ` · ${Math.abs(sampleMarginPct).toFixed(1)}% margin` : ""}
-                          </span>
-                          {(sampleFee === 0 && sampleCost > 0) && (
-                            <span className="ml-auto text-[11px] text-[var(--sa-text-tertiary)]">No fee set — unrecovered cost</span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-            </CollapsibleSection>
-          )}
-
-          {productionLog}
-        </div>
-
-        {/* Right rail — below on mobile, a column of its own on desktop.
-            The handoff's order, top to bottom: where the style is, what
-            it owes, what was said about it, what it is worth. Panels
-            float on the page background with a gap between them, the
-            same as every other screen; the rail used to be one solid
-            slab with a border down its left, which read as a different
-            application bolted on. */}
-        <div className="flex flex-col gap-4 px-4 pb-5 md:max-w-[340px] md:min-w-72 md:flex-[3] md:py-5">
-
-          {stageSelector}
-
-          {/* Design and Tech pack — the two optional phases. They sit
-              with the stage list because that is what they change: a
-              phase switched on here appears as a step above. */}
-          <TechPackPanel
-            productId={product.id}
-            needsDesign={Boolean(product.needs_design)}
-            needsTechpack={Boolean(product.needs_techpack)}
+        <div className="mt-3">
+          <SectionNav
+            items={[
+              { id: "overview", label: "Overview" },
+              { id: "price", label: "Price" },
+              { id: "materials", label: "Materials" },
+              { id: "samples", label: "Samples" },
+              { id: "production", label: "Production" },
+              { id: "files", label: "Documents" },
+            ]}
           />
-
-          {/* Dates — what the Milestones list became. The old one read a
-              table nothing could write to, so it said "No milestones" on
-              every product in the system. This one gathers the dates the
-              product really has and lets you add your own. */}
-          <ProductDates
-            productId={product.id}
-            projectId={project?.id ?? null}
-            expectedSampleDate={product.expected_sample_date ?? null}
-            samples={localSamples}
-            milestones={milestones}
-            tasks={tasks}
-            job={techpackJob}
-            canEdit={Boolean(project)}
-          />
-
-          {/* Updates */}
-          <Panel>
-            <PanelHeader
-              title="Updates"
-              count={localUpdates.length > 0 ? localUpdates.length : null}
-              hint={localUpdates.length === 0 ? "Nothing said about this style yet" : null}
-            />
-
-            <div className="px-4 pb-3">
-              <div className="flex gap-2">
-                <input
-                  value={newUpdate}
-                  onChange={(e) => setNewUpdate(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") addUpdate(); }}
-                  disabled={postingUpdate}
-                  placeholder="Add an update…"
-                  className="h-[34px] min-w-0 flex-1 rounded-full border border-[var(--sa-border)] bg-[var(--sa-window)] px-3.5 text-[12.5px] text-[var(--sa-text-primary)] transition-colors outline-none placeholder:text-[var(--sa-text-tertiary)] focus:border-[var(--sa-accent)] disabled:opacity-60"
-                />
-                <Button
-                  kind="primary"
-                  onClick={addUpdate}
-                  disabled={!newUpdate.trim() || postingUpdate}
-                  title="Post this update"
-                  className="px-4"
-                >
-                  {postingUpdate ? "Posting…" : "Post"}
-                </Button>
-              </div>
-              {updateError && (
-                <p className="pt-1.5 text-[11.5px] text-[var(--sa-warning)]">{updateError}</p>
-              )}
-            </div>
-
-            {localUpdates.length > 0 && (
-              <div className="max-h-96 overflow-y-auto border-t border-[var(--sa-border)] px-4 py-1">
-                {localUpdates.map((u) => (
-                  <UpdateItem key={u.id} update={u} onToggleVisibility={toggleUpdateVisibility} />
-                ))}
-              </div>
-            )}
-          </Panel>
-
-          {/* Pricing */}
-          <PricingCard product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} onClientPriceChanged={setPriceNotice} />
-
-          {/* The four tier editors, folded away. They're empty on most
-              styles, and four empty panels in a 320px column is why this
-              rail had stopped being readable. */}
-          <SidebarGroup
-            title="Price tiers"
-            summary={(() => {
-              const parts: string[] = [];
-              const cv = product.price_tiers?.length ?? 0;
-              const cc = product.composition_tiers?.length ?? 0;
-              const iv = product.internal_price_tiers?.length ?? 0;
-              const ic = product.internal_composition_tiers?.length ?? 0;
-              if (cv + cc > 0) parts.push(`${cv + cc} for the client`);
-              if (iv + ic > 0) parts.push(`${iv + ic} of ours`);
-              return parts.length > 0 ? parts.join(" · ") : "none set";
-            })()}
-            defaultOpen={
-              (product.price_tiers?.length ?? 0) > 0 ||
-              (product.composition_tiers?.length ?? 0) > 0
-            }
-          >
-            <VolumePricingCard kind="client" product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} onClientPriceChanged={setPriceNotice} />
-            <CompositionPricingCard kind="client" product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} onClientPriceChanged={setPriceNotice} />
-            <VolumePricingCard kind="internal" product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} onClientPriceChanged={setPriceNotice} />
-            <CompositionPricingCard kind="internal" product={product} onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))} onClientPriceChanged={setPriceNotice} />
-          </SidebarGroup>
-
-          {/* Price history */}
-          <PriceHistoryCard history={priceHistory} />
-
-          {/* Notes */}
-          {product.notes && (
-            <Panel>
-              <PanelHeader title="Notes" />
-              <p className="px-4 pt-1 pb-4 text-[13px] leading-relaxed text-[var(--sa-text-secondary)]">
-                {product.notes}
-              </p>
-            </Panel>
-          )}
-        </div>
         </div>
       </div>
+
+      {/* Body — six sections in the main column, the live state of the
+          style in the one beside it. One scroll for the page: the two
+          columns used to scroll separately, which cannot work with a
+          jump list that scrolls one of them. */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="flex flex-wrap items-start gap-4 px-4 py-4 md:px-6">
+          <div className="flex min-w-0 flex-[3] basis-[560px] flex-col gap-4">
+            <Overview
+              product={product}
+              factory={factory}
+              factories={factories}
+              images={productImages}
+              onImages={setProductImages}
+              onSaved={handleSaved}
+            />
+
+            <PriceSection
+              product={product}
+              sheet={costSheet}
+              sheetLines={costSheetLines}
+              onSaved={(u) => setProduct((p) => ({ ...p, ...u }))}
+              onClientPriceChanged={setPriceNotice}
+              onOpenSheet={() => setShowCostSheet(true)}
+            />
+
+            <MaterialsSection
+              bom={localBom}
+              onAdd={() => setShowAddMaterial(true)}
+              extra={
+                <div className="flex flex-col gap-3.5 border-t border-[var(--sa-border)] pt-3.5">
+                  {productFabrics}
+                  <AutoTagsSection
+                    product={product}
+                    onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))}
+                  />
+                </div>
+              }
+            />
+
+            <SamplesSection
+              samples={localSamples}
+              product={product}
+              onAdd={() => setShowAddSample(true)}
+              onSaved={(u) => setProduct((p) => ({ ...p, ...u }))}
+            />
+
+            <Section id="production" title="Production breakdown (sizes × colours)">
+              <div className="flex flex-col gap-4">
+                <ProductionBreakdownSection
+                  product={product}
+                  onSaved={(updates) => setProduct((p) => ({ ...p, ...updates }))}
+                />
+
+                {/* What has actually been spent, against what was
+                    planned above. It was its own collapsed panel, which
+                    put the plan and the receipts a screen apart. */}
+                {costs.length > 0 && (
+                  <div className="flex flex-col gap-2 border-t border-[var(--sa-border)] pt-3.5">
+                    <p className="text-[11px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase">
+                      Costs paid
+                    </p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[560px] text-[12px]">
+                        <thead>
+                          <tr className="border-b border-[var(--sa-border)]">
+                            {["Date", "Category", "Description", "Amount", "Billable"].map((h) => (
+                              <th key={h} className="pb-2 text-left text-[10px] font-semibold tracking-wide text-[var(--sa-text-tertiary)] uppercase">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {costs.map((c) => (
+                            <tr key={c.id} className="border-b border-[var(--sa-border)] last:border-0">
+                              <td className="py-2 pr-4 text-[var(--sa-text-tertiary)]">{formatDate(c.date_paid)}</td>
+                              <td className="py-2 pr-4">
+                                <span className="rounded-full bg-[var(--sa-hover)] px-2 py-0.5 text-[10px] capitalize text-[var(--sa-text-secondary)]">
+                                  {c.category}
+                                </span>
+                              </td>
+                              <td className="py-2 pr-4 text-[var(--sa-text-primary)]">{c.description}</td>
+                              <td className="sa-nums py-2 pr-4 text-[var(--sa-text-primary)]">
+                                ${c.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                              </td>
+                              <td className="py-2">
+                                {c.billable_to_client ? (
+                                  <span className="text-[10px] text-[var(--sa-success)]">Yes</span>
+                                ) : (
+                                  <span className="text-[10px] text-[var(--sa-text-tertiary)]">No</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Section>
+
+            <Section id="files" title="Documents (tech packs, specs)">
+              <DocumentsSection productId={product.id} initialDocs={localDocs} />
+            </Section>
+
+            {productionLog}
+          </div>
+
+          {/* The live state of the style: where it is, what is due,
+              what was said, and what the price has done. */}
+          <div className="flex min-w-0 flex-1 basis-[280px] flex-col gap-4 md:max-w-[340px]">
+            {stageSelector}
+
+            <ProductDates
+              productId={product.id}
+              projectId={project?.id ?? null}
+              expectedSampleDate={product.expected_sample_date ?? null}
+              samples={localSamples}
+              milestones={milestones}
+              tasks={tasks}
+              job={techpackJob}
+              canEdit={Boolean(project)}
+            />
+
+            <Panel>
+              <PanelHeader
+                title="Updates"
+                count={localUpdates.length > 0 ? localUpdates.length : null}
+                hint={localUpdates.length === 0 ? "Nothing said about this style yet" : null}
+              />
+              <div className="px-4 pb-3">
+                <div className="flex gap-2">
+                  <input
+                    value={newUpdate}
+                    onChange={(e) => setNewUpdate(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") addUpdate(); }}
+                    disabled={postingUpdate}
+                    placeholder="Add an update…"
+                    className="h-[34px] min-w-0 flex-1 rounded-full border border-[var(--sa-border)] bg-[var(--sa-window)] px-3.5 text-[12.5px] text-[var(--sa-text-primary)] transition-colors outline-none placeholder:text-[var(--sa-text-tertiary)] focus:border-[var(--sa-accent)] disabled:opacity-60"
+                  />
+                  <Button kind="primary" onClick={addUpdate} disabled={!newUpdate.trim() || postingUpdate} className="px-4">
+                    {postingUpdate ? "Posting…" : "Post"}
+                  </Button>
+                </div>
+                {updateError && <p className="pt-1.5 text-[11.5px] text-[var(--sa-warning)]">{updateError}</p>}
+              </div>
+              {localUpdates.length > 0 && (
+                <div className="max-h-96 overflow-y-auto border-t border-[var(--sa-border)] px-4 py-1">
+                  {localUpdates.map((u) => (
+                    <UpdateItem key={u.id} update={u} onToggleVisibility={toggleUpdateVisibility} />
+                  ))}
+                </div>
+              )}
+            </Panel>
+
+            <TechPackPanel
+              productId={product.id}
+              needsDesign={Boolean(product.needs_design)}
+              needsTechpack={Boolean(product.needs_techpack)}
+            />
+
+            <PriceHistoryCard history={priceHistory} />
+
+            {product.notes && (
+              <Panel>
+                <PanelHeader title="Notes" />
+                <p className="px-4 pt-1 pb-4 text-[13px] leading-relaxed text-[var(--sa-text-secondary)]">
+                  {product.notes}
+                </p>
+              </Panel>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {showCostSheet && (
+        <CostSheetDialog
+          product={product}
+          sheet={costSheet}
+          lines={costSheetLines}
+          canEdit={canEditCosts}
+          onClose={() => setShowCostSheet(false)}
+          onSaved={(u) => setProduct((p) => ({ ...p, ...u }))}
+        />
+      )}
+
 
       <AnimatePresence>
         {priceNotice && (

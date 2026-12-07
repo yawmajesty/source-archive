@@ -3,11 +3,20 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { stageTint } from "@/lib/stage-tints";
+import { stagesForProduct } from "@/lib/stages";
 import type { Stage } from "@/lib/mock-data";
 
-const STAGES: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
-const STAGE_LABELS: Record<Stage, string> = {
+/**
+ * The legacy seven, kept for callers that only know a stored stage
+ * string and have no product to ask — the client page's roll-up of a
+ * whole collection, which has no single set of optional phases.
+ */
+const LEGACY_STAGES: Stage[] = ["brief", "sourcing", "sampling", "approved", "production", "qc", "shipped"];
+
+const STAGE_LABELS: Record<string, string> = {
   brief: "Concept",
+  design: "Design",
+  techpack: "Tech pack",
   pattern: "Pattern",
   sourcing: "Sourcing",
   sampling: "Sampling",
@@ -16,7 +25,7 @@ const STAGE_LABELS: Record<Stage, string> = {
   revision: "Revision",
   production: "Production",
   qc: "QC",
-  shipped: "Shipped",
+  shipped: "Complete",
 };
 
 interface Props {
@@ -24,6 +33,19 @@ interface Props {
   animated?: boolean;
   showLabels?: boolean;
   size?: "sm" | "md";
+  /**
+   * The product's own optional phases. Given, the bar draws the same
+   * list the Stage card offers — up to nine steps with Design and Tech
+   * pack in place. Omitted, it falls back to the legacy seven.
+   *
+   * These disagreed on the product page: the bar said Sourcing, QC and
+   * Shipped while the card beside it said Pattern making, Revision
+   * sample and Item complete, which is two different answers to where
+   * a style is, a hand's width apart.
+   */
+  phases?: { needs_design?: boolean | null; needs_techpack?: boolean | null };
+  /** A line under each label — "Done 28 Oct", "Round 2 due 12 Dec". */
+  dates?: Record<string, string>;
 }
 
 /**
@@ -39,7 +61,12 @@ interface Props {
  * everything ahead is a pale rail, so you can see at a glance how much
  * of the run is still to come.
  */
-export function StageTrack({ currentStage, animated = true, showLabels = false, size = "md" }: Props) {
+export function StageTrack({
+  currentStage, animated = true, showLabels = false, size = "md", phases, dates,
+}: Props) {
+  const STAGES: string[] = phases
+    ? stagesForProduct(phases).map((s) => s.id)
+    : LEGACY_STAGES;
   const currentIndex = STAGES.indexOf(currentStage);
 
   return (
@@ -52,7 +79,7 @@ export function StageTrack({ currentStage, animated = true, showLabels = false, 
               key={stage}
               className="flex-1 rounded-full"
               style={{
-                backgroundColor: reached ? stageTint(stage) : "var(--sa-chip)",
+                backgroundColor: reached ? stageTint(stage as Stage) : "var(--sa-chip)",
                 // The stage it is on is the one you should find first.
                 boxShadow: i === currentIndex ? "0 0 0 2.5px var(--sa-selected)" : undefined,
               }}
@@ -97,7 +124,12 @@ export function StageTrack({ currentStage, animated = true, showLabels = false, 
                     : "text-[var(--sa-text-tertiary)]",
               )}
             >
-              {STAGE_LABELS[stage]}
+              <span className="block truncate">{STAGE_LABELS[stage] ?? stage}</span>
+              {dates?.[stage] ? (
+                <span className="mt-0.5 block truncate text-[10px] font-normal text-[var(--sa-text-tertiary)]">
+                  {dates[stage]}
+                </span>
+              ) : null}
             </div>
           ))}
         </div>
