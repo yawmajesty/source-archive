@@ -311,7 +311,22 @@ export async function getReferenceSamples(clientId?: string): Promise<ReferenceS
 
 // ── Agency Settings ────────────────────────────────────────
 
+import { normaliseBankAccounts, type BankAccount } from "./bank-accounts";
+
 export interface AgencySettings {
+  /**
+   * Every account a client may be asked to pay into, in the order they
+   * print on an invoice. Built by normaliseBankAccounts, which falls
+   * back to the flat account_* fields below when the list is empty —
+   * so this is never shorter than what those fields describe.
+   */
+  bank_accounts: BankAccount[];
+  /**
+   * The first account, flattened. Still here because the invoice
+   * builders, the portal and this table's own columns all predate the
+   * list, and still written on every save. New code reads
+   * bank_accounts.
+   */
   account_name: string;
   account_number: string;
   sort_code: string;
@@ -339,6 +354,7 @@ const DEFAULT_SITE_DESCRIPTION = "A sourcing agency helping brands build conside
 
 function blankAgencySettings(): AgencySettings {
   return {
+    bank_accounts: [],
     account_name: "",
     account_number: "",
     sort_code: "",
@@ -376,6 +392,7 @@ export async function getAgencySettings(): Promise<AgencySettings> {
     .maybeSingle();
   const d = data as any;
   return {
+    bank_accounts: normaliseBankAccounts(d?.bank_accounts, d ?? {}),
     account_name: d?.account_name ?? "",
     account_number: d?.account_number ?? "",
     sort_code: d?.sort_code ?? "",

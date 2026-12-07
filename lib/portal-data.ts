@@ -10,6 +10,7 @@
 // filter by client_id (or by ids that transitively belong to the client).
 
 import { getAgencyServiceSupabase } from "./supabase-agency";
+import { normaliseBankAccounts } from "./bank-accounts";
 import type { ProductMediaItem } from "./product-media";
 import type { ProductionLogEntry } from "./production-log";
 import type {
@@ -19,6 +20,7 @@ import type {
 } from "./data";
 
 const AGENCY_SETTINGS_DEFAULTS: AgencySettings = {
+  bank_accounts: [],
   account_name: "", account_number: "", sort_code: "", swift_code: "",
   account_location: "", iban: "", bank_name: "", bank_address: "",
   account_created_on: "", invoice_terms: "",
@@ -84,6 +86,7 @@ export async function getPortalAgencySettings(clientId: string): Promise<AgencyS
   const d = data as any;
   if (!d) return AGENCY_SETTINGS_DEFAULTS;
   return {
+    bank_accounts: normaliseBankAccounts(d.bank_accounts, d),
     account_name: d.account_name ?? "",
     account_number: d.account_number ?? "",
     sort_code: d.sort_code ?? "",

@@ -9,6 +9,12 @@ import {
 import { isTechpackInvoice, TECHPACK_INVOICE_TITLE } from "./techpack-pricing";
 import { parseBilling, billingLines } from "./client-billing";
 import { imageUrl as sizedImage } from "./image-url";
+import {
+  bankAccountHasDetail,
+  bankAccountHeading,
+  bankAccountRows,
+  type BankAccount,
+} from "./bank-accounts";
 
 // Every figure on an invoice goes through one formatter. `exp` is the
 // currency the export is being made in — leave it out and nothing changes:
@@ -80,19 +86,20 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
 
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const bRow = (label: string, val: string) => val ? `<tr><td style="padding:4px 0;font-size:10px;color:#aaa;white-space:nowrap;width:140px">${label}</td><td style="padding:4px 0 4px 12px;font-size:11px;color:#333;font-weight:500">${esc(val)}</td></tr>` : "";
-  const hasBankDetails = [agencySettings.account_name, agencySettings.bank_name, agencySettings.account_number, agencySettings.sort_code, agencySettings.iban, agencySettings.swift_code, agencySettings.account_location, agencySettings.bank_address].some(Boolean);
-  const bankBlock = hasBankDetails ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
-  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:10px">Bank details</div>
+  // Every account the agency banks with, not just the first. A brand in
+  // the US should not be wiring into a UK account because that is the
+  // only one the invoice offered them.
+  const accounts = agencySettings.bank_accounts.filter(bankAccountHasDetail);
+  const accountBlock = (a: BankAccount, i: number) => `<div style="${i === 0 ? "" : "margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f0"}">
+  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:8px">${esc(bankAccountHeading(a, i, accounts.length))}</div>
   <table style="border-collapse:collapse;width:100%">
-    ${bRow("Account name", agencySettings.account_name)}
-    ${bRow("Bank name", agencySettings.bank_name)}
-    ${bRow("Account number", agencySettings.account_number)}
-    ${bRow("Sort code", agencySettings.sort_code)}
-    ${bRow("IBAN", agencySettings.iban)}
-    ${bRow("SWIFT / BIC", agencySettings.swift_code)}
-    ${bRow("Account location", agencySettings.account_location)}
-    ${bRow("Bank address", agencySettings.bank_address)}
+    ${bankAccountRows(a).map(([label, val]) => bRow(label, val)).join("")}
   </table>
+  ${a.note.trim() ? `<p style="font-size:10px;color:#888;margin:8px 0 0">${esc(a.note.trim())}</p>` : ""}
+</div>`;
+  const bankBlock = accounts.length > 0 ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
+  ${accounts.length > 1 ? `<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:12px">Pay into whichever suits you</div>` : ""}
+  ${accounts.map(accountBlock).join("")}
 </div>` : "";
   const termsBlock = agencySettings.invoice_terms ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
   <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:10px">Terms &amp; conditions</div>
@@ -613,7 +620,8 @@ export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, age
   y += 4;
 
   // ── Bank details + Terms (side by side)
-  const hasBank = [agencySettings.account_name, agencySettings.bank_name, agencySettings.account_number, agencySettings.sort_code, agencySettings.iban, agencySettings.swift_code, agencySettings.account_location, agencySettings.bank_address].some(Boolean);
+  const payInto = agencySettings.bank_accounts.filter(bankAccountHasDetail);
+  const hasBank = payInto.length > 0;
   const hasTerms = !!agencySettings.invoice_terms;
 
   if (hasBank || hasTerms) {
@@ -636,31 +644,47 @@ export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, age
 
     let bankH = 0, termsH = 0;
     if (hasBank) {
-      bankH = drawBox("BANK DETAILS", (boxY) => {
+      // One sub-block per account, each under its own heading. The box
+      // title changes when there is more than one, because "BANK
+      // DETAILS" over two accounts reads as one account typed twice.
+      bankH = drawBox(payInto.length > 1 ? "PAY INTO WHICHEVER SUITS YOU" : "BANK DETAILS", (boxY) => {
         let yy = boxY;
-        const fields: Array<[string, string | null]> = [
-          ["Account name", agencySettings.account_name],
-          ["Bank name", agencySettings.bank_name],
-          ["Account number", agencySettings.account_number],
-          ["Sort code", agencySettings.sort_code],
-          ["IBAN", agencySettings.iban],
-          ["SWIFT / BIC", agencySettings.swift_code],
-          ["Account location", agencySettings.account_location],
-          ["Bank address", agencySettings.bank_address],
-        ];
-        for (const [label, val] of fields) {
-          if (!val) continue;
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7);
-          doc.setTextColor(170, 170, 170);
-          doc.text(label, colX + 4, yy);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
-          doc.setTextColor(51, 51, 51);
-          const valLines = doc.splitTextToSize(String(val), colW - 30);
-          doc.text(valLines, colX + 30, yy);
-          yy += Math.max(4.5, valLines.length * 3.5 + 1);
-        }
+        payInto.forEach((acct, idx) => {
+          if (idx > 0) {
+            yy += 1.5;
+            doc.setDrawColor(240, 240, 240);
+            doc.line(colX + 4, yy, colX + colW - 4, yy);
+            yy += 4.5;
+          }
+          if (payInto.length > 1) {
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.5);
+            doc.setTextColor(120, 120, 120);
+            doc.text(bankAccountHeading(acct, idx, payInto.length), colX + 4, yy);
+            yy += 4.5;
+          }
+          for (const [label, val] of bankAccountRows(acct)) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7);
+            doc.setTextColor(170, 170, 170);
+            doc.text(label, colX + 4, yy);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8);
+            doc.setTextColor(51, 51, 51);
+            const valLines = doc.splitTextToSize(val, colW - 30);
+            doc.text(valLines, colX + 30, yy);
+            yy += Math.max(4.5, valLines.length * 3.5 + 1);
+          }
+          const note = acct.note.trim();
+          if (note) {
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(7);
+            doc.setTextColor(140, 140, 140);
+            const noteLines = doc.splitTextToSize(note, colW - 8);
+            doc.text(noteLines, colX + 4, yy);
+            yy += noteLines.length * 3.5 + 1;
+          }
+        });
         return yy;
       }, colX);
       colX += colW + 4;

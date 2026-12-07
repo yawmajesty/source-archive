@@ -134,7 +134,8 @@ COMMENT ON COLUMN public.techpack_jobs.studio_payment IS
 
 
 -- ═══════════════════════════════════════════════════════════════
--- Done. Nothing else is outstanding.
+-- Done, as far as this paste goes. Two later migrations have their
+-- own paste: RUN-ME-next.sql (058 and 059).
 --
 -- Once the finance page looks right, the backup table from section 2
 -- can go:   DROP TABLE costs_backup_pre_053;

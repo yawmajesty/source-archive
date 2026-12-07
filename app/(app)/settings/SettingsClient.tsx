@@ -1,12 +1,17 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Shield, User, Copy, Check, Upload, ExternalLink, Trash2 } from "lucide-react";
+import { Shield, User, Copy, Check, Upload, ExternalLink, Trash2, Plus, ChevronUp, ChevronDown } from "lucide-react";
 import { updateUserRole, saveAgencySettings, saveBrandSettings } from "./actions";
 import { buildPublicUrl } from "@/lib/url";
 import { uploadFile } from "@/lib/storage";
 import type { ClerkUserProfile } from "./page";
 import type { AgencySettings } from "@/lib/data";
+import {
+  bankAccountHeading,
+  blankBankAccount,
+  type BankAccount,
+} from "@/lib/bank-accounts";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 
 interface Props {
@@ -314,20 +319,138 @@ function BrandSettings({ initial }: { initial: AgencySettings }) {
   );
 }
 
+// ── Bank accounts ───────────────────────────────────────────────
+//
+// A list, not a form. The agency banks in more than one country, and
+// an invoice that offers only a UK account makes a US brand pay a wire
+// fee and a spread to settle it.
+//
+// Every field shows on every account rather than branching on country.
+// A UK account leaves the routing number blank, a US one leaves the
+// sort code blank, and the invoice prints what is filled in — so
+// adding a third country later needs no code.
+
+const ACCOUNT_EXAMPLES: Record<string, Record<string, string>> = {
+  uk: {
+    label: "United Kingdom", currency: "GBP", account_number: "01090237",
+    sort_code: "04-19-07", iban: "GB35AIRW04190701090237", swift_code: "AIRWGB22XXX",
+    account_location: "United Kingdom",
+  },
+  us: {
+    label: "United States", currency: "USD", account_number: "8301234567",
+    routing_number: "026073150", swift_code: "AIRWUS33XXX",
+    account_location: "United States",
+  },
+};
+
+function AccountCard({
+  account, index, total, onChange, onRemove, onMove,
+}: {
+  account: BankAccount;
+  index: number;
+  total: number;
+  onChange: (next: BankAccount) => void;
+  onRemove: () => void;
+  onMove: (delta: number) => void;
+}) {
+  const set = (key: keyof BankAccount) => (v: string) => onChange({ ...account, [key]: v });
+  // Placeholders follow the currency, so a US account stops suggesting
+  // a sort code the moment it is marked USD.
+  const eg = ACCOUNT_EXAMPLES[account.currency.trim().toUpperCase() === "USD" ? "us" : "uk"];
+
+  return (
+    <div className="rounded-lg border border-[var(--sa-border)] p-3.5">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-widest text-[var(--sa-text-tertiary)]">
+          {bankAccountHeading(account, index, total) || `Account ${index + 1}`}
+        </span>
+        <span className="flex-1" />
+        {total > 1 && (
+          <>
+            {/* Order matters: the first account is the one written back
+                to the old flat columns, and the one a client reads
+                first on the invoice. */}
+            <button
+              onClick={() => onMove(-1)}
+              disabled={index === 0}
+              aria-label="Move up"
+              className="rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] disabled:opacity-30"
+            >
+              <ChevronUp size={13} />
+            </button>
+            <button
+              onClick={() => onMove(1)}
+              disabled={index === total - 1}
+              aria-label="Move down"
+              className="rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] disabled:opacity-30"
+            >
+              <ChevronDown size={13} />
+            </button>
+            <button
+              onClick={onRemove}
+              aria-label="Remove this account"
+              className="rounded p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-[var(--sa-danger,#B4453C)]"
+            >
+              <Trash2 size={13} />
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+        <Field label="Label on the invoice" value={account.label} onChange={set("label")} placeholder={eg.label} />
+        <Field label="Currency" value={account.currency} onChange={set("currency")} placeholder={eg.currency} />
+        <Field label="Account name" value={account.account_name} onChange={set("account_name")} placeholder="YAW LIMITED" />
+        <Field label="Bank name" value={account.bank_name} onChange={set("bank_name")} placeholder="AIRWALLEX (UK) LIMITED" />
+        <Field label="Account number" value={account.account_number} onChange={set("account_number")} placeholder={eg.account_number} />
+        <Field label="Sort code" value={account.sort_code} onChange={set("sort_code")} placeholder={eg.sort_code ?? "UK only"} />
+        <Field label="Routing number" value={account.routing_number} onChange={set("routing_number")} placeholder={eg.routing_number ?? "US only"} />
+        <Field label="SWIFT / BIC code" value={account.swift_code} onChange={set("swift_code")} placeholder={eg.swift_code} />
+        <Field label="IBAN" value={account.iban} onChange={set("iban")} placeholder={eg.iban ?? "If the account has one"} />
+        <Field label="Account location" value={account.account_location} onChange={set("account_location")} placeholder={eg.account_location} />
+        <Field label="Bank address" value={account.bank_address} onChange={set("bank_address")} placeholder="Labs House 15-19 Bloomsbury Way, London, WC1A 2TH" span2 />
+        <Field label="Account created on" value={account.account_created_on} onChange={set("account_created_on")} placeholder="14 May 2025" />
+        <Field label="Note to the client" value={account.note} onChange={set("note")} placeholder="Use this one for USD invoices" />
+      </div>
+
+      <p className="mt-2.5 text-[11px] text-[var(--sa-text-tertiary)]">
+        Leave anything that doesn&apos;t apply blank — only the filled lines print on an invoice.
+      </p>
+    </div>
+  );
+}
+
 function InvoiceSettings({ initial }: { initial: AgencySettings }) {
-  const [s, setS] = useState<AgencySettings>(initial);
+  const [accounts, setAccounts] = useState<BankAccount[]>(initial.bank_accounts);
+  const [terms, setTerms] = useState(initial.invoice_terms);
   const [isPending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function set(key: keyof AgencySettings) {
-    return (v: string) => setS((prev) => ({ ...prev, [key]: v }));
+  function patch(index: number, next: BankAccount) {
+    setAccounts((prev) => prev.map((a, i) => (i === index ? next : a)));
+  }
+
+  function move(index: number, delta: number) {
+    const to = index + delta;
+    if (to < 0 || to >= accounts.length) return;
+    setAccounts((prev) => {
+      const out = [...prev];
+      [out[index], out[to]] = [out[to], out[index]];
+      return out;
+    });
   }
 
   function handleSave() {
+    setError(null);
     startTransition(async () => {
-      await saveAgencySettings(s);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      try {
+        await saveAgencySettings({ bank_accounts: accounts, invoice_terms: terms });
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Couldn't save. Try again.");
+      }
     });
   }
 
@@ -336,31 +459,55 @@ function InvoiceSettings({ initial }: { initial: AgencySettings }) {
       <h2 className="text-[11px] font-semibold uppercase tracking-widest text-[var(--sa-text-tertiary)] mb-3">Invoice settings</h2>
       <div className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)] divide-y divide-[var(--sa-border)]">
 
-        <div className="px-4 py-4 flex flex-col gap-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--sa-text-tertiary)] mb-2">Bank details</p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-            <Field label="Account name"       value={s.account_name}       onChange={set("account_name")}       placeholder="YAW LIMITED" />
-            <Field label="Bank name"          value={s.bank_name}          onChange={set("bank_name")}          placeholder="AIRWALLEX (UK) LIMITED" />
-            <Field label="Account number"     value={s.account_number}     onChange={set("account_number")}     placeholder="01090237" />
-            <Field label="Sort code"          value={s.sort_code}          onChange={set("sort_code")}          placeholder="04-19-07" />
-            <Field label="IBAN"               value={s.iban}               onChange={set("iban")}               placeholder="GB35AIRW04190701090237" />
-            <Field label="SWIFT / BIC code"   value={s.swift_code}         onChange={set("swift_code")}         placeholder="AIRWGB22XXX" />
-            <Field label="Account location"   value={s.account_location}   onChange={set("account_location")}   placeholder="United Kingdom" />
-            <Field label="Account created on" value={s.account_created_on} onChange={set("account_created_on")} placeholder="14 May 2025" />
-            <Field label="Bank address" value={s.bank_address} onChange={set("bank_address")} placeholder="Labs House 15-19 Bloomsbury Way, London, WC1A 2TH" span2 />
+        <div className="px-4 py-4 flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--sa-text-tertiary)]">
+              Bank accounts
+            </p>
+            <span className="flex-1" />
+            <button
+              onClick={() => setAccounts((prev) => [...prev, blankBankAccount()])}
+              className="flex items-center gap-1 rounded-lg border border-[var(--sa-border)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]"
+            >
+              <Plus size={12} /> Add an account
+            </button>
           </div>
+
+          {accounts.length === 0 ? (
+            <p className="py-4 text-center text-[12px] text-[var(--sa-text-tertiary)]">
+              No accounts yet. Add one and it appears at the bottom of every invoice.
+            </p>
+          ) : (
+            accounts.map((a, i) => (
+              <AccountCard
+                key={a.id}
+                account={a}
+                index={i}
+                total={accounts.length}
+                onChange={(next) => patch(i, next)}
+                onRemove={() => setAccounts((prev) => prev.filter((_, n) => n !== i))}
+                onMove={(d) => move(i, d)}
+              />
+            ))
+          )}
         </div>
 
         <div className="px-4 py-4 flex flex-col gap-1.5">
           <label className={LABEL_CLS}>Payment terms</label>
           <textarea
-            value={s.invoice_terms}
-            onChange={(e) => setS((prev) => ({ ...prev, invoice_terms: e.target.value }))}
+            value={terms}
+            onChange={(e) => setTerms(e.target.value)}
             rows={3}
             placeholder="Payment due within 14 days of invoice date. All sampling fees are non-refundable."
             className={`${INPUT_CLS} resize-none`}
           />
         </div>
+
+        {error && (
+          <div className="px-4 py-3">
+            <p className="text-[11.5px] leading-relaxed text-[#B4453C]">{error}</p>
+          </div>
+        )}
 
         <div className="px-4 py-3 flex justify-end">
           <button
@@ -372,7 +519,10 @@ function InvoiceSettings({ initial }: { initial: AgencySettings }) {
           </button>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-[var(--sa-text-tertiary)]">These appear on every sampling invoice downloaded from the client portal.</p>
+      <p className="mt-2 text-[11px] text-[var(--sa-text-tertiary)]">
+        Every account here prints at the bottom of every invoice, in this order, and shows on the
+        Invoices screen in the client portal.
+      </p>
     </section>
   );
 }

@@ -6,6 +6,11 @@ import { CheckCircle2, Download, Landmark, Trash2 } from "lucide-react";
 import { imageUrl as sizedImage } from "@/lib/image-url";
 import { downloadInvoicePDF } from "@/lib/invoice-pdf";
 import type { AgencySettings, Client, SavedInvoice } from "@/lib/data";
+import {
+  bankAccountHasDetail,
+  bankAccountHeading,
+  bankAccountRows,
+} from "@/lib/bank-accounts";
 import type { PortalProject } from "../page";
 import { createInvoiceCheckout, deleteInvoice, updateInvoiceStatus } from "../actions";
 import {
@@ -91,41 +96,71 @@ function Row({
   );
 }
 
+/**
+ * Every account we can be paid into, each in its own panel.
+ *
+ * It was one flat list of eight rows, because there was one account.
+ * A client in the US reading that list had a UK sort code and an IBAN
+ * and no way to settle the invoice without an international wire.
+ */
 function BankDetails({ settings }: { settings: AgencySettings }) {
-  const rows: Array<[string, string | null | undefined]> = [
-    ["Account name", settings.account_name],
-    ["Bank name", settings.bank_name],
-    ["Account number", settings.account_number],
-    ["Sort code", settings.sort_code],
-    ["IBAN", settings.iban],
-    ["SWIFT / BIC", settings.swift_code],
-    ["Account location", settings.account_location],
-    ["Bank address", settings.bank_address],
-  ];
-  const present = rows.filter(([, v]) => Boolean(v));
-  if (present.length === 0) {
+  const accounts = settings.bank_accounts.filter(bankAccountHasDetail);
+
+  if (accounts.length === 0) {
     return (
       <p className="mt-3 text-[12.5px]" style={{ color: "var(--label-3)" }}>
         We haven&apos;t published bank details yet. Ask us and we&apos;ll send them over.
       </p>
     );
   }
+
   return (
-    <div className="mt-3 overflow-hidden rounded-[12px]" style={{ background: "var(--fill)" }}>
-      {present.map(([k, v], i) => (
-        <div
-          key={k}
-          className="flex flex-wrap items-baseline justify-between gap-2 px-3.5 py-2.5"
-          style={{ borderTop: i === 0 ? undefined : "1px solid var(--sep)" }}
-        >
-          <span className="text-[12px]" style={{ color: "var(--label-2)" }}>
-            {k}
-          </span>
-          <span className="tnum text-[12.5px] font-medium" style={{ color: "var(--label)" }}>
-            {v}
-          </span>
-        </div>
-      ))}
+    <div className="mt-3 flex flex-col gap-2.5">
+      {accounts.length > 1 ? (
+        <p className="text-[12px]" style={{ color: "var(--label-2)" }}>
+          Pay into whichever suits you.
+        </p>
+      ) : null}
+
+      {accounts.map((a, n) => {
+        const rows = bankAccountRows(a);
+        return (
+          <div key={a.id} className="overflow-hidden rounded-[12px]" style={{ background: "var(--fill)" }}>
+            {accounts.length > 1 ? (
+              <p
+                className="px-3.5 pt-2.5 text-[11px] font-semibold uppercase tracking-[.08em]"
+                style={{ color: "var(--label-3)" }}
+              >
+                {bankAccountHeading(a, n, accounts.length)}
+              </p>
+            ) : null}
+            {rows.map(([k, v], i) => (
+              <div
+                key={k}
+                className="flex flex-wrap items-baseline justify-between gap-2 px-3.5 py-2.5"
+                style={{
+                  borderTop: i === 0 && accounts.length === 1 ? undefined : "1px solid var(--sep)",
+                }}
+              >
+                <span className="text-[12px]" style={{ color: "var(--label-2)" }}>
+                  {k}
+                </span>
+                <span className="tnum text-[12.5px] font-medium" style={{ color: "var(--label)" }}>
+                  {v}
+                </span>
+              </div>
+            ))}
+            {a.note.trim() ? (
+              <p
+                className="px-3.5 pb-2.5 pt-2 text-[11.5px]"
+                style={{ color: "var(--label-3)", borderTop: "1px solid var(--sep)" }}
+              >
+                {a.note.trim()}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
