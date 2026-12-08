@@ -253,7 +253,13 @@ export function ProjectMoneyTab({
                       <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--sa-text-primary)]">
                         {row.description || <Dash />}
                       </span>
-                      {row.category && <Tag>{sentence(String(row.category))}</Tag>}
+                      {/* The chip is the first thing to go at 390px: it
+                          costs the description more room than it is worth. */}
+                      {row.category && (
+                        <span className="hidden sm:inline-flex">
+                          <Tag>{sentence(String(row.category))}</Tag>
+                        </span>
+                      )}
                       <span
                         className="sa-nums shrink-0 text-[13px] font-semibold"
                         style={{ color: incoming ? "var(--sa-success)" : "var(--sa-text-primary)" }}
@@ -288,7 +294,27 @@ export function ProjectMoneyTab({
           <p className="px-4 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">No styles yet.</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* A six-column table does not fit 390px, and a card that
+                scrolls sideways hides the margin, which is the column
+                the whole section exists for. The phone gets the same
+                figures as a list. */}
+            <ul className="sm:hidden">
+              {styles.map((s) => (
+                <StyleLineMobile key={s.id} style={s} onOpen={() => onOpenProduct(s.id)} />
+              ))}
+              <li className="flex items-baseline gap-3 border-t border-[var(--sa-border)] bg-[var(--sa-bg)] px-4 py-2.5">
+                <span className="flex-1 text-[13px] font-semibold text-[var(--sa-text-primary)]">
+                  Total
+                </span>
+                <span className="sa-nums text-[12.5px] text-[var(--sa-text-tertiary)]">
+                  {pnl.units.toLocaleString()} units · {money(pnl.expectedRevenue)}
+                </span>
+                <span className="sa-nums text-[13px] font-semibold text-[var(--sa-text-primary)]">
+                  {money(pnl.expectedMargin)}
+                </span>
+              </li>
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[560px] text-[13px]">
                 <thead>
                   <tr>
@@ -467,6 +493,46 @@ function StyleRow({ style, onOpen }: { style: StyleLine; onOpen: () => void }) {
         {style.unpriced ? <Dash /> : (pct(style.marginPct) ?? <Dash />)}
       </td>
     </tr>
+  );
+}
+
+function StyleLineMobile({ style, onOpen }: { style: StyleLine; onOpen: () => void }) {
+  return (
+    <li className="flex flex-col gap-0.5 border-t border-[var(--sa-border)] px-4 py-2.5 first:border-t-0">
+      <div className="flex items-baseline gap-3">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="min-w-0 flex-1 truncate text-left text-[13px] font-medium text-[var(--sa-text-primary)]"
+        >
+          {style.name}
+        </button>
+        {style.unpriced ? (
+          <span className="shrink-0 text-[12.5px] font-medium" style={{ color: "var(--sa-danger)" }}>
+            {style.qty <= 0 ? "No quantity" : "No price"}
+          </span>
+        ) : (
+          <span
+            className="sa-nums shrink-0 text-[13px] font-semibold"
+            style={{ color: style.margin >= 0 ? "var(--sa-text-primary)" : "var(--sa-danger)" }}
+          >
+            {money(style.margin)}
+          </span>
+        )}
+      </div>
+      {/* The right-hand side already says when a style has no quantity
+          or no price; this line does not repeat it. */}
+      <p className="sa-nums text-[12px] text-[var(--sa-text-tertiary)]">
+        {[
+          style.qty > 0 ? `${style.qty.toLocaleString()} units` : null,
+          style.revenue > 0 ? `${money(style.revenue)} revenue` : null,
+          style.cost > 0 ? `${money(style.cost)} cost` : null,
+          !style.unpriced ? pct(style.marginPct) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Nothing priced on this style yet"}
+      </p>
+    </li>
   );
 }
 
