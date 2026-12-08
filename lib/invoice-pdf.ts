@@ -21,174 +21,279 @@ import {
 // dollars, at par, exactly as the invoice is stored. The conversion is a
 // property of the export, never of the invoice. See lib/invoice-currency.ts.
 
+/**
+ * The document a client receives, as HTML.
+ *
+ * It has a twin in buildInvoicePDF below, and the two must agree. One
+ * layout, described twice because one is laid out by a browser and the
+ * other by jsPDF, so anything that changes here changes there:
+ *
+ *   type in small caps, the number large, the collection under it
+ *   what is due now, right-aligned, big
+ *   a From / Bill to / Date band between two hairlines
+ *   the lines, with a photo where there is one, no stripes
+ *   a totals block in the right-hand third
+ *   the bank accounts, then the terms
+ *
+ * Always white with dark text, in both app themes: this leaves the
+ * building and gets printed.
+ */
 export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, agencySettings: AgencySettings, exp?: ExportCurrency): string {
-  const m = (usd: number) => exportMoney(usd, exp);
-  const date = new Date(invoice.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const d = invoiceDocument(invoice, client, agencySettings, exp);
+  const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const escAttr = (s: string) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+  const row = (li: (typeof d.items)[number]) => {
+    const photo = li.image_url
+      ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:4px;display:block" />`
+      : d.hasPhotos
+        ? `<div style="width:40px;height:40px;border-radius:4px;border:1px solid #ececec"></div>`
+        : "";
+    const meta = [li.category, li.project_name].filter(Boolean).join(" · ");
+    return `
+    <tr>
+      ${d.hasPhotos ? `<td style="padding:10px 12px 10px 0;width:52px;vertical-align:middle">${photo}</td>` : ""}
+      <td style="padding:10px 12px 10px 0;vertical-align:middle">
+        <div style="font-size:12.5px;color:#1d1d1f">${esc(li.name)}</div>
+        ${meta ? `<div style="font-size:10.5px;color:#999;margin-top:1px">${esc(meta)}</div>` : ""}
+      </td>
+      ${d.showUnits ? `<td style="padding:10px 12px;font-size:12.5px;text-align:right;white-space:nowrap;vertical-align:middle;color:#1d1d1f">${li.qtyStr}</td>` : ""}
+      ${d.showUnits ? `<td style="padding:10px 12px;font-size:12.5px;text-align:right;white-space:nowrap;vertical-align:middle;color:#1d1d1f">${li.unitStr}</td>` : ""}
+      ${d.showDate ? `<td style="padding:10px 12px;font-size:12px;color:#666;white-space:nowrap;vertical-align:middle">${esc(li.dateStr)}</td>` : ""}
+      <td style="padding:10px 0 10px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;text-align:right;vertical-align:middle;color:#1d1d1f">${li.amountStr}</td>
+    </tr>`;
+  };
+
+  const totalsRow = (label: string, value: string, strong = false) => `
+  <div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0">
+    <span style="font-size:12.5px;color:${strong ? "#1d1d1f" : "#555"};font-weight:${strong ? "700" : "400"}">${esc(label)}</span>
+    <span style="font-size:${strong ? "14px" : "12.5px"};font-weight:${strong ? "700" : "500"};color:#1d1d1f;white-space:nowrap">${value}</span>
+  </div>`;
+
+  const bankBox = (a: BankAccount, i: number) => `<div style="border:1px solid #ececec;border-radius:8px;padding:12px 14px;flex:1;min-width:0">
+  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#1d1d1f;margin-bottom:8px">${esc(bankAccountHeading(a, i, d.accounts.length))}</div>
+  <table style="border-collapse:collapse;width:100%">
+    ${bankAccountRows(a).map(([label, val]) => val
+      ? `<tr><td style="padding:3px 0;font-size:11px;color:#777;white-space:nowrap">${esc(label)}</td><td style="padding:3px 0 3px 12px;font-size:11px;color:#1d1d1f;text-align:right">${esc(val)}</td></tr>`
+      : "").join("")}
+  </table>
+  ${a.note.trim() ? `<p style="font-size:10.5px;color:#888;margin:8px 0 0">${esc(a.note.trim())}</p>` : ""}
+</div>`;
+
+  const scopedStyles = `
+    .sa-invoice, .sa-invoice *{box-sizing:border-box;margin:0;padding:0}
+    .sa-invoice{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;background:#fff;color:#1d1d1f;padding:44px 48px;width:100%}
+    .sa-invoice table{width:100%;border-collapse:collapse}
+    .sa-invoice th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#999;padding:0 12px 8px 0;text-align:left;border-bottom:1px solid #ececec}
+    .sa-invoice tbody tr{border-bottom:1px solid #f2f2f2}
+    .sa-invoice tbody tr:last-child{border-bottom:0}
+    @media print{.sa-invoice{padding:0}@page{size:A4;margin:16mm}}
+  `;
+
+  const bodyContent = `<div class="sa-invoice">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
+  <div style="min-width:0">
+    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#999">${esc(d.kindLabel)}</div>
+    <div style="font-size:22px;font-weight:700;letter-spacing:-.4px;margin-top:3px">${esc(d.reference)}</div>
+    ${d.collection ? `<div style="font-size:12.5px;color:#777;margin-top:3px">${esc(d.collection)}</div>` : ""}
+  </div>
+  <div style="text-align:right;white-space:nowrap">
+    <div style="font-size:10px;color:#999">${esc(d.dueLabel)}</div>
+    <div style="font-size:28px;font-weight:700;letter-spacing:-.5px;margin-top:2px">${d.dueStr}</div>
+    ${d.depositNote ? `<div style="font-size:11px;color:#888;margin-top:2px">${esc(d.depositNote)}</div>` : ""}
+  </div>
+</div>
+
+<div style="display:flex;gap:24px;margin-top:22px;padding:14px 0;border-top:1px solid #ececec;border-bottom:1px solid #ececec">
+  <div style="flex:1;min-width:0">
+    <div style="font-size:10px;color:#999">From</div>
+    ${d.from.map((l, i) => `<div style="font-size:12px;color:${i === 0 ? "#1d1d1f" : "#777"};font-weight:${i === 0 ? "700" : "400"};margin-top:${i === 0 ? "3px" : "1px"}">${esc(l)}</div>`).join("")}
+  </div>
+  <div style="flex:1;min-width:0">
+    <div style="font-size:10px;color:#999">Bill to</div>
+    ${d.billTo.map((l, i) => `<div style="font-size:12px;color:${i === 0 ? "#1d1d1f" : "#777"};font-weight:${i === 0 ? "700" : "400"};margin-top:${i === 0 ? "3px" : "1px"}">${esc(l)}</div>`).join("")}
+  </div>
+  <div style="text-align:right;white-space:nowrap">
+    <div style="font-size:10px;color:#999">Date</div>
+    <div style="font-size:12px;color:#1d1d1f;margin-top:3px">${esc(d.date)}</div>
+  </div>
+</div>
+
+${invoice.notes ? `<p style="font-size:12px;color:#555;margin-top:18px;line-height:1.6">${esc(invoice.notes)}</p>` : ""}
+
+<table style="margin-top:22px">
+  <thead>
+    <tr>
+      ${d.hasPhotos ? `<th style="width:52px"></th>` : ""}
+      <th>${esc(d.itemHeading)}</th>
+      ${d.showUnits ? `<th style="text-align:right;padding-right:12px">Units</th>` : ""}
+      ${d.showUnits ? `<th style="text-align:right;padding-right:12px">Unit</th>` : ""}
+      ${d.showDate ? `<th>Expected</th>` : ""}
+      <th style="text-align:right;padding-right:0">Total</th>
+    </tr>
+  </thead>
+  <tbody>${d.items.map(row).join("")}</tbody>
+</table>
+
+<div style="display:flex;justify-content:flex-end;margin-top:18px">
+  <div style="width:320px;max-width:100%;border-top:1px solid #1d1d1f;padding-top:10px">
+    ${d.totals.map((t) => totalsRow(t.label, t.value, t.strong)).join("")}
+  </div>
+</div>
+
+${d.accounts.length > 0 ? `
+<div style="margin-top:28px">
+  <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#999;margin-bottom:10px">${d.accounts.length > 1 ? "Pay into whichever suits you" : "Bank details"}</div>
+  <div style="display:flex;gap:14px;align-items:flex-start">${d.accounts.map(bankBox).join("")}</div>
+</div>` : ""}
+
+${agencySettings.invoice_terms ? `
+<div style="margin-top:24px;padding-top:16px;border-top:1px solid #ececec">
+  <div style="font-size:11.5px;font-weight:700;color:#1d1d1f;margin-bottom:4px">Terms</div>
+  <p style="font-size:11.5px;color:#666;line-height:1.6">${esc(agencySettings.invoice_terms)}</p>
+</div>` : ""}
+
+${d.rateNote ? `<p style="margin-top:16px;font-size:10.5px;color:#888">${esc(d.rateNote)}</p>` : ""}
+</div>`;
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escAttr(d.reference)} — ${escAttr(client.name)}</title>
+<style>body{margin:0;background:#fff}${scopedStyles}</style></head><body>
+${bodyContent}
+</body></html>`;
+}
+
+/** One line of the document, already formatted. */
+interface DocLine {
+  name: string;
+  category: string | null;
+  project_name: string | null;
+  image_url: string | null;
+  qtyStr: string;
+  unitStr: string;
+  dateStr: string;
+  amountStr: string;
+}
+
+/**
+ * Everything both renderers need, worked out once.
+ *
+ * The HTML and the PDF used to each decide for themselves what the
+ * title was, which columns there were and how the deposit split read.
+ * They drifted, and the client got a PDF that did not match the page
+ * they had been shown. Now there is one answer and two ways of
+ * drawing it.
+ *
+ * Strings here are safe for jsPDF's built-in Helvetica, which is
+ * WinAnsi: no macrons, no curly quotes, nothing outside that set. The
+ * HTML could carry more; it does not, so the two agree.
+ */
+function invoiceDocument(
+  invoice: SavedInvoice,
+  client: Client,
+  agencySettings: AgencySettings,
+  exp?: ExportCurrency,
+  /** The PDF asks for its own money formatting, which falls back to the code. */
+  forPdf = false,
+) {
+  const m = (usd: number) => exportMoney(usd, exp, forPdf ? { pdf: true } : undefined);
+  const code = exp?.currency ?? BASE_CURRENCY;
+  const t = (amount: number) => formatAmount(amount, code, forPdf ? { pdf: true } : undefined);
+
   const isProduction = invoice.invoice_kind === "production";
   const isTechpack = isTechpackInvoice(invoice.invoice_kind);
-  // Optional, and absent on most invoices. See lib/client-billing.ts.
-  const billTo = billingLines(
-    parseBilling((client as unknown as { billing_details?: unknown }).billing_details),
-    client.name,
-  );
   const deposit = invoice.deposit_percent ?? 100;
-  // Worked out in the currency being shown, from the lines as they are
-  // shown — see convertedSum. In dollars this is the same arithmetic as
-  // before, because converting at par changes nothing.
-  const code = exp?.currency ?? BASE_CURRENCY;
-  const t = (amount: number) => formatAmount(amount, code);
   const projectTotal = convertedSum(invoice.line_items.map((li) => li.amount_usd), exp);
   const dueNow = shareOf(projectTotal, deposit);
   const balanceLater = Math.round((projectTotal - dueNow) * 100) / 100;
   const grandTotal = isProduction ? dueNow : projectTotal;
-  const escAttr = (s: string) => s.replace(/"/g, "&quot;").replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  // A sampling or tech pack invoice gets a photo column too, but only
-  // when there is something to put in it — an invoice of services with
-  // an empty column down the side looks like a mistake.
+
+  const date = new Date(invoice.created_at).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric",
+  });
+
+  const kindLabel = isProduction
+    ? "Production invoice"
+    : isTechpack
+      ? TECHPACK_INVOICE_TITLE
+      : `Sampling invoice, round ${invoice.round ?? 1}`;
+
+  // The reference a client quotes back at you. The title when there is
+  // one, because that is what the quote builder wrote on it.
+  const reference = invoice.title ?? kindLabel;
+
+  // Every collection on the invoice, named once. Usually exactly one.
+  const collection = [...new Set(invoice.line_items.map((li) => li.project_name).filter(Boolean))]
+    .join(", ");
+
+  const from = [
+    agencySettings.account_name?.trim() || agencySettings.site_title || "",
+    agencySettings.account_location?.trim() || "",
+  ].filter(Boolean);
+
+  const billTo = billingLines(
+    parseBilling((client as unknown as { billing_details?: unknown }).billing_details),
+    client.name,
+  );
+
+  // Units and a unit price only when the lines carry them — a column of
+  // dashes down a services invoice reads as something gone wrong.
+  const showUnits = invoice.line_items.some((li) => li.qty != null && li.unit_price_usd != null);
+  const showDate = !isProduction && !isTechpack && invoice.line_items.some((li) => !!li.expected_date);
   const hasPhotos = invoice.line_items.some((li) => !!li.image_url);
 
-  const rows = invoice.line_items.map((li, i) => {
-    if (isProduction) {
-      const photoCell = li.image_url
-        ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
-        : `<div style="width:72px;height:72px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:18px">·</div>`;
-      const qty = li.qty != null ? li.qty.toLocaleString() : "—";
-      const unit = li.unit_price_usd != null ? m(li.unit_price_usd) : "—";
-      return `
-    <tr style="background:${i % 2 === 0 ? "#fff" : "#f9f9f7"}">
-      <td style="padding:10px 12px;font-size:11px;color:#888;text-align:right;vertical-align:middle">${i + 1}</td>
-      <td style="padding:10px 12px;vertical-align:middle;width:84px">${photoCell}</td>
-      <td style="padding:10px 12px;vertical-align:middle">
-        <div style="font-size:12px;font-weight:600;color:#1d1d1f">${li.name}</div>
-        <div style="font-size:10px;color:#888;margin-top:2px">${[li.category, li.project_name].filter(Boolean).join(" · ")}</div>
-      </td>
-      <td style="padding:10px 12px;font-size:12px;font-family:monospace;text-align:right;white-space:nowrap;vertical-align:middle;color:#1d1d1f">${qty}</td>
-      <td style="padding:10px 12px;font-size:12px;font-family:monospace;text-align:right;white-space:nowrap;vertical-align:middle;color:#1d1d1f">${unit}</td>
-      <td style="padding:10px 12px;font-size:13px;font-weight:700;font-family:monospace;white-space:nowrap;text-align:right;vertical-align:middle">${m(li.amount_usd)}</td>
-    </tr>`;
-    }
-    const smallPhoto = li.image_url
-      ? `<img src="${escAttr(li.image_url)}" crossorigin="anonymous" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #eee;display:block" />`
-      : `<div style="width:72px;height:72px;border-radius:6px;border:1px dashed #ddd;background:#fafaf7"></div>`;
-    return `
-    <tr style="background:${i % 2 === 0 ? "#fff" : "#f9f9f7"}">
-      <td style="padding:10px 16px;font-size:11px;color:#888;text-align:right">${i + 1}</td>
-      ${hasPhotos ? `<td style="padding:10px 0 10px 8px;width:84px;vertical-align:middle">${smallPhoto}</td>` : ""}
-      <td style="padding:10px 16px">
-        <div style="font-size:12px;font-weight:500;color:#1d1d1f">${li.name}</div>
-        <div style="font-size:10px;color:#888;margin-top:2px">${[li.category, li.project_name].filter(Boolean).join(" · ")}</div>
-        ${li.qty != null && li.unit_price_usd != null ? `<div style="font-size:10px;color:#888;margin-top:1px">${li.qty.toLocaleString()} × ${m(li.unit_price_usd)}</div>` : ""}
-      </td>
-      ${isTechpack ? "" : `<td style="padding:10px 16px;font-size:11px;color:#555;white-space:nowrap">${li.expected_date ? new Date(li.expected_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td>`}
-      <td style="padding:10px 16px;font-size:13px;font-weight:600;font-family:monospace;white-space:nowrap;text-align:right">${m(li.amount_usd)}</td>
-    </tr>`;
-  }).join("");
+  // The collection is already in the header. Repeating it under every
+  // line is noise on an invoice that only covers one of them.
+  const oneCollection = new Set(invoice.line_items.map((li) => li.project_name).filter(Boolean)).size <= 1;
 
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const bRow = (label: string, val: string) => val ? `<tr><td style="padding:4px 0;font-size:10px;color:#aaa;white-space:nowrap;width:140px">${label}</td><td style="padding:4px 0 4px 12px;font-size:11px;color:#333;font-weight:500">${esc(val)}</td></tr>` : "";
-  // Every account the agency banks with, not just the first. A brand in
-  // the US should not be wiring into a UK account because that is the
-  // only one the invoice offered them.
-  const accounts = agencySettings.bank_accounts.filter(bankAccountHasDetail);
-  const accountBlock = (a: BankAccount, i: number) => `<div style="${i === 0 ? "" : "margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f0"}">
-  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:8px">${esc(bankAccountHeading(a, i, accounts.length))}</div>
-  <table style="border-collapse:collapse;width:100%">
-    ${bankAccountRows(a).map(([label, val]) => bRow(label, val)).join("")}
-  </table>
-  ${a.note.trim() ? `<p style="font-size:10px;color:#888;margin:8px 0 0">${esc(a.note.trim())}</p>` : ""}
-</div>`;
-  const bankBlock = accounts.length > 0 ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
-  ${accounts.length > 1 ? `<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:12px">Pay into whichever suits you</div>` : ""}
-  ${accounts.map(accountBlock).join("")}
-</div>` : "";
-  const termsBlock = agencySettings.invoice_terms ? `<div style="border:1px solid #eee;border-radius:10px;padding:16px;flex:1">
-  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:10px">Terms &amp; conditions</div>
-  <p style="font-size:11px;color:#333;line-height:1.7">${esc(agencySettings.invoice_terms)}</p>
-</div>` : "";
+  const items: DocLine[] = invoice.line_items.map((li) => ({
+    name: li.name,
+    category: li.category ?? null,
+    project_name: oneCollection ? null : (li.project_name ?? null),
+    image_url: li.image_url ?? null,
+    qtyStr: li.qty != null ? li.qty.toLocaleString("en-US") : "-",
+    unitStr: li.unit_price_usd != null ? m(li.unit_price_usd) : "-",
+    dateStr: li.expected_date
+      ? new Date(li.expected_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+      : "-",
+    amountStr: m(li.amount_usd),
+  }));
 
-  const defaultTitle = isProduction
-    ? `Production Invoice`
-    : isTechpack ? TECHPACK_INVOICE_TITLE : `Sampling Invoice – Round ${invoice.round}`;
-  const titleStr = invoice.title ?? defaultTitle;
-  const dueLabel = isProduction && deposit < 100 ? `Due now (${deposit}% deposit)` : "Total due";
-  const totalsBreakdown = isProduction ? `
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid #eee;background:#fafaf7">
-  <span style="font-size:12px;color:#555">Project total</span>
-  <span style="font-size:14px;font-weight:700;font-family:monospace">${t(projectTotal)}</span>
-</div>
-${deposit < 100 ? `
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid #eee;background:#fff8e6">
-  <span style="font-size:12px;color:#3a2900;font-weight:600">Due now (${deposit}% deposit)</span>
-  <span style="font-size:16px;font-weight:800;font-family:monospace;color:#3a2900">${t(dueNow)}</span>
-</div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid #eee">
-  <span style="font-size:12px;color:#555">Balance (${100 - deposit}%) — invoiced later</span>
-  <span style="font-size:14px;font-weight:600;font-family:monospace;color:#555">${t(balanceLater)}</span>
-</div>
-` : `
-<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-top:2px solid #eee">
-  <span style="font-size:13px;font-weight:600">Total due</span>
-  <span style="font-size:16px;font-weight:800;font-family:monospace">${t(projectTotal)}</span>
-</div>
-`}` : `
-<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-top:2px solid #eee">
-  <span style="font-size:13px;font-weight:600">Total</span>
-  <span style="font-size:16px;font-weight:800;font-family:monospace">${t(grandTotal)}</span>
-</div>`;
+  const totals: Array<{ label: string; value: string; strong?: boolean }> =
+    isProduction && deposit < 100
+      ? [
+          { label: `Total, ${code}`, value: t(projectTotal) },
+          { label: `Deposit due now, ${deposit}%`, value: t(dueNow), strong: true },
+          { label: `Balance before shipping, ${100 - deposit}%`, value: t(balanceLater) },
+        ]
+      : [{ label: `Total due, ${code}`, value: t(grandTotal), strong: true }];
 
-  // All styles are scoped to .koru-invoice so they don't leak when this HTML is
-  // injected into a host page (the off-screen container used by the PDF renderer).
-  // For the standalone print-preview fallback the wrapper is still rendered inside
-  // a normal <body>, so everything keeps working there too.
-  const scopedStyles = `
-    .koru-invoice, .koru-invoice *{box-sizing:border-box;margin:0;padding:0}
-    .koru-invoice{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;background:#fff;color:#1d1d1f;padding:40px;width:100%}
-    .koru-invoice table{width:100%;border-collapse:collapse}
-    .koru-invoice th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;padding:8px 16px;text-align:left;border-bottom:1px solid #eee}
-    .koru-invoice th:last-child{text-align:right}
-    .koru-invoice tr{border-bottom:1px solid #eee}
-    @media print{.koru-invoice{padding:20px}@page{margin:20mm}}
-  `;
-
-  const bodyContent = `<div class="koru-invoice">
-<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-  <div>
-    <div style="font-size:22px;font-weight:700;letter-spacing:-.5px">${titleStr}</div>
-    <div style="font-size:13px;color:#888;margin-top:4px">${client.name} · ${date}</div>
-    ${billTo.length > 0 ? `<div style="margin-top:12px">
-      <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:4px">Bill to</div>
-      ${billTo.map((l) => `<div style="font-size:12px;color:#333;line-height:1.5">${esc(l)}</div>`).join("")}
-    </div>` : ""}
-  </div>
-  <div style="text-align:right">
-    <div style="font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#aaa">${dueLabel}</div>
-    <div style="font-size:28px;font-weight:800;font-family:monospace;margin-top:2px">${t(grandTotal)}</div>
-    ${isProduction && deposit < 100 ? `<div style="font-size:10px;color:#888;margin-top:2px">of ${t(projectTotal)} project total</div>` : ""}
-  </div>
-</div>
-${invoice.notes ? `<p style="font-size:12px;color:#555;margin-bottom:20px;line-height:1.6">${esc(invoice.notes)}</p>` : `<div style="margin-bottom:20px"></div>`}
-<div style="border:1px solid #eee;border-radius:10px;overflow:hidden">
-<table>
-  <thead>
-    ${isProduction
-      ? `<tr><th style="width:2rem">#</th><th style="width:84px">Photo</th><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Line total</th></tr>`
-      : isTechpack
-        ? `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:84px"></th>` : ""}<th>Item</th><th style="text-align:right">Amount</th></tr>`
-        : `<tr><th style="width:2rem">#</th>${hasPhotos ? `<th style="width:84px"></th>` : ""}<th>Item</th><th>Expected Date</th><th style="text-align:right">Amount</th></tr>`}
-  </thead>
-  <tbody>${rows}</tbody>
-</table>
-${totalsBreakdown}
-</div>
-${(bankBlock || termsBlock) ? `<div style="margin-top:24px;display:flex;gap:16px;align-items:flex-start">${bankBlock}${termsBlock}</div>` : ""}
-${isConverted(exp) ? `<div style="margin-top:16px;padding:10px 14px;border:1px solid #eee;border-radius:8px;background:#fafaf7;font-size:10px;color:#555">${esc(rateNote(exp) ?? "")}</div>` : ""}
-<div style="margin-top:16px;font-size:10px;color:#aaa;text-align:center">Generated by Kōru · ${date}</div>
-</div>`;
-
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleStr} – ${client.name}</title>
-<style>body{margin:0;background:#fff}${scopedStyles}</style></head><body>
-${bodyContent}
-</body></html>`;
+  return {
+    isProduction,
+    isTechpack,
+    kindLabel,
+    reference,
+    collection,
+    from,
+    billTo,
+    date,
+    dueLabel: isProduction && deposit < 100 ? "Due now" : "Total due",
+    dueStr: t(grandTotal),
+    depositNote: isProduction && deposit < 100 ? `${deposit}% deposit of ${t(projectTotal)}` : "",
+    itemHeading: isProduction ? "Style" : "Item",
+    showUnits,
+    showDate,
+    hasPhotos,
+    items,
+    totals,
+    accounts: agencySettings.bank_accounts.filter(bankAccountHasDetail),
+    rateNote: isConverted(exp) ? (rateNote(exp) ?? "") : "",
+    deposit,
+    projectTotal,
+    dueNow,
+    balanceLater,
+    grandTotal,
+    round: invoice.round,
+  };
 }
 
 // Fetch a remote image and convert to a data URL so it embeds in the PDF
@@ -298,32 +403,39 @@ export function detectImageFormat(dataUrl: string): "JPEG" | "PNG" | "WEBP" {
  * writes, which is what makes a payment in the cost tracker traceable to
  * the invoice it paid.
  */
+/**
+ * The same document, drawn by jsPDF.
+ *
+ * Twin of buildSavedInvoiceHTML above. Both read invoiceDocument, so
+ * the wording, the columns and the deposit split cannot differ — only
+ * the drawing does.
+ *
+ * Everything is set in jsPDF's built-in Helvetica, which is WinAnsi.
+ * A character outside that set is not refused, it is drawn as
+ * something else: a macron once put "KMru" on an invoice that went to
+ * a client. invoiceDocument keeps its strings inside the set, and
+ * anything typed by a user is scrubbed by winAnsi below.
+ */
 export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, agencySettings: AgencySettings, exp?: ExportCurrency): Promise<{ doc: { output: (type: string) => unknown }; filename: string }> {
-  // pdf: true so a symbol the built-in font cannot draw falls back to the
-  // currency code rather than printing a hollow box on an invoice.
-  const m = (usd: number) => exportMoney(usd, exp, { pdf: true });
-  // Pre-fetch every line-item image as a data URL so jsPDF can embed it without
-  // any cross-origin / load-timing race.
-  const inlinedItems = await Promise.all(
-    invoice.line_items.map(async (li) => {
-      if (!li.image_url) return li;
+  const d = invoiceDocument(invoice, client, agencySettings, exp, true);
+
+  // Pre-fetch every line-item image as a data URL so jsPDF can embed it
+  // without any cross-origin or load-timing race.
+  const photos = await Promise.all(
+    d.items.map(async (li) => {
+      if (!li.image_url) return null;
       // Resized before it is embedded. These are phone photographs of
       // around a megabyte each, and base64 adds a third again — a
       // three-line invoice came out at 10MB, which is not a thing
-      // anybody can email. The cell is 16mm, so 300px is already more
-      // than print needs.
-      // Cropped square by Supabase rather than fitted here. Fitting a
-      // landscape photograph inside a square box letterboxes it, which
-      // on an invoice reads as a sliver of the garment. 150 doubles to
-      // a 300x300 render, which is more than a 22mm cell needs.
+      // anybody can email. Cropped square by Supabase rather than
+      // fitted here, because fitting a landscape photograph inside a
+      // square box letterboxes it.
       const dataUrl = await imageToDataUrl(
         sizedImage(li.image_url, 150, { height: 150, resize: "cover" }),
       );
-      if (!dataUrl) return { ...li, image_url: null };
-      // Measured so the photograph keeps its own shape in the cell. It was
-      // being drawn into a square, which squashed anything not square.
-      return { ...li, image_url: dataUrl, _natural: await imageDimensions(dataUrl) };
-    })
+      if (!dataUrl) return null;
+      return { dataUrl, natural: await imageDimensions(dataUrl) };
+    }),
   );
 
   // Resolve jsPDF defensively — different jspdf releases (v2/v3/v4) ship it as a
@@ -335,395 +447,276 @@ export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, age
   }
   const doc = new jsPDFCtor({ unit: "mm", format: "a4", orientation: "portrait" });
 
-  const isProduction = invoice.invoice_kind === "production";
-  const isTechpack = isTechpackInvoice(invoice.invoice_kind);
-  const billTo = billingLines(
-    parseBilling((client as unknown as { billing_details?: unknown }).billing_details),
-    client.name,
-  );
-  // Sampling and tech pack invoices get the photo column as well, but
-  // only when a line actually has a picture.
-  const hasPhotos = !isProduction && inlinedItems.some((li) => !!li.image_url);
-  const deposit = invoice.deposit_percent ?? 100;
-  const code = exp?.currency ?? BASE_CURRENCY;
-  const t = (amount: number) => formatAmount(amount, code, { pdf: true });
-  const projectTotal = convertedSum(inlinedItems.map((li) => li.amount_usd), exp);
-  const dueNow = shareOf(projectTotal, deposit);
-  const balanceLater = Math.round((projectTotal - dueNow) * 100) / 100;
-  const grandTotal = isProduction ? dueNow : projectTotal;
-  const date = new Date(invoice.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const titleStr = invoice.title ?? (isProduction
-    ? `Production Invoice`
-    : isTechpack ? TECHPACK_INVOICE_TITLE : `Sampling Invoice – Round ${invoice.round}`);
-  const dueLabel = isProduction && deposit < 100 ? `DUE NOW (${deposit}% DEPOSIT)` : "TOTAL DUE";
+  const L = MARGIN;
+  const R = MARGIN + CONTENT_W;
+  const INK: [number, number, number] = [29, 29, 31];
+  const MUTED: [number, number, number] = [119, 119, 119];
+  const FAINT: [number, number, number] = [153, 153, 153];
+  const RULE: [number, number, number] = [236, 236, 236];
 
-  const rightEdge = MARGIN + CONTENT_W;
-  let y = MARGIN + 5;
+  const ink = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2]);
+  const rule = (yy: number, colour: [number, number, number] = RULE) => {
+    doc.setDrawColor(colour[0], colour[1], colour[2]);
+    doc.line(L, yy, R, yy);
+  };
+  const put = (
+    text: string,
+    x: number,
+    yy: number,
+    o: { size?: number; bold?: boolean; align?: "left" | "right"; colour?: [number, number, number] } = {},
+  ) => {
+    doc.setFont("helvetica", o.bold ? "bold" : "normal");
+    doc.setFontSize(o.size ?? 9);
+    ink(o.colour ?? INK);
+    doc.text(winAnsi(text), x, yy, o.align === "right" ? { align: "right" } : undefined);
+  };
 
-  // ── Title + meta (left)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.setTextColor(29, 29, 31);
-  doc.text(titleStr, MARGIN, y);
+  let y = MARGIN + 6;
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(136, 136, 136);
-  doc.text(`${client.name} · ${date}`, MARGIN, y + 6);
+  // ── Header: what kind, which one, and what is due
+  put(d.kindLabel.toUpperCase(), L, y, { size: 7.5, bold: true, colour: FAINT });
+  put(d.reference, L, y + 7, { size: 17, bold: true });
+  if (d.collection) put(d.collection, L, y + 12.5, { size: 9.5, colour: MUTED });
 
-  // ── Total due (right)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7);
-  doc.setTextColor(170, 170, 170);
-  doc.text(dueLabel, rightEdge, y - 4, { align: "right" });
+  put(d.dueLabel, R, y, { size: 7.5, align: "right", colour: FAINT });
+  put(d.dueStr, R, y + 8.5, { size: 21, bold: true, align: "right" });
+  if (d.depositNote) put(d.depositNote, R, y + 13.5, { size: 8, align: "right", colour: MUTED });
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.setTextColor(29, 29, 31);
-  doc.text(t(grandTotal), rightEdge, y + 3, { align: "right" });
+  y += d.collection || d.depositNote ? 20 : 15;
 
-  if (isProduction && deposit < 100) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(136, 136, 136);
-    doc.text(`of ${t(projectTotal)} project total`, rightEdge, y + 8, { align: "right" });
-  }
+  // ── From / Bill to / Date, between two hairlines
+  rule(y);
+  const bandTop = y + 5;
+  const colW = (CONTENT_W - 30) / 2;
 
-  y += 18;
+  put("From", L, bandTop, { size: 7.5, colour: FAINT });
+  put("Bill to", L + colW, bandTop, { size: 7.5, colour: FAINT });
+  put("Date", R, bandTop, { size: 7.5, align: "right", colour: FAINT });
+  put(d.date, R, bandTop + 4.5, { size: 9, align: "right" });
 
-  // ── Bill to (left, under the client line)
-  // Drawn after the total on purpose: the total is positioned off the
-  // title's own y, and letting this block move it would drop the biggest
-  // figure on the invoice halfway down the page.
-  if (billTo.length > 0) {
-    let by = MARGIN + 5 + 13;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    doc.setTextColor(170, 170, 170);
-    doc.text("BILL TO", MARGIN, by);
-    by += 4.5;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(51, 51, 51);
-    for (const line of billTo) {
-      doc.text(line, MARGIN, by);
-      by += 4;
-    }
-    // Only ever pushes down, never pulls the rest of the page up.
-    y = Math.max(y, by + 4);
-  }
+  const party = (lines: string[], x: number) => {
+    let py = bandTop + 4.5;
+    lines.forEach((line, i) => {
+      put(line, x, py, { size: 9, bold: i === 0, colour: i === 0 ? INK : MUTED });
+      py += 4;
+    });
+    return py;
+  };
+  const bandBottom = Math.max(party(d.from, L), party(d.billTo, L + colW), bandTop + 8.5) + 1.5;
+  rule(bandBottom);
+  y = bandBottom + 7;
 
-  // ── Notes
+  // ── Notes, when the invoice carries one
   if (invoice.notes) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(85, 85, 85);
-    const noteLines = doc.splitTextToSize(invoice.notes, CONTENT_W);
-    doc.text(noteLines, MARGIN, y);
+    doc.setFontSize(8.5);
+    ink(MUTED);
+    const noteLines = doc.splitTextToSize(winAnsi(invoice.notes), CONTENT_W);
+    doc.text(noteLines, L, y);
     y += noteLines.length * 4 + 4;
   }
 
-  // ── Items table
-  // Column layout
-  const cols = isProduction
-    ? [
-        { label: "#",          x: MARGIN,           w: 8,   align: "left"  as const },
-        { label: "PHOTO",      x: MARGIN + 8,       w: 26,  align: "left"  as const },
-        { label: "ITEM",       x: MARGIN + 34,      w: 76,  align: "left"  as const },
-        { label: "QTY",        x: MARGIN + 110,     w: 22,  align: "right" as const },
-        { label: "UNIT PRICE", x: MARGIN + 132,     w: 22,  align: "right" as const },
-        { label: "LINE TOTAL", x: MARGIN + 154,     w: 26,  align: "right" as const },
-      ]
-    : [
-        { label: "#",      x: MARGIN,         w: 8,   align: "left"  as const },
-        // The photo column only exists when there is a photo, and keeps
-        // its slot at zero width when there is not, so everything below
-        // can go on addressing these by position.
-        { label: "",       x: MARGIN + 8,     w: hasPhotos ? 26 : 0, align: "left" as const },
-        // A tech pack quote has no delivery dates on it, so the item
-        // name gets the room the date column would have taken.
-        { label: "ITEM",   x: MARGIN + 8 + (hasPhotos ? 26 : 0), w: (isTechpack ? 142 : 110) - (hasPhotos ? 26 : 0), align: "left" as const },
-        { label: isTechpack ? "" : "DATE", x: MARGIN + (isTechpack ? 150 : 118), w: isTechpack ? 0 : 32, align: "left" as const },
-        { label: "AMOUNT", x: MARGIN + 150,   w: 30,  align: "right" as const },
-      ];
+  // ── The lines
+  const PHOTO = 14;
+  const photoW = d.hasPhotos ? PHOTO + 5 : 0;
+  const amountX = R;
+  const unitX = d.showUnits ? R - 28 : R;
+  const unitsX = d.showUnits ? unitX - 24 : R;
+  const dateX = d.showDate ? R - 54 : R;
+  const nameX = L + photoW;
+  const nameW = (d.showUnits ? unitsX - 26 : d.showDate ? dateX - 6 : amountX - 28) - nameX;
 
-  // Header bar
-  doc.setFillColor(245, 245, 247);
-  doc.rect(MARGIN, y, CONTENT_W, 7, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7);
-  doc.setTextColor(136, 136, 136);
-  cols.forEach((c) => {
-    const tx = c.align === "right" ? c.x + c.w - 2 : c.x + 2;
-    doc.text(c.label, tx, y + 5, { align: c.align });
-  });
-  y += 7;
+  put(d.itemHeading.toUpperCase(), nameX, y, { size: 7.5, bold: true, colour: FAINT });
+  if (d.showUnits) {
+    put("UNITS", unitsX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
+    put("UNIT", unitX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
+  }
+  if (d.showDate) put("EXPECTED", dateX, y, { size: 7.5, bold: true, colour: FAINT });
+  put("TOTAL", amountX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
+  y += 2.5;
+  rule(y);
 
-  // Rows
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setDrawColor(238, 238, 238);
+  for (let i = 0; i < d.items.length; i++) {
+    const li = d.items[i];
+    const photo = photos[i];
 
-  const ROW_PADDING = 3;
-  for (let i = 0; i < inlinedItems.length; i++) {
-    const li = inlinedItems[i];
-    const photoSize = 22;
-    const baseRowH = isProduction || hasPhotos ? photoSize + ROW_PADDING * 2 : 11;
-
-    // Pre-measure the name + subtitle to allow taller rows when needed.
-    const nameCol = isProduction ? cols[2] : cols[2];
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    const nameLines = doc.splitTextToSize(li.name, nameCol.w - 4);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    const subtitleText = [li.category, li.project_name].filter(Boolean).join(" · ");
-    const subtitleLines = subtitleText ? doc.splitTextToSize(subtitleText, nameCol.w - 4) : [];
-    const measuredTextH = nameLines.length * 4.5 + subtitleLines.length * 3.5 + 2;
-    const rowH = Math.max(baseRowH, measuredTextH + ROW_PADDING * 2);
+    doc.setFontSize(9.5);
+    const nameLines = doc.splitTextToSize(winAnsi(li.name), Math.max(20, nameW));
+    const meta = [li.category, li.project_name].filter(Boolean).join(" · ");
+    doc.setFontSize(7.5);
+    const metaLines = meta ? doc.splitTextToSize(winAnsi(meta), Math.max(20, nameW)) : [];
+    const textH = nameLines.length * 4.2 + metaLines.length * 3.2;
+    const rowH = Math.max(d.hasPhotos ? PHOTO + 6 : 11, textH + 7);
 
-    // Page break check
-    if (y + rowH > PAGE_H - MARGIN - 50) {
+    // A line is never split across the page break, and the totals
+    // block needs room under the last one.
+    if (y + rowH > PAGE_H - MARGIN - 20) {
       doc.addPage();
-      y = MARGIN + 5;
+      y = MARGIN + 6;
     }
 
-    // Row background (alternating)
-    if (i % 2 === 1) {
-      doc.setFillColor(249, 249, 247);
-      doc.rect(MARGIN, y, CONTENT_W, rowH, "F");
+    const mid = y + rowH / 2;
+
+    if (photo) {
+      try {
+        const fitted = fitWithin(
+          { x: L, y: mid - PHOTO / 2, w: PHOTO, h: PHOTO },
+          photo.natural ?? null,
+        );
+        doc.addImage(photo.dataUrl, detectImageFormat(photo.dataUrl), fitted.x, fitted.y, fitted.w, fitted.h);
+      } catch {
+        doc.setDrawColor(236, 236, 236);
+        doc.rect(L, mid - PHOTO / 2, PHOTO, PHOTO);
+      }
+    } else if (d.hasPhotos) {
+      doc.setDrawColor(236, 236, 236);
+      doc.rect(L, mid - PHOTO / 2, PHOTO, PHOTO);
     }
 
-    // Index
+    const textTop = mid - textH / 2 + 3;
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(136, 136, 136);
-    doc.text(String(i + 1), cols[0].x + cols[0].w - 2, y + rowH / 2 + 1, { align: "right" });
-
-    // Photo — production always, the others when a line has one
-    if (isProduction || hasPhotos) {
-      const photoX = cols[1].x + 2;
-      const photoY = y + (rowH - photoSize) / 2;
-      if (li.image_url) {
-        try {
-          const fitted = fitWithin(
-            { x: photoX, y: photoY, w: photoSize, h: photoSize },
-            (li as { _natural?: { width: number; height: number } | null })._natural ?? null,
-          );
-          doc.addImage(li.image_url, detectImageFormat(li.image_url), fitted.x, fitted.y, fitted.w, fitted.h);
-          doc.setDrawColor(229, 229, 229);
-          doc.rect(photoX, photoY, photoSize, photoSize);
-        } catch {
-          // Image failed to decode — fall through to placeholder
-          doc.setDrawColor(221, 221, 221);
-          doc.setLineDashPattern([1, 1], 0);
-          doc.rect(photoX, photoY, photoSize, photoSize);
-          doc.setLineDashPattern([], 0);
-        }
-      } else {
-        doc.setDrawColor(221, 221, 221);
-        doc.setLineDashPattern([1, 1], 0);
-        doc.rect(photoX, photoY, photoSize, photoSize);
-        doc.setLineDashPattern([], 0);
-      }
+    doc.setFontSize(9.5);
+    ink(INK);
+    doc.text(nameLines, nameX, textTop);
+    if (metaLines.length > 0) {
+      doc.setFontSize(7.5);
+      ink(FAINT);
+      doc.text(metaLines, nameX, textTop + nameLines.length * 4.2);
     }
 
-    // Name + subtitle
-    const textTop = y + ROW_PADDING + 4;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(29, 29, 31);
-    doc.text(nameLines, nameCol.x + 2, textTop);
-
-    if (subtitleLines.length > 0) {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(136, 136, 136);
-      doc.text(subtitleLines, nameCol.x + 2, textTop + nameLines.length * 4.5 + 0.5);
+    if (d.showUnits) {
+      put(li.qtyStr, unitsX, mid + 1, { size: 9.5, align: "right" });
+      put(li.unitStr, unitX, mid + 1, { size: 9.5, align: "right" });
     }
+    if (d.showDate) put(li.dateStr, dateX, mid + 1, { size: 8.5, colour: MUTED });
+    put(li.amountStr, amountX, mid + 1, { size: 9.5, bold: true, align: "right" });
 
-    // Numeric columns
-    if (isProduction) {
-      const midY = y + rowH / 2 + 1;
-      const qtyStr = li.qty != null ? li.qty.toLocaleString() : "—";
-      const unitStr = li.unit_price_usd != null ? m(li.unit_price_usd) : "—";
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(29, 29, 31);
-      doc.text(qtyStr, cols[3].x + cols[3].w - 2, midY, { align: "right" });
-      doc.text(unitStr, cols[4].x + cols[4].w - 2, midY, { align: "right" });
-      doc.setFont("helvetica", "bold");
-      doc.text(m(li.amount_usd), cols[5].x + cols[5].w - 2, midY, { align: "right" });
-    } else {
-      const midY = y + rowH / 2 + 1;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(85, 85, 85);
-      if (!isTechpack) {
-        const dateStr = li.expected_date ? new Date(li.expected_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
-        doc.text(dateStr, cols[3].x + 2, midY);
-      }
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(29, 29, 31);
-      doc.text(m(li.amount_usd), cols[4].x + cols[4].w - 2, midY, { align: "right" });
-    }
-
-    // Row separator
-    doc.setDrawColor(238, 238, 238);
-    doc.line(MARGIN, y + rowH, MARGIN + CONTENT_W, y + rowH);
     y += rowH;
+    doc.setDrawColor(242, 242, 242);
+    if (i < d.items.length - 1) doc.line(L, y, R, y);
   }
 
-  y += 3;
+  // ── Totals, in the right-hand third under a full-weight rule
+  y += 6;
+  const totalsW = 70;
+  const totalsX = R - totalsW;
+  doc.setDrawColor(INK[0], INK[1], INK[2]);
+  doc.line(totalsX, y, R, y);
+  y += 5;
+  for (const t of d.totals) {
+    put(t.label, totalsX, y, { size: t.strong ? 9.5 : 9, bold: t.strong, colour: t.strong ? INK : MUTED });
+    put(t.value, R, y, { size: t.strong ? 11 : 9.5, bold: true, align: "right" });
+    y += t.strong ? 6.5 : 5.5;
+  }
 
-  // ── Totals breakdown
-  function totalsLine(label: string, value: string, opts: { highlight?: boolean; bold?: boolean; small?: boolean } = {}) {
-    const h = opts.small ? 8 : 9;
-    if (opts.highlight) {
-      doc.setFillColor(255, 248, 230);
-      doc.rect(MARGIN, y, CONTENT_W, h, "F");
+  if (d.rateNote) {
+    y += 2;
+    put(d.rateNote, L, y, { size: 8, colour: MUTED });
+    y += 5;
+  }
+
+  // ── Bank accounts, one box each
+  y += 6;
+  if (d.accounts.length > 0) {
+    if (y > PAGE_H - MARGIN - 45) {
+      doc.addPage();
+      y = MARGIN + 6;
     }
-    doc.setFont("helvetica", opts.bold ? "bold" : "normal");
-    doc.setFontSize(opts.small ? 8 : 10);
-    doc.setTextColor(opts.highlight ? 58 : (opts.bold ? 29 : 85), opts.highlight ? 41 : (opts.bold ? 29 : 85), opts.highlight ? 0 : (opts.bold ? 31 : 85));
-    doc.text(label, MARGIN + 3, y + h - 2.5);
-    doc.setFont("helvetica", "bold");
-    doc.text(value, MARGIN + CONTENT_W - 3, y + h - 2.5, { align: "right" });
-    doc.setDrawColor(238, 238, 238);
-    doc.line(MARGIN, y + h, MARGIN + CONTENT_W, y + h);
-    y += h;
-  }
+    put(d.accounts.length > 1 ? "PAY INTO WHICHEVER SUITS YOU" : "BANK DETAILS", L, y, {
+      size: 7.5, bold: true, colour: FAINT,
+    });
+    y += 5;
 
-  if (isProduction) {
-    totalsLine("Project total", t(projectTotal));
-    if (deposit < 100) {
-      totalsLine(`Due now (${deposit}% deposit)`, t(dueNow), { highlight: true, bold: true });
-      totalsLine(`Balance (${100 - deposit}%) — invoiced later`, t(balanceLater), { small: true });
-    } else {
-      totalsLine("Total due", t(projectTotal), { bold: true });
-    }
-  } else {
-    totalsLine("Total", t(grandTotal), { bold: true });
-  }
-
-  const note = rateNote(exp);
-  if (note) {
-    y += 4;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(85, 85, 85);
-    const noteLines = doc.splitTextToSize(note, CONTENT_W);
-    doc.text(noteLines, MARGIN, y);
-    y += noteLines.length * 4;
-  }
-
-  y += 4;
-
-  // ── Bank details + Terms (side by side)
-  const payInto = agencySettings.bank_accounts.filter(bankAccountHasDetail);
-  const hasBank = payInto.length > 0;
-  const hasTerms = !!agencySettings.invoice_terms;
-
-  if (hasBank || hasTerms) {
-    const colCount = (hasBank ? 1 : 0) + (hasTerms ? 1 : 0);
-    const colW = (CONTENT_W - (colCount - 1) * 4) / colCount;
-    let colX = MARGIN;
-
-    const drawBox = (title: string, contentFn: (boxY: number) => number, x: number) => {
-      const boxYStart = y;
-      const innerY = contentFn(boxYStart + 8);
-      const boxH = innerY - boxYStart + 4;
-      doc.setDrawColor(229, 229, 229);
-      doc.rect(x, boxYStart, colW, boxH);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      doc.setTextColor(170, 170, 170);
-      doc.text(title.toUpperCase(), x + 4, boxYStart + 5);
-      return boxH;
-    };
-
-    let bankH = 0, termsH = 0;
-    if (hasBank) {
-      // One sub-block per account, each under its own heading. The box
-      // title changes when there is more than one, because "BANK
-      // DETAILS" over two accounts reads as one account typed twice.
-      bankH = drawBox(payInto.length > 1 ? "PAY INTO WHICHEVER SUITS YOU" : "BANK DETAILS", (boxY) => {
-        let yy = boxY;
-        payInto.forEach((acct, idx) => {
-          if (idx > 0) {
-            yy += 1.5;
-            doc.setDrawColor(240, 240, 240);
-            doc.line(colX + 4, yy, colX + colW - 4, yy);
-            yy += 4.5;
-          }
-          if (payInto.length > 1) {
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(7.5);
-            doc.setTextColor(120, 120, 120);
-            doc.text(bankAccountHeading(acct, idx, payInto.length), colX + 4, yy);
-            yy += 4.5;
-          }
-          for (const [label, val] of bankAccountRows(acct)) {
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(7);
-            doc.setTextColor(170, 170, 170);
-            doc.text(label, colX + 4, yy);
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(8);
-            doc.setTextColor(51, 51, 51);
-            const valLines = doc.splitTextToSize(val, colW - 30);
-            doc.text(valLines, colX + 30, yy);
-            yy += Math.max(4.5, valLines.length * 3.5 + 1);
-          }
-          const note = acct.note.trim();
-          if (note) {
-            doc.setFont("helvetica", "italic");
-            doc.setFontSize(7);
-            doc.setTextColor(140, 140, 140);
-            const noteLines = doc.splitTextToSize(note, colW - 8);
-            doc.text(noteLines, colX + 4, yy);
-            yy += noteLines.length * 3.5 + 1;
-          }
-        });
-        return yy;
-      }, colX);
-      colX += colW + 4;
-    }
-    if (hasTerms) {
-      termsH = drawBox("TERMS & CONDITIONS", (boxY) => {
+    const gap = 5;
+    const boxW = (CONTENT_W - gap * (d.accounts.length - 1)) / d.accounts.length;
+    let tallest = 0;
+    d.accounts.forEach((acct, i) => {
+      const x = L + i * (boxW + gap);
+      let by = y + 6;
+      put(winAnsi(bankAccountHeading(acct, i, d.accounts.length)).toUpperCase(), x + 4, by, {
+        size: 7.5, bold: true,
+      });
+      by += 5;
+      for (const [label, val] of bankAccountRows(acct)) {
+        if (!val) continue;
+        put(label, x + 4, by, { size: 7.5, colour: MUTED });
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
-        doc.setTextColor(51, 51, 51);
-        const termsLines = doc.splitTextToSize(agencySettings.invoice_terms, colW - 8);
-        doc.text(termsLines, colX + 4, boxY);
-        return boxY + termsLines.length * 4 + 2;
-      }, colX);
-    }
-    y += Math.max(bankH, termsH) + 6;
+        doc.setFontSize(7.5);
+        ink(INK);
+        const valLines = doc.splitTextToSize(winAnsi(val), boxW - 36);
+        doc.text(valLines, x + boxW - 4, by, { align: "right" });
+        by += Math.max(4, valLines.length * 3.4);
+      }
+      const note = acct.note.trim();
+      if (note) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        ink(MUTED);
+        const noteLines = doc.splitTextToSize(winAnsi(note), boxW - 8);
+        doc.text(noteLines, x + 4, by + 1);
+        by += noteLines.length * 3.2 + 1;
+      }
+      const h = by - y + 2;
+      tallest = Math.max(tallest, h);
+      doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
+      doc.roundedRect(x, y, boxW, h, 1.5, 1.5);
+    });
+    y += tallest + 8;
   }
 
-  // ── Footer
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(170, 170, 170);
-  // "Koru" without the macron, deliberately. jsPDF's built-in Helvetica
-  // is WinAnsi, which has no U+014D, and it was drawing the name as
-  // "KMru" on every invoice that went to a client. The HTML version
-  // above keeps the macron, because a browser can render it.
-  doc.text(`Generated by Koru · ${date}`, PAGE_W / 2, PAGE_H - 8, { align: "center" });
+  // ── Terms
+  if (agencySettings.invoice_terms) {
+    if (y > PAGE_H - MARGIN - 25) {
+      doc.addPage();
+      y = MARGIN + 6;
+    }
+    rule(y);
+    y += 5;
+    put("Terms", L, y, { size: 9, bold: true });
+    y += 4.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    ink(MUTED);
+    const termsLines = doc.splitTextToSize(winAnsi(agencySettings.invoice_terms), CONTENT_W);
+    doc.text(termsLines, L, y);
+  }
 
-  // Build a real blob and trigger an anchor download — more reliable than
-  // doc.save() across browsers and Safari in particular.
-  const baseName = isProduction
-    ? `Production-Invoice-Round-${invoice.round}`
-    : isTechpack
-      ? `Tech-Pack-Quote-Round-${invoice.round}`
-      : `Sampling-Invoice-Round-${invoice.round}`;
+  const baseName = d.isProduction
+    ? `Production-Invoice-Round-${d.round}`
+    : d.isTechpack
+      ? `Tech-Pack-Quote-Round-${d.round}`
+      : `Sampling-Invoice-Round-${d.round}`;
   const safeClient = client.name.replace(/[^\w-]+/g, "_");
   const suffix = isConverted(exp) && exp ? `-${exp.currency}` : "";
   const filename = `${safeClient}-${baseName}${suffix}.pdf`;
 
   return { doc, filename };
+}
+
+/**
+ * Text jsPDF's built-in Helvetica can actually draw.
+ *
+ * That font is WinAnsi. A character outside it is not refused, it is
+ * drawn as a different one — a macron once put "KMru" on an invoice
+ * that had already gone to a client. Agency terms, bank notes and
+ * style names are typed by people, so they are scrubbed here rather
+ * than hoped about: the common typographic characters are folded to
+ * their plain equivalents and anything still outside the set is
+ * dropped.
+ */
+function winAnsi(s: string): string {
+  return String(s)
+    .replace(/[‘’‚‹›]/g, "'")
+    .replace(/[“”„]/g, '"')
+    .replace(/[‐-―]/g, "-")
+    .replace(/…/g, "...")
+    .replace(/[   ]/g, " ")
+    // Decompose, then drop the combining marks: "Kōru" becomes "Koru"
+    // rather than losing the letter it was attached to.
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^ -~ -ÿ€•–—]/g, "");
 }
 
 /** The browser half: build it, then hand it to the user as a download. */
