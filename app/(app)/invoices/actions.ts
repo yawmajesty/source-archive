@@ -8,6 +8,7 @@ import { sendAll, clientRecipients, looksLikeEmail } from "@/lib/email/send";
 import { esc, invoiceChaseDraft, leadReply, type Draft } from "@/lib/email/templates";
 import { buildPublicUrl } from "@/lib/url";
 import { sumInvoice, money } from "@/lib/invoice-total";
+import { invoiceRef } from "@/lib/payment-label";
 import { recordInvoicePaid } from "@/lib/invoice-paid";
 import { withLineImages, imageLookup } from "@/lib/invoice-images";
 import { ageOf } from "@/lib/command-centre";
@@ -98,6 +99,15 @@ export interface InvoiceRow {
    * that used to live only in the Stripe dashboard.
    */
   failures: string[];
+  /**
+   * Where the money landed, once it has.
+   *
+   * Marking an invoice paid writes it into the ledger and files it
+   * against a project. That used to be invisible — the badge turned
+   * green and nothing said the books had moved — so somebody would
+   * go and file the same payment again by hand. The row says it now.
+   */
+  booked: { month: string; projectId: string | null; projectName: string | null } | null;
 }
 
 /**
@@ -126,6 +136,11 @@ export async function listInvoices(): Promise<InvoiceRow[]> {
   const inactive = new Set(clientRows.filter((c) => c.status === "inactive").map((c) => c.id));
   const now = Date.now();
 
+  const booked = await bookedRevenue(
+    supabase,
+    ((invoices ?? []) as Array<Record<string, unknown>>).map((i) => String(i.id)),
+  );
+
   return ((invoices ?? []) as Array<Record<string, unknown>>).map((inv) => {
     const items = Array.isArray(inv.line_items) ? (inv.line_items as Array<Record<string, unknown>>) : [];
     return {
@@ -146,8 +161,80 @@ export async function listInvoices(): Promise<InvoiceRow[]> {
         .split("\n")
         .filter((l) => l.startsWith("[payment failed]"))
         .map((l) => l.replace("[payment failed] ", "")),
+      booked: booked.get(String(inv.id)) ?? null,
     };
   });
+}
+
+/**
+ * The ledger row each paid invoice became, by invoice id.
+ *
+ * Two keys have to be tried. Stripe files its row under the checkout
+ * session and everything else files under the invoice, so a card
+ * payment is only findable by the reference written into its
+ * description. Both are read in one pass rather than per row, because
+ * a query inside the map would be one round trip per invoice.
+ */
+async function bookedRevenue(
+  supabase: Awaited<ReturnType<typeof getAgencySupabase>>,
+  invoiceIds: string[],
+): Promise<Map<string, { month: string; projectId: string | null; projectName: string | null }>> {
+  const out = new Map<string, { month: string; projectId: string | null; projectName: string | null }>();
+  if (invoiceIds.length === 0) return out;
+
+  const { data: rows } = await supabase
+    .from("costs")
+    .select("source_ref, description, project_id, date_paid")
+    .eq("direction", "in");
+
+  const ledger = (rows ?? []) as Array<{
+    source_ref: string | null;
+    description: string | null;
+    project_id: string | null;
+    date_paid: string | null;
+  }>;
+  if (ledger.length === 0) return out;
+
+  const bySourceRef = new Map(ledger.filter((r) => r.source_ref).map((r) => [String(r.source_ref), r]));
+
+  const projectIds = new Set<string>();
+  const matched = new Map<string, (typeof ledger)[number]>();
+
+  for (const id of invoiceIds) {
+    const ref = invoiceRef(id);
+    const row =
+      bySourceRef.get(`invoice:${id}`) ??
+      ledger.find((r) => (r.description ?? "").includes(ref));
+    if (!row) continue;
+    matched.set(id, row);
+    if (row.project_id) projectIds.add(row.project_id);
+  }
+
+  let projectNames = new Map<string, string>();
+  if (projectIds.size > 0) {
+    const { data: projects } = await supabase
+      .from("projects")
+      .select("id, name")
+      .in("id", [...projectIds]);
+    projectNames = new Map(
+      ((projects ?? []) as Array<{ id: string; name: string | null }>).map((p) => [p.id, p.name ?? ""]),
+    );
+  }
+
+  for (const [id, row] of matched) {
+    out.set(id, {
+      // The month the money landed in, not the month the button was
+      // pressed in: a correction made in January to a December payment
+      // still belongs to December.
+      month: row.date_paid
+        ? new Date(`${row.date_paid}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long" })
+        : "",
+      projectId: row.project_id,
+      projectName: row.project_id ? projectNames.get(row.project_id) || null : null,
+    });
+  }
+
+  return out;
 }
 
 export async function setInvoiceStatus(

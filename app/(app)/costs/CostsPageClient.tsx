@@ -2,7 +2,9 @@
 
 import { useState, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
-import { Plus, ChevronDown, ChevronRight, ArrowDownLeft, ArrowUpRight, Pencil, Trash2, RotateCcw, Eye, EyeOff, Paperclip } from "lucide-react";
+import { Plus, ChevronDown, ChevronRight, Trash2, Paperclip, MoreHorizontal, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Panel, SegmentedControl, Toolbar } from "@/components/surface";
+import { FilterSearch, FilterSelect, MoneyEmpty, Tile, usd } from "@/components/money/Money";
 import { softDeleteCost, restoreCost, createCost, updateCost } from "./actions";
 import { CostReceipts, StagedReceipts, uploadReceipts } from "@/components/costs/CostReceipts";
 import {
@@ -259,14 +261,36 @@ function PLView({ costs, projects, clients, products }: { costs: Cost[]; project
   );
 }
 
+// ─────────────────────────────────────────────────────────────
+// Cost Tracker.
+//
+// The ledger, and deliberately only the ledger. Finance is the
+// dashboard now; this is where a cost gets filed, corrected and
+// receipted, so it is built to be scanned rather than admired:
+// one row a line, figures right-aligned and tabular, direction
+// carried by the sign and the colour rather than by an icon.
+//
+// Grouped by month with the month's own subtotal in its header,
+// because "what did December actually cost" is the question this
+// screen gets asked, and it used to require adding the rows up by
+// eye. Project grouping went with it — the project filter and the
+// client · project column answer the same question without
+// fragmenting the chronology.
+//
+// The by-project view is still here, one tab across, because the
+// product-level detail in it has no other home on this screen.
+// ─────────────────────────────────────────────────────────────
+
 export function CostsPageClient({ costs, clients, projects, products, receiptCostIds }: Props) {
   const router = useRouter();
-  const [view, setView] = useState<"costs" | "pl">("costs");
+  const [tab, setTab] = useState<"ledger" | "projects">("ledger");
+  const [search, setSearch] = useState("");
+  const [flow, setFlow] = useState<"all" | "in" | "out">("all");
   const [filterProject, setFilterProject] = useState<string>("all");
+  const [filterClient, setFilterClient] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
-  const [filterBillable, setFilterBillable] = useState<string>("all");
+  const [range, setRange] = useState<"90" | "365" | "all">("90");
   const [showDeleted, setShowDeleted] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [showModal, setShowModal] = useState(false);
   const [editingCost, setEditingCost] = useState<Cost | null>(null);
   const [deletingCost, setDeletingCost] = useState<Cost | null>(null);
@@ -274,10 +298,20 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
   const [deleting, setDeleting] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [receiptsFor, setReceiptsFor] = useState<Cost | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
 
   const hasReceipt = useMemo(() => new Set(receiptCostIds), [receiptCostIds]);
-
   const deletedCount = costs.filter((c) => c.deleted_at).length;
+
+  const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
+  const clientName = useMemo(() => new Map(clients.map((c) => [c.id, c.name])), [clients]);
+
+  /** The client on an entry, directly or through its project. */
+  function clientOf(c: Cost): string | null {
+    if (c.client_id) return c.client_id;
+    const p = projects.find((x) => x.id === c.project_id);
+    return p?.client_id ?? null;
+  }
 
   async function handleConfirmDelete() {
     if (!deletingCost) return;
@@ -304,358 +338,338 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
     router.refresh();
   }
 
-  // Filter
   const filtered = useMemo(() => {
-    let r = costs;
-    // Default view hides soft-deleted rows; trash view shows only them.
-    r = showDeleted ? r.filter((c) => c.deleted_at) : r.filter((c) => !c.deleted_at);
-    if (filterProject !== "all") r = r.filter((c) => c.project_id === filterProject);
-    if (filterCategory !== "all") r = r.filter((c) => c.category === filterCategory);
-    if (filterBillable === "yes") r = r.filter((c) => c.billable_to_client);
-    if (filterBillable === "no") r = r.filter((c) => !c.billable_to_client);
-    return r;
-  }, [costs, filterProject, filterCategory, filterBillable, showDeleted]);
+    const q = search.trim().toLowerCase();
+    const cutoff =
+      range === "all" ? null : Date.now() - Number(range) * 86_400_000;
 
-  // Group by project
-  const grouped = useMemo(() => {
+    return costs
+      .filter((c) => (showDeleted ? Boolean(c.deleted_at) : !c.deleted_at))
+      .filter((c) => (flow === "all" ? true : c.direction === flow))
+      .filter((c) => filterProject === "all" || c.project_id === filterProject)
+      .filter((c) => filterCategory === "all" || c.category === filterCategory)
+      .filter((c) => filterClient === "all" || clientOf(c) === filterClient)
+      .filter((c) => (cutoff === null ? true : new Date(c.date_paid).getTime() >= cutoff))
+      .filter((c) => {
+        if (!q) return true;
+        const cid = clientOf(c);
+        return [
+          c.description,
+          c.paid_by,
+          c.category,
+          c.project_id ? projectName.get(c.project_id) : "",
+          cid ? clientName.get(cid) : "",
+          String(Math.round(c.amount_gbp)),
+        ]
+          .filter(Boolean)
+          .some((s) => String(s).toLowerCase().includes(q));
+      })
+      .sort((a, b) => b.date_paid.localeCompare(a.date_paid));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [costs, search, flow, filterProject, filterCategory, filterClient, range, showDeleted, projects, projectName, clientName]);
+
+  const received = filtered.filter((c) => c.direction === "in").reduce((s, c) => s + c.amount_gbp, 0);
+  const spent = filtered.filter((c) => c.direction === "out").reduce((s, c) => s + c.amount_gbp, 0);
+  const noReceipt = filtered.filter((c) => c.direction === "out" && !hasReceipt.has(c.id));
+  const noReceiptTotal = noReceipt.reduce((s, c) => s + c.amount_gbp, 0);
+
+  /** Newest month first, each with what it took in and what it cost. */
+  const months = useMemo(() => {
     const map = new Map<string, Cost[]>();
     for (const c of filtered) {
-      const key = c.project_id ?? `client:${c.client_id ?? "unknown"}`;
-      const group = map.get(key) ?? [];
-      group.push(c);
-      map.set(key, group);
+      const key = c.date_paid.slice(0, 7);
+      const rows = map.get(key) ?? [];
+      rows.push(c);
+      map.set(key, rows);
     }
-    return Array.from(map.entries());
+    return [...map.entries()].map(([key, rows]) => ({
+      key,
+      label: new Date(`${key}-15T12:00:00Z`).toLocaleDateString("en-GB", {
+        month: "long",
+        year: "numeric",
+      }),
+      rows,
+      received: rows.filter((c) => c.direction === "in").reduce((s, c) => s + c.amount_gbp, 0),
+      spent: rows.filter((c) => c.direction === "out").reduce((s, c) => s + c.amount_gbp, 0),
+    }));
   }, [filtered]);
-
-  const moneyOut = filtered.filter((c) => c.direction === "out").reduce((s, c) => s + c.amount_gbp, 0);
-  const moneyIn  = filtered.filter((c) => c.direction === "in").reduce((s, c) => s + c.amount_gbp, 0);
-  const totalBillable = filtered.filter((c) => c.billable_to_client).reduce((s, c) => s + c.amount_gbp, 0);
-  const netBalance = moneyIn - moneyOut;
-
-  function getProjectName(id: string) {
-    if (id.startsWith("client:")) {
-      const cId = id.replace("client:", "");
-      return clients.find((c) => c.id === cId)?.name ?? "Client payments";
-    }
-    return projects.find((p) => p.id === id)?.name ?? id;
-  }
-  function getClientName(projectId: string) {
-    if (projectId.startsWith("client:")) return "";
-    const proj = projects.find((p) => p.id === projectId);
-    if (!proj) return "";
-    return clients.find((c) => c.id === proj.client_id)?.name ?? "";
-  }
-  function getProductName(id: string | null) {
-    if (!id) return "—";
-    return products.find((p) => p.id === id)?.name ?? "—";
-  }
-
-  function toggleGroup(projId: string) {
-    setCollapsed((prev) => ({ ...prev, [projId]: !prev[projId] }));
-  }
 
   const categories = Array.from(new Set(costs.map((c) => c.category)));
 
+  /**
+   * The current view, as a file.
+   *
+   * Built in the browser from the rows already on screen rather than
+   * asked of the server, so what downloads is exactly what is being
+   * looked at — filters, date range and all.
+   */
+  function exportCsv() {
+    const head = ["Date", "Direction", "Description", "Category", "Client", "Project", "Amount USD", "Currency", "Original amount", "Paid by", "Receipt"];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [head.map(esc).join(",")];
+    for (const c of filtered) {
+      const cid = clientOf(c);
+      lines.push(
+        [
+          c.date_paid,
+          c.direction === "in" ? "received" : "spent",
+          c.description,
+          c.category,
+          cid ? (clientName.get(cid) ?? "") : "",
+          c.project_id ? (projectName.get(c.project_id) ?? "") : "",
+          (c.direction === "in" ? 1 : -1) * c.amount_gbp,
+          c.currency,
+          c.amount,
+          c.paid_by,
+          hasReceipt.has(c.id) ? "yes" : "no",
+        ]
+          .map(esc)
+          .join(","),
+      );
+    }
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cost-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 panel-border-b bg-[var(--sa-window)]">
-        <div className="flex items-center gap-3">
-          <h1 className="text-[15px] font-semibold text-[var(--sa-text-primary)]">Cost Tracker</h1>
-          <div className="flex items-center gap-1 rounded-lg bg-[var(--sa-bg)] p-0.5 border border-[var(--sa-border)]">
-            {(["costs", "pl"] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)} className={cn("rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors", view === v ? "bg-[var(--sa-window)] text-[var(--sa-text-primary)] shadow-sm" : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-secondary)]")}>
-                {v === "costs" ? "Costs" : "P&L"}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0">
+        <Toolbar
+          back="/finance"
+          crumbs={[{ label: "Finance", href: "/finance" }, { label: "Cost Tracker" }]}
+          actions={
+            <div className="flex shrink-0 items-center gap-2">
+              <button type="button" onClick={exportCsv} className="mac-button">
+                Export
               </button>
-            ))}
-          </div>
-        </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-1.5 rounded-lg bg-[var(--sa-accent)] px-3 py-1.5 text-[12px] font-medium text-white hover:opacity-90 transition-opacity"
-        >
-          <Plus size={13} strokeWidth={2.5} /> Add Entry
-        </button>
+              <button
+                type="button"
+                onClick={() => setShowModal(true)}
+                className="mac-button mac-button-primary"
+              >
+                Add entry
+              </button>
+            </div>
+          }
+        />
       </div>
 
-      {view === "pl" && <PLView costs={costs} projects={projects} clients={clients} products={products} />}
-
-      <div className={cn("flex-1 overflow-y-auto", view === "pl" && "hidden")}>
-        {/* Summary cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-6 py-4">
-          {[
-            { label: "Money In", value: `$${moneyIn.toLocaleString("en-US", { maximumFractionDigits: 0 })}`, color: "text-[var(--sa-success)]" },
-            { label: "Money Out", value: `$${moneyOut.toLocaleString("en-US", { maximumFractionDigits: 0 })}`, color: "text-[var(--sa-danger)]" },
-            { label: "Billable", value: `$${totalBillable.toLocaleString("en-US", { maximumFractionDigits: 0 })}`, color: "text-[var(--sa-text-primary)]" },
-            { label: "Net Balance", value: `$${netBalance.toLocaleString("en-US", { maximumFractionDigits: 0, signDisplay: "always" })}`, color: netBalance >= 0 ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]" },
-          ].map(({ label, value, color }) => (
-            <motion.div
-              key={label}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-window)] p-4"
-            >
-              <p className="text-[10px] uppercase tracking-wider text-[var(--sa-text-tertiary)]">{label}</p>
-              <p className={cn("mt-1 font-mono text-[20px] font-semibold", color)}>{value}</p>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Filter bar */}
-        <div className="flex items-center gap-3 px-6 pb-3 flex-wrap">
-          <select
-            value={filterProject}
-            onChange={(e) => setFilterProject(e.target.value)}
-            className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]"
-          >
-            <option value="all">All projects</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]"
-          >
-            <option value="all">All categories</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-            ))}
-          </select>
-          <select
-            value={filterBillable}
-            onChange={(e) => setFilterBillable(e.target.value)}
-            className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] px-3 py-1.5 text-[12px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]"
-          >
-            <option value="all">Billable: all</option>
-            <option value="yes">Billable only</option>
-            <option value="no">Non-billable only</option>
-          </select>
-
-          <button
-            onClick={() => setShowDeleted((v) => !v)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] transition-colors",
-              showDeleted
-                ? "border-[var(--sa-warning)]/40 bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]"
-                : "border-[var(--sa-border)] bg-[var(--sa-window)] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]",
-            )}
-            title={showDeleted ? "Switch back to active entries" : "Show deleted entries"}
-          >
-            {showDeleted ? <EyeOff size={12} /> : <Eye size={12} />}
-            {showDeleted ? "Viewing trash" : `Trash${deletedCount > 0 ? ` (${deletedCount})` : ""}`}
-          </button>
-        </div>
-
-        {/* Table */}
-        <div className="px-6 pb-6">
-          <div className="rounded-xl border border-[var(--sa-border)] overflow-hidden bg-[var(--sa-window)]">
-            {/* Col headers — desktop only */}
-            <div className="hidden sm:grid grid-cols-[24px_120px_1fr_1fr_100px_110px_80px_60px_28px_60px] gap-3 px-4 py-2 border-b border-[var(--sa-border)] bg-[var(--sa-bg)]">
-              {["", "Date", "Product", "Category", "Description", "Amount", "Billable", "Paid by", "", ""].map((h, i) => (
-                <span key={i} className="text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)]">{h}</span>
-              ))}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-12 sm:px-6">
+          <header className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-[var(--sa-text-primary)]">
+                Cost Tracker
+              </h1>
+              <p className="mt-0.5 text-[13px] text-[var(--sa-text-tertiary)]">
+                {tab === "ledger"
+                  ? "The ledger. Every dollar received and spent, newest first."
+                  : "The same entries, grouped by project, with the styles underneath."}
+              </p>
             </div>
+            <SegmentedControl
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "ledger", label: "Ledger" },
+                { value: "projects", label: "By project" },
+              ]}
+            />
+          </header>
 
-            {grouped.length === 0 && (
-              <div className="py-12 text-center text-[13px] text-[var(--sa-text-tertiary)]">No costs match your filters.</div>
-            )}
+          {tab === "projects" ? (
+            <PLView costs={costs} projects={projects} clients={clients} products={products} />
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterSearch
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search description, client, amount"
+                  className="w-full sm:w-[280px]"
+                />
+                <SegmentedControl
+                  value={flow}
+                  onChange={setFlow}
+                  options={[
+                    { value: "all", label: "All" },
+                    { value: "in", label: "Received" },
+                    { value: "out", label: "Spent" },
+                  ]}
+                />
+                <FilterSelect
+                  label="Category"
+                  value={filterCategory}
+                  onChange={setFilterCategory}
+                  options={[
+                    { value: "all", label: "all" },
+                    ...categories.map((c) => ({ value: c, label: c })),
+                  ]}
+                />
+                <FilterSelect
+                  label="Client"
+                  value={filterClient}
+                  onChange={setFilterClient}
+                  options={[
+                    { value: "all", label: "all" },
+                    ...clients.map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                />
+                <FilterSelect
+                  label="Project"
+                  value={filterProject}
+                  onChange={setFilterProject}
+                  options={[
+                    { value: "all", label: "all" },
+                    ...projects.map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                />
+                <FilterSelect
+                  label="Showing"
+                  value={range}
+                  onChange={setRange}
+                  options={[
+                    { value: "90", label: "last 90 days" },
+                    { value: "365", label: "last 12 months" },
+                    { value: "all", label: "everything" },
+                  ]}
+                />
+              </div>
 
-            {grouped.map(([projectId, rows]) => {
-              const isCollapsed = collapsed[projectId];
-              const groupTotal = rows.reduce((s, c) => s + c.amount_gbp, 0);
-              return (
-                <div key={projectId}>
-                  {/* Group header */}
+              <div className="flex flex-wrap gap-2.5">
+                <Tile label="Received" value={usd(received)} note="in this view" tone={received > 0 ? "good" : undefined} />
+                <Tile label="Spent" value={usd(spent)} note="in this view" />
+                <Tile
+                  label="Net"
+                  value={usd(received - spent)}
+                  note="received less spent"
+                  tone={received - spent > 0 ? "good" : received - spent < 0 ? "bad" : undefined}
+                />
+                <Tile
+                  label="No receipt"
+                  value={`${noReceipt.length} ${noReceipt.length === 1 ? "entry" : "entries"}`}
+                  note={`${usd(noReceiptTotal)} spent`}
+                />
+              </div>
+
+              {showDeleted && (
+                <p className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3.5 py-2.5 text-[12.5px] text-[var(--sa-text-secondary)]">
+                  You are looking at deleted entries. They are out of every total on every screen.{" "}
                   <button
-                    onClick={() => toggleGroup(projectId)}
-                    className="flex w-full items-center gap-2 px-4 py-2 bg-[var(--sa-bg)] border-b border-[var(--sa-border)] hover:bg-[var(--sa-hover)] transition-colors"
+                    type="button"
+                    onClick={() => setShowDeleted(false)}
+                    className="font-medium text-[var(--sa-accent)] hover:underline"
                   >
-                    <motion.div animate={{ rotate: isCollapsed ? -90 : 0 }} transition={{ duration: 0.15 }}>
-                      <ChevronDown size={12} className="text-[var(--sa-text-tertiary)]" />
-                    </motion.div>
-                    <span className="text-[12px] font-semibold text-[var(--sa-text-primary)]">{getProjectName(projectId)}</span>
-                    <span className="text-[11px] text-[var(--sa-text-tertiary)]">· {getClientName(projectId)}</span>
-                    <span className="ml-auto font-mono text-[12px] text-[var(--sa-text-secondary)]">
-                      ${groupTotal.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                    </span>
+                    Back to the ledger
                   </button>
+                </p>
+              )}
 
-                  {/* Rows */}
-                  {!isCollapsed && rows.map((cost) => {
-                    const isDeleted = !!cost.deleted_at;
-                    return (
-                    <div key={cost.id} className={cn("border-b border-[var(--sa-border)] last:border-0 hover:bg-[var(--sa-hover)] transition-colors group", isDeleted && "opacity-60")}>
-                      {/* Mobile card */}
-                      <div className="sm:hidden flex flex-col gap-1 px-4 py-3 text-[12px]">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            {cost.direction === "in"
-                              ? <ArrowDownLeft size={12} className="text-[var(--sa-success)]" />
-                              : <ArrowUpRight size={12} className="text-[var(--sa-danger)]" />
-                            }
-                            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", CATEGORY_COLORS[cost.category])}>{cost.category}</span>
-                            {isDeleted && <span className="rounded-full bg-[var(--sa-warning-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--sa-warning)]">Deleted</span>}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className={cn("font-mono font-semibold", cost.direction === "in" ? "text-[var(--sa-success)]" : "text-[var(--sa-text-primary)]", isDeleted && "line-through")}>
-                              {cost.direction === "in" ? "+" : ""}${cost.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                            </span>
-                            <button
-                              onClick={() => setReceiptsFor(cost)}
-                              className={cn("p-1 rounded", hasReceipt.has(cost.id) ? "text-[var(--sa-accent)]" : "text-[var(--sa-text-tertiary)]")}
-                              title={hasReceipt.has(cost.id) ? "See the receipt" : "Attach a receipt"}
-                            >
-                              <Paperclip size={12} />
-                            </button>
-                            {!isDeleted && (
-                              <>
-                                <button onClick={() => setEditingCost(cost)} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)]" title="Edit">
-                                  <Pencil size={12} />
-                                </button>
-                                <button onClick={() => { setDeletingCost(cost); setDeleteReason(""); }} className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)]" title="Delete">
-                                  <Trash2 size={12} />
-                                </button>
-                              </>
-                            )}
-                            {isDeleted && (
-                              <button
-                                onClick={() => handleRestore(cost)}
-                                disabled={restoringId === cost.id}
-                                className="p-1 rounded text-[var(--sa-text-tertiary)] hover:text-[var(--sa-success)] disabled:opacity-50"
-                                title="Restore"
-                              >
-                                <RotateCcw size={12} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <span className={cn("text-[var(--sa-text-primary)] font-medium", isDeleted && "line-through")}>{cost.description}</span>
-                        <div className="flex items-center gap-2 text-[var(--sa-text-tertiary)] flex-wrap">
-                          <span>{formatDate(cost.date_paid)}</span>
-                          <span>·</span>
-                          <span>{cost.paid_by}</span>
-                          {cost.billable_to_client && <span className="text-[var(--sa-success)] font-medium">· Billable</span>}
-                          {isDeleted && cost.deleted_at && (
-                            <span className="text-[var(--sa-warning)]">
-                              · deleted {formatDate(cost.deleted_at)}{cost.deleted_reason ? ` · ${cost.deleted_reason}` : ""}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {/* Desktop row */}
-                      <div className="hidden sm:grid grid-cols-[24px_120px_1fr_1fr_100px_110px_80px_60px_28px_60px] gap-3 items-center px-4 py-2.5 text-[12px]">
-                        <span>
-                          {cost.direction === "in"
-                            ? <ArrowDownLeft size={13} className="text-[var(--sa-success)]" />
-                            : <ArrowUpRight size={13} className="text-[var(--sa-danger)]" />
-                          }
+              {filtered.length === 0 ? (
+                <MoneyEmpty
+                  title={showDeleted ? "Nothing has been deleted" : "No entries match"}
+                  line={
+                    showDeleted
+                      ? "Deleted entries are kept here so a mistake can be undone."
+                      : "Widen the filters or the date range, or file the first entry."
+                  }
+                  actions={
+                    <button
+                      type="button"
+                      onClick={() => setShowModal(true)}
+                      className="mac-button mac-button-primary"
+                    >
+                      Add entry
+                    </button>
+                  }
+                />
+              ) : (
+                <Panel>
+                  {/* Column headers, desktop only — on a phone the row
+                      reads as two lines of sentence and needs none. */}
+                  <div className={cn(LEDGER_GRID, "hidden px-4 py-2.5 sm:grid")}>
+                    <span className={CH}>Paid</span>
+                    <span className={CH}>Description</span>
+                    <span className={CH}>Category</span>
+                    <span className={CH}>Client · Project</span>
+                    <span className={CH}>Receipt</span>
+                    <span className={cn(CH, "text-right")}>Amount</span>
+                    <span />
+                  </div>
+
+                  {months.map((m) => (
+                    <div key={m.key}>
+                      <div className="flex items-center gap-3 border-t border-[var(--sa-border)] bg-[var(--sa-bg)] px-4 py-2">
+                        <span className="text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
+                          {m.label}
                         </span>
-                        <span className="text-[var(--sa-text-tertiary)]">
-                          {formatDate(cost.date_paid)}
-                          {isDeleted && cost.deleted_at && (
-                            <span className="block text-[10px] text-[var(--sa-warning)]">
-                              deleted {formatDate(cost.deleted_at)}
-                            </span>
-                          )}
-                        </span>
-                        <span className="truncate text-[var(--sa-text-secondary)]">{getProductName(cost.product_id)}</span>
-                        <span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium capitalize", CATEGORY_COLORS[cost.category])}>{cost.category}</span></span>
-                        <span className={cn("truncate text-[var(--sa-text-primary)]", isDeleted && "line-through")}
-                          title={isDeleted && cost.deleted_reason ? `Reason: ${cost.deleted_reason}` : undefined}
-                        >
-                          {cost.description}
-                        </span>
-                        <span className={cn("font-mono", cost.direction === "in" ? "text-[var(--sa-success)] font-semibold" : "text-[var(--sa-text-primary)]", isDeleted && "line-through")}>
-                          {cost.direction === "in" ? "+" : ""}${cost.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                          <span className="text-[10px] text-[var(--sa-text-tertiary)] ml-1">{cost.currency !== "USD" ? `(${cost.currency} ${cost.amount})` : ""}</span>
-                        </span>
-                        <span>{cost.billable_to_client ? <span className="text-[11px] text-[var(--sa-success)] font-medium">Yes</span> : <span className="text-[11px] text-[var(--sa-text-tertiary)]">No</span>}</span>
-                        <span className="truncate text-[var(--sa-text-secondary)]">{cost.paid_by}</span>
-                        {/* Receipts. Lit when there is one, because "did we
-                            keep the invoice for that?" is the question this
-                            table gets asked at year end — and faint until
-                            hovered when there isn't, so an empty column
-                            doesn't read as a row of missing paperwork. */}
-                        <span className="flex items-center justify-center">
-                          <button
-                            onClick={() => setReceiptsFor(cost)}
-                            className={cn(
-                              "flex items-center justify-center rounded p-1 transition-all",
-                              hasReceipt.has(cost.id)
-                                ? "text-[var(--sa-accent)] hover:bg-[var(--sa-hover)]"
-                                : "text-[var(--sa-text-tertiary)] opacity-0 group-hover:opacity-100 hover:text-[var(--sa-accent)] hover:bg-[var(--sa-hover)]",
-                            )}
-                            title={hasReceipt.has(cost.id) ? "See the receipt" : "Attach a receipt"}
-                          >
-                            <Paperclip size={12} />
-                          </button>
-                        </span>
-                        <span className="flex items-center justify-end gap-0.5">
-                          {!isDeleted ? (
+                        <span className="sa-nums ml-auto text-right text-[12px] text-[var(--sa-text-tertiary)]">
+                          {m.received > 0 && (
                             <>
-                              <button
-                                onClick={() => setEditingCost(cost)}
-                                className="opacity-0 group-hover:opacity-100 flex items-center justify-center rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)] hover:bg-[var(--sa-hover)] transition-all"
-                                title="Edit"
-                              >
-                                <Pencil size={12} />
-                              </button>
-                              <button
-                                onClick={() => { setDeletingCost(cost); setDeleteReason(""); }}
-                                className="opacity-0 group-hover:opacity-100 flex items-center justify-center rounded p-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-all"
-                                title="Delete"
-                              >
-                                <Trash2 size={12} />
-                              </button>
+                              received{" "}
+                              <span style={{ color: "var(--sa-success)" }}>+{usd(m.received)}</span>
                             </>
-                          ) : (
-                            <button
-                              onClick={() => handleRestore(cost)}
-                              disabled={restoringId === cost.id}
-                              className="flex items-center justify-center rounded p-1 text-[var(--sa-warning)] hover:bg-[var(--sa-warning-bg)] transition-all disabled:opacity-50"
-                              title={`Restore — ${cost.deleted_reason ?? "no reason given"}`}
-                            >
-                              <RotateCcw size={12} />
-                            </button>
                           )}
+                          {m.received > 0 && m.spent > 0 ? " · " : ""}
+                          {m.spent > 0 && <>spent -{usd(m.spent)}</>}
                         </span>
                       </div>
+                      {m.rows.map((cost) => (
+                        <LedgerRow
+                          key={cost.id}
+                          cost={cost}
+                          client={(() => {
+                            const cid = clientOf(cost);
+                            return cid ? (clientName.get(cid) ?? null) : null;
+                          })()}
+                          project={cost.project_id ? (projectName.get(cost.project_id) ?? null) : null}
+                          hasReceipt={hasReceipt.has(cost.id)}
+                          menuOpen={menuFor === cost.id}
+                          restoring={restoringId === cost.id}
+                          onMenu={() => setMenuFor(menuFor === cost.id ? null : cost.id)}
+                          onCloseMenu={() => setMenuFor(null)}
+                          onReceipt={() => { setMenuFor(null); setReceiptsFor(cost); }}
+                          onEdit={() => { setMenuFor(null); setEditingCost(cost); }}
+                          onDelete={() => { setMenuFor(null); setDeletingCost(cost); setDeleteReason(""); }}
+                          onRestore={() => { setMenuFor(null); handleRestore(cost); }}
+                        />
+                      ))}
                     </div>
-                    );
-                  })}
+                  ))}
+                </Panel>
+              )}
 
-                  {/* Group subtotal */}
-                  {!isCollapsed && (
-                    <div className="flex items-center justify-end gap-2 px-4 py-2 bg-[var(--sa-bg)] border-b border-[var(--sa-border)]">
-                      <span className="text-[11px] text-[var(--sa-text-tertiary)]">Subtotal</span>
-                      <span className="font-mono text-[12px] font-semibold text-[var(--sa-text-primary)]">
-                        ${groupTotal.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Grand total */}
-            <div className="flex items-center justify-end gap-2 px-4 py-3 bg-[var(--sa-bg)]">
-              <span className="text-[12px] font-semibold text-[var(--sa-text-secondary)]">Total</span>
-              <span className="font-mono text-[15px] font-bold text-[var(--sa-text-primary)]">
-                ${(moneyOut - moneyIn).toLocaleString("en-US", { maximumFractionDigits: 0 })}
-              </span>
-            </div>
-          </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {range !== "all" && !showDeleted && (
+                  <button type="button" onClick={() => setRange("all")} className="mac-button">
+                    Show older entries
+                  </button>
+                )}
+                <span className="flex-1" />
+                {deletedCount > 0 && !showDeleted && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleted(true)}
+                    className="text-[12.5px] text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)]"
+                  >
+                    Deleted entries · {deletedCount}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Add Entry Modal */}
+      {/* Add Entry */}
       <Dialog open={showModal} onOpenChange={setShowModal}>
         <DialogContent className="max-w-lg bg-[var(--sa-window)]">
           <DialogHeader>
-            <DialogTitle className="text-[var(--sa-text-primary)]">Add Entry</DialogTitle>
+            <DialogTitle className="text-[var(--sa-text-primary)]">Add an entry</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 pt-2">
             <AddCostForm
@@ -668,11 +682,11 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
         </DialogContent>
       </Dialog>
 
-      {/* Edit Entry Modal */}
+      {/* Edit Entry */}
       <Dialog open={!!editingCost} onOpenChange={(open) => { if (!open) setEditingCost(null); }}>
         <DialogContent className="max-w-lg bg-[var(--sa-window)]">
           <DialogHeader>
-            <DialogTitle className="text-[var(--sa-text-primary)]">Edit Entry</DialogTitle>
+            <DialogTitle className="text-[var(--sa-text-primary)]">Edit this entry</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 pt-2">
             {editingCost && (
@@ -696,10 +710,14 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
           </DialogHeader>
           {receiptsFor && (
             <div className="grid min-w-0 gap-3 pt-1">
-              <div className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[12px]">
-                <p className="font-medium text-[var(--sa-text-primary)]">{receiptsFor.description || "(no description)"}</p>
-                <p className="mt-0.5 text-[11px] text-[var(--sa-text-tertiary)]">
-                  {formatDate(receiptsFor.date_paid)} · {receiptsFor.direction === "in" ? "+" : ""}${receiptsFor.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })} · {receiptsFor.paid_by}
+              <div className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[12.5px]">
+                <p className="font-medium text-[var(--sa-text-primary)]">
+                  {receiptsFor.description || "(no description)"}
+                </p>
+                <p className="sa-nums mt-0.5 text-[12px] text-[var(--sa-text-tertiary)]">
+                  {formatDate(receiptsFor.date_paid)} ·{" "}
+                  {receiptsFor.direction === "in" ? "+" : "-"}
+                  {usd(receiptsFor.amount_gbp)} · {receiptsFor.paid_by}
                 </p>
               </div>
               {/* Keyed on the entry so switching rows without closing the
@@ -711,49 +729,56 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
       </Dialog>
 
       {/* Delete confirmation */}
-      <Dialog open={!!deletingCost} onOpenChange={(open) => { if (!open && !deleting) { setDeletingCost(null); setDeleteReason(""); } }}>
+      <Dialog
+        open={!!deletingCost}
+        onOpenChange={(open) => { if (!open && !deleting) { setDeletingCost(null); setDeleteReason(""); } }}
+      >
         <DialogContent className="max-w-md bg-[var(--sa-window)]">
           <DialogHeader>
-            <DialogTitle className="text-[var(--sa-text-primary)]">Delete entry?</DialogTitle>
+            <DialogTitle className="text-[var(--sa-text-primary)]">Delete this entry?</DialogTitle>
           </DialogHeader>
           {deletingCost && (
             <div className="grid gap-3 pt-1">
-              <div className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[12px]">
-                <p className="font-medium text-[var(--sa-text-primary)]">{deletingCost.description || "(no description)"}</p>
-                <p className="text-[11px] text-[var(--sa-text-tertiary)] mt-0.5">
-                  {formatDate(deletingCost.date_paid)} · {deletingCost.direction === "in" ? "+" : ""}${deletingCost.amount_gbp.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+              <div className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[12.5px]">
+                <p className="font-medium text-[var(--sa-text-primary)]">
+                  {deletingCost.description || "(no description)"}
+                </p>
+                <p className="sa-nums mt-0.5 text-[12px] text-[var(--sa-text-tertiary)]">
+                  {formatDate(deletingCost.date_paid)} ·{" "}
+                  {deletingCost.direction === "in" ? "+" : "-"}
+                  {usd(deletingCost.amount_gbp)}
                 </p>
               </div>
-              <p className="text-[12px] text-[var(--sa-text-secondary)]">
-                This will be hidden from totals and the default list, but kept in the trash so you have a history.
-                You can restore it from <strong>Trash</strong> at the top of the page.
+              <p className="text-[12.5px] text-[var(--sa-text-secondary)]">
+                It comes out of every total on every screen, but it is kept, so this can be undone.
+                Deleted entries are at the bottom of the ledger.
               </p>
               <div>
-                <label className="block text-[10px] uppercase tracking-wide font-semibold text-[var(--sa-text-tertiary)] mb-1">
-                  Reason (optional)
+                <label className="mb-1 block text-[11px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase">
+                  Why, if you want a note
                 </label>
                 <input
                   value={deleteReason}
                   onChange={(e) => setDeleteReason(e.target.value)}
                   placeholder="Duplicate entry, wrong amount, posted by mistake…"
-                  className="w-full rounded-lg border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]"
+                  className="w-full rounded-[var(--sa-r-field)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 py-2 text-[13px] text-[var(--sa-text-primary)] outline-none focus:border-[var(--sa-accent)]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   onClick={() => { setDeletingCost(null); setDeleteReason(""); }}
                   disabled={deleting}
-                  className="rounded-lg border border-[var(--sa-border)] px-3 py-2 text-[12px] text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)] disabled:opacity-50 transition-colors"
+                  className="mac-button disabled:opacity-50"
                 >
-                  Cancel
+                  Keep it
                 </button>
                 <button
                   onClick={handleConfirmDelete}
                   disabled={deleting}
-                  className="flex items-center gap-1.5 rounded-lg bg-[var(--sa-warning)] px-3 py-2 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+                  className="rounded-full px-3.5 text-[12.5px] font-medium text-white disabled:opacity-50"
+                  style={{ background: "var(--sa-danger)", height: "var(--sa-control-h)" }}
                 >
-                  <Trash2 size={12} />
-                  {deleting ? "Deleting…" : "Delete"}
+                  {deleting ? "Deleting…" : "Delete it"}
                 </button>
               </div>
             </div>
@@ -762,6 +787,191 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
       </Dialog>
     </div>
   );
+}
+
+// ── One line of the ledger ───────────────────────────────────
+
+const LEDGER_GRID =
+  "grid grid-cols-[58px_minmax(0,1fr)_118px_minmax(0,250px)_86px_112px_26px] items-center gap-3";
+
+const CH = "text-[10.5px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase";
+
+function LedgerRow({
+  cost,
+  client,
+  project,
+  hasReceipt,
+  menuOpen,
+  restoring,
+  onMenu,
+  onCloseMenu,
+  onReceipt,
+  onEdit,
+  onDelete,
+  onRestore,
+}: {
+  cost: Cost;
+  client: string | null;
+  project: string | null;
+  hasReceipt: boolean;
+  menuOpen: boolean;
+  restoring: boolean;
+  onMenu: () => void;
+  onCloseMenu: () => void;
+  onReceipt: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onRestore: () => void;
+}) {
+  const deleted = Boolean(cost.deleted_at);
+  const incoming = cost.direction === "in";
+  const amount = (
+    <span
+      className={cn("sa-nums text-[13px] font-semibold", deleted && "line-through")}
+      style={{ color: incoming ? "var(--sa-success)" : "var(--sa-text-primary)" }}
+    >
+      {incoming ? "+" : "-"}
+      {usd(cost.amount_gbp)}
+    </span>
+  );
+  const where = [client, project].filter(Boolean).join(" · ") || "Not a project";
+
+  const menu = menuOpen ? (
+    <>
+      {/* A plain backdrop rather than a focus trap: this menu holds
+          three things and closing it must never be the hard part. */}
+      <button
+        type="button"
+        aria-label="Close the menu"
+        onClick={onCloseMenu}
+        className="fixed inset-0 z-40 cursor-default"
+      />
+      <div className="absolute top-full right-0 z-50 mt-1 min-w-[170px] overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] py-1 shadow-lg">
+        <button type="button" onClick={onReceipt} className={MENU_ITEM}>
+          {hasReceipt ? "See the receipt" : "Attach a receipt"}
+        </button>
+        {deleted ? (
+          <button type="button" disabled={restoring} onClick={onRestore} className={MENU_ITEM}>
+            {restoring ? "Putting it back…" : "Put it back"}
+          </button>
+        ) : (
+          <>
+            <button type="button" onClick={onEdit} className={MENU_ITEM}>
+              Edit this entry
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              className={cn(MENU_ITEM, "text-[var(--sa-danger)]")}
+            >
+              Delete it
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  ) : null;
+
+  const receiptCell = (
+    <button
+      type="button"
+      onClick={onReceipt}
+      className={cn(
+        "flex items-center gap-1.5 text-[12.5px] whitespace-nowrap",
+        hasReceipt
+          ? "font-medium text-[var(--sa-accent)] hover:underline"
+          : "text-[var(--sa-text-tertiary)] hover:text-[var(--sa-accent)]",
+      )}
+    >
+      {hasReceipt && <Paperclip size={11} />}
+      {hasReceipt ? "Receipt" : "Add receipt"}
+    </button>
+  );
+
+  return (
+    <div
+      className={cn(
+        "border-t border-[var(--sa-border)] hover:bg-[var(--sa-hover)]",
+        deleted && "opacity-60",
+      )}
+    >
+      {/* Desktop: one line, 38px. */}
+      <div className={cn(LEDGER_GRID, "hidden h-[38px] px-4 sm:grid")}>
+        <span className="sa-nums text-[12px] text-[var(--sa-text-tertiary)]">
+          {shortDate(cost.date_paid)}
+        </span>
+        <span
+          className={cn("truncate text-[13px] text-[var(--sa-text-primary)]", deleted && "line-through")}
+          title={deleted && cost.deleted_reason ? `Deleted: ${cost.deleted_reason}` : cost.description}
+        >
+          {cost.description}
+        </span>
+        <span className="min-w-0">
+          <span className="inline-block max-w-full truncate rounded-full bg-[var(--sa-chip)] px-2 py-[2px] text-[11.5px] font-medium text-[var(--sa-text-secondary)] first-letter:uppercase">
+            {cost.category}
+          </span>
+        </span>
+        <span className="truncate text-[12.5px] text-[var(--sa-text-tertiary)]" title={where}>
+          {where}
+        </span>
+        <span>{receiptCell}</span>
+        <span className="text-right">{amount}</span>
+        <span className="relative flex justify-end">
+          <button
+            type="button"
+            aria-label="More for this entry"
+            aria-expanded={menuOpen}
+            onClick={onMenu}
+            className="rounded-full px-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-primary)]"
+          >
+            <MoreHorizontal size={15} />
+          </button>
+          {menu}
+        </span>
+      </div>
+
+      {/* Phone: two lines, and nothing scrolls sideways. */}
+      <div className="flex flex-col gap-1 px-4 py-2.5 sm:hidden">
+        <div className="flex items-baseline gap-2">
+          <span
+            className={cn("min-w-0 flex-1 truncate text-[13px] text-[var(--sa-text-primary)]", deleted && "line-through")}
+          >
+            {cost.description}
+          </span>
+          {amount}
+          <span className="relative flex">
+            <button
+              type="button"
+              aria-label="More for this entry"
+              aria-expanded={menuOpen}
+              onClick={onMenu}
+              className="text-[var(--sa-text-tertiary)]"
+            >
+              <MoreHorizontal size={15} />
+            </button>
+            {menu}
+          </span>
+        </div>
+        {/* One sentence, not a row of chips: the separators belong
+            inside the text so a wrap never strands a lone "·". */}
+        <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--sa-text-tertiary)]">
+          <span className="sa-nums min-w-0">
+            {shortDate(cost.date_paid)} · <span className="first-letter:uppercase">{cost.category}</span> ·{" "}
+            {where} ·
+          </span>
+          {receiptCell}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const MENU_ITEM =
+  "block w-full px-3 py-1.5 text-left text-[12.5px] text-[var(--sa-text-primary)] hover:bg-[var(--sa-hover)] disabled:opacity-50";
+
+/** "09 Dec" — the day is what a ledger is scanned by. */
+function shortDate(d: string) {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

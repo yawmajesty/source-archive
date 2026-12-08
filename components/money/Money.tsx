@@ -91,9 +91,22 @@ export function MoneyCard({
       <PanelHeader
         title={title}
         right={
-          action ?? (note ? <span className="text-[12px] text-[var(--sa-text-tertiary)]">{note}</span> : undefined)
+          action ??
+          (note ? (
+            // Hidden on a phone rather than squeezed: a long caveat
+            // beside the title leaves the title with no room at all,
+            // so the narrow screen gets it as its own line below.
+            <span className="hidden shrink text-right text-[12px] leading-snug text-[var(--sa-text-tertiary)] sm:block">
+              {note}
+            </span>
+          ) : undefined)
         }
       />
+      {note && !action ? (
+        <p className="px-4 pb-2.5 text-[12px] leading-snug text-[var(--sa-text-tertiary)] sm:hidden">
+          {note}
+        </p>
+      ) : null}
       <div className={cn("p-4", bodyClassName)}>{children}</div>
     </Panel>
   );
@@ -387,5 +400,96 @@ export function MoneyEmpty({
         {actions ? <div className="flex flex-wrap justify-center gap-2 pt-1.5">{actions}</div> : null}
       </div>
     </Panel>
+  );
+}
+
+// ── Filters ──────────────────────────────────────────────────
+
+/**
+ * One of the filter pills: "Client: all".
+ *
+ * A real `<select>` sits invisibly on top rather than a menu built
+ * out of divs, because the native one is already keyboard-operable,
+ * already scrolls a hundred clients, and on a phone opens the picker
+ * the rest of the system uses. The pill is only its face.
+ */
+export function FilterSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) {
+  const current = options.find((o) => o.value === value)?.label ?? "all";
+  return (
+    <span className="relative inline-flex h-[30px] max-w-[220px] shrink-0 items-center rounded-full bg-[var(--sa-chip)] pr-7 pl-3 text-[12.5px] font-medium text-[var(--sa-text-secondary)]">
+      <span className="truncate">
+        {label}: <span className="text-[var(--sa-text-primary)]">{current}</span>
+      </span>
+      <svg
+        aria-hidden
+        viewBox="0 0 10 14"
+        className="pointer-events-none absolute right-2.5 h-3 w-2.5 text-[var(--sa-text-tertiary)]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M2 5.5 5 2.5l3 3M2 8.5l3 3 3-3" />
+      </svg>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none border-0 bg-transparent p-0 opacity-0"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** The search box on a ledger: a capsule, the same height as the pills. */
+export function FilterSearch({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  className?: string;
+}) {
+  return (
+    <span className={cn("relative inline-flex h-[30px] min-w-0 items-center", className)}>
+      <svg
+        aria-hidden
+        viewBox="0 0 14 14"
+        className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--sa-text-tertiary)]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      >
+        <circle cx="6" cy="6" r="4.2" />
+        <path d="M9.2 9.2 12.5 12.5" strokeLinecap="round" />
+      </svg>
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-full w-full rounded-full border border-[var(--sa-border)] bg-[var(--sa-window)] pr-3 pl-8 text-[12.5px] text-[var(--sa-text-primary)] placeholder:text-[var(--sa-text-tertiary)] focus-visible:border-[var(--sa-accent)] focus-visible:outline-none"
+      />
+    </span>
   );
 }
