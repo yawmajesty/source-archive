@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, EyeOff, TriangleAlert } from "lucide-react";
 import { SegmentedControl } from "@/components/surface";
 import {
-  BarLegend, ExpectedActual, MoneyBar, Tile, Verdict, money, pct, usd,
+  BarLegend, ExpectedActual, FilterSelect, MoneyBar, Tile, Verdict, money, pct, usd,
 } from "@/components/money/Money";
 import { cn } from "@/lib/utils";
 import type { ProjectMoneyReport, ProjectMoneyRow } from "./project-money";
@@ -75,8 +75,16 @@ export function ProjectMoney({ report }: { report: ProjectMoneyReport }) {
         </div>
         {report.rows.length > 0 && (
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[13px] text-[var(--sa-text-secondary)]">Rank by</span>
-            <SegmentedControl<Sort> value={sort} onChange={setSort} options={SORTS} />
+            {/* Five labels will not sit side by side on a phone — they
+                wrap inside their own pills and the control goes ragged.
+                The narrow screen gets the same five as a picker. */}
+            <span className="hidden text-[13px] text-[var(--sa-text-secondary)] sm:inline">Rank by</span>
+            <span className="hidden sm:inline-flex">
+              <SegmentedControl<Sort> value={sort} onChange={setSort} options={SORTS} />
+            </span>
+            <span className="sm:hidden">
+              <FilterSelect<Sort> label="Rank by" value={sort} onChange={setSort} options={SORTS} />
+            </span>
           </div>
         )}
       </div>
