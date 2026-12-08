@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronRight, Package, ArrowRight, Plus, X, Pencil, Trash2, Check,
@@ -9,7 +9,7 @@ import {
   Upload,
 } from "lucide-react";
 import Link from "next/link";
-import { CollectionDashboard } from "./CollectionDashboard";
+import { ProjectMoneyTab } from "./ProjectMoneyTab";
 import { CollectionGallery } from "./CollectionGallery";
 import { CollectionKanban } from "./CollectionKanban";
 import { CollectionTimeline } from "./CollectionTimeline";
@@ -21,6 +21,7 @@ import { ImportProductsDialog } from "@/components/projects/ImportProductsDialog
 import { PRODUCT_CATEGORY_GROUPS } from "@/lib/product-categories";
 import { forkProductsToRound, createProductInProject, renameProject, deleteProject } from "./actions";
 import type { Client, Project, Product, Factory, Stage, PriceTier } from "@/lib/mock-data";
+import type { LedgerRow } from "@/lib/project-pnl";
 import type { SavedInvoice, AgencySettings } from "@/lib/data";
 
 interface ProductWithFactory {
@@ -36,6 +37,8 @@ interface Props {
   products: Product[];
   savedInvoices: SavedInvoice[];
   agencySettings: AgencySettings;
+  /** Every cost and payment tagged to this collection. */
+  ledger: LedgerRow[];
   /** Styles that already have a tech pack — drives the gallery's warning chip. */
   withTechpack: string[];
   /** Whether this client has a fabric library, so "No fabric" means something. */
@@ -621,14 +624,22 @@ function CollectionTable({
 }
 
 // ── Main page component ───────────────────────────────────────────────────────
-export function ProjectsPageClient({ project, client, productsWithFactory, factories, products, savedInvoices, agencySettings, withTechpack, hasFabricLibrary }: Props) {
+export function ProjectsPageClient({ project, client, productsWithFactory, factories, products, savedInvoices, agencySettings, ledger, withTechpack, hasFabricLibrary }: Props) {
   const router = useRouter();
   const [showRfq, setShowRfq] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [showAddProduct, setShowAddProduct] = useState(false);
-  const [tab, setTab] = useState<Tab>("gallery");
+  // The finance page links straight at a collection's money, so the
+  // tab is readable from the URL. Initial state only: once the page is
+  // open the tab strip owns it, and re-reading the param on every
+  // render would fight anyone who clicked another tab.
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = params?.get("tab");
+    return TABS.some((t) => t.id === asked) ? (asked as Tab) : "gallery";
+  });
 
   // Rename
   const [projectName, setProjectName] = useState(project.name);
@@ -891,7 +902,12 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
           )}
 
           {tab === "money" && (
-            <CollectionDashboard products={products} onOpenProduct={openProduct} />
+            <ProjectMoneyTab
+              products={products}
+              invoices={savedInvoices}
+              ledger={ledger}
+              onOpenProduct={openProduct}
+            />
           )}
         </div>
       </div>

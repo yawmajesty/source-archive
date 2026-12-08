@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Lock, TriangleAlert } from "lucide-react";
 import type { FinanceReport } from "./actions";
+import type { ProjectMoneyReport } from "./project-money";
+import { ProjectMoney } from "./ProjectMoney";
 import { ReconcilePanel } from "./ReconcilePanel";
 
 // ─────────────────────────────────────────────────────────────
@@ -85,7 +87,13 @@ function SectionHead({
 const CELL = "px-2.5 py-2 text-right tabular-nums whitespace-nowrap";
 const HEAD = "px-2.5 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)] whitespace-nowrap";
 
-export function FinanceClient({ report }: { report: FinanceReport }) {
+export function FinanceClient({
+  report,
+  projects,
+}: {
+  report: FinanceReport;
+  projects: ProjectMoneyReport;
+}) {
   const [showAllMonths, setShowPaidMonths] = useState(false);
 
   if (!report.allowed) {
@@ -109,13 +117,6 @@ export function FinanceClient({ report }: { report: FinanceReport }) {
       ? ((report.totalRevenue - report.totalCogs) / report.totalRevenue) * 100
       : null;
   const net = report.totalRevenue - report.totalCogs - report.totalOperating;
-  // Costs are tagged to projects but most payments are not, which quietly
-  // drags every project margin negative. Worth saying out loud rather than
-  // letting the table imply the work lost money.
-  // Capped: the job rows count spend whether or not a paid date was
-  // recorded, so without the clamp a stray row could read as 103%.
-  const unallocatedShare =
-    report.totalRevenue > 0 ? Math.min(1, report.unallocatedRevenue / report.totalRevenue) : 0;
 
   // The ageing bar is drawn from shares of the total, so an empty bucket
   // takes no width rather than showing a stub of colour.
@@ -336,75 +337,13 @@ export function FinanceClient({ report }: { report: FinanceReport }) {
       {/* ── Project profitability ── */}
       <section>
         <SectionHead
-          title="Project profitability"
-          note="Cash in against cash out, per project. Only money tagged to a project appears here — paying an invoice now files itself against one."
+          title="Which projects are making money"
+          note="What the styles say each project will make, against what has actually moved. The two are different claims and are kept apart."
+          href="/projects"
+          hrefLabel="All projects"
         />
 
-        {report.jobs.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)]">
-            <table className="w-full min-w-[520px] text-xs">
-              <thead className="border-b border-[var(--sa-border)]">
-                <tr>
-                  <th className="px-2.5 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)]">
-                    Project
-                  </th>
-                  <th className={HEAD}>Received</th>
-                  <th className={HEAD}>Costs</th>
-                  <th className={HEAD}>Margin</th>
-                  <th className={HEAD}>%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.jobs.map((j) => (
-                  <tr key={j.projectId} className="border-b border-[var(--sa-border)] last:border-0 hover:bg-[var(--sa-hover)]">
-                    <td className="max-w-[200px] px-2.5 py-2">
-                      <Link href={`/projects/${j.projectId}`} className="block truncate font-medium text-[var(--sa-text-primary)] hover:underline">
-                        {j.projectName}
-                      </Link>
-                      <span className="block truncate text-[10px] text-[var(--sa-text-tertiary)]">{j.clientName}</span>
-                    </td>
-                    <td className={CELL}>{j.received ? usd(j.received) : "—"}</td>
-                    <td className={CELL}>{j.cost ? usd(j.cost) : "—"}</td>
-                    <td
-                      className={`${CELL} font-semibold`}
-                      style={{ color: j.margin >= 0 ? "var(--sa-success)" : "var(--sa-danger)" }}
-                    >
-                      {usd(j.margin)}
-                    </td>
-                    <td className={`${CELL} text-[var(--sa-text-secondary)]`}>
-                      {j.marginPct == null ? "—" : `${j.marginPct.toFixed(0)}%`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-4 text-center text-xs text-[var(--sa-text-secondary)]">
-            No project has money recorded against it yet.
-          </p>
-        )}
-
-        {unallocatedShare > 0.05 && (
-          <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-hover)] p-2.5">
-            <TriangleAlert size={13} className="mt-0.5 shrink-0 text-[var(--sa-warning)]" />
-            <p className="min-w-0 text-[11px] leading-relaxed text-[var(--sa-text-secondary)]">
-              <strong className="font-semibold text-[var(--sa-text-primary)]">
-                These margins read low, and the data is why.
-              </strong>{" "}
-              {usd(report.unallocatedRevenue)} of income — {Math.round(unallocatedShare * 100)}% of all
-              revenue — is recorded against a client but not against a project, while costs are
-              tagged per project. So the spend lands on a project and the payment for it does not,
-              and every row above looks worse than the work really was. Setting the project on those
-              payments in{" "}
-              <Link href="/costs" className="text-[var(--sa-accent)] hover:underline">Cost Tracker</Link>{" "}
-              is what turns this table into a real job-costing report.
-              {report.unallocatedCost > 0 && (
-                <> A further {usd(report.unallocatedCost)} of spend has no project either.</>
-              )}
-            </p>
-          </div>
-        )}
+        <ProjectMoney report={projects} />
 
         {/* The banner above has explained this gap for a while without
             being able to do anything about it. Most of it is one thing:
@@ -413,9 +352,10 @@ export function FinanceClient({ report }: { report: FinanceReport }) {
         <ReconcilePanel />
 
         <p className="mt-4 text-[11px] leading-relaxed text-[var(--sa-text-tertiary)]">
-          Receivables are shown in US dollars because invoices are raised in dollars. Everything
-          else is in sterling, converted at the rate recorded on each cost. The two are not added
-          together anywhere on this page.
+          Expected figures come from the styles — client price against factory cost, at the planned
+          quantity. Actual figures come from the cost ledger, on the date the money moved. A style
+          with no client price is counted as unpriced rather than as earning nothing, so it drags
+          nothing down; its cost still counts.
         </p>
       </section>
     </div>
