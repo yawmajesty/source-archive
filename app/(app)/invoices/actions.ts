@@ -182,6 +182,9 @@ export async function setInvoiceStatus(
 
   revalidatePath("/invoices");
   revalidatePath("/dashboard");
+  // The money is in the ledger now, so the pages that read it are stale.
+  revalidatePath("/finance");
+  revalidatePath("/costs");
   return { success: true };
 }
 

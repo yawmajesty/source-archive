@@ -66,52 +66,32 @@ export async function updateInvoiceStatus(id: string, clientId: string, status: 
   const supabase = getAgencyServiceSupabase();
   await supabase.from("sampling_invoices").update({ status }).eq("id", id);
 
+  // Booking the money goes through the shared recorder rather than the
+  // copy of the insert that used to live here. That copy wrote
+  // project_id: null and worked out its own total, so a payment taken
+  // from this control landed in the ledger unallocated and, on a
+  // deposit invoice, for the wrong amount.
   if (status === "paid") {
-    const { data: existing } = await supabase
-      .from("costs")
-      .select("id")
-      .eq("source_ref", `invoice:${id}`)
-      .maybeSingle();
-
-    if (!existing) {
-      const { data: invoice } = await supabase
-        .from("sampling_invoices")
-        .select("*")
-        .eq("id", id)
-        .single();
-
-      if (invoice) {
-        const agencyId = await agencyForClient(supabase, clientId);
-        const lineItems = (invoice.line_items ?? []) as Array<{ amount_usd?: number }>;
-        const totalUsd = lineItems.reduce((s, li) => s + (li.amount_usd ?? 0), 0);
-        const fxRate = 1; // Base currency is USD, so the incoming USD amount stores 1:1.
-        const label = invoice.title ?? `Round ${invoice.round} Sampling`;
-
-        await supabase.from("costs").insert({
-          agency_id: agencyId,
-          id: "cost-" + Date.now(),
-          client_id: clientId,
-          project_id: null,
-          product_id: null,
-          source_ref: `invoice:${id}`,
-          category: "sampling",
-          description: `${label} — client payment`,
-          amount: totalUsd,
-          currency: "USD",
-          fx_rate: fxRate,
-          amount_gbp: Math.round(totalUsd * fxRate * 100) / 100,
-          direction: "in",
-          cost_type: "operating",
-          billable_to_client: false,
-          paid_by: "Client",
-          date_paid: new Date().toISOString().slice(0, 10),
-        });
-      }
+    const agencyId = await agencyForClient(supabase, clientId);
+    const { recordInvoiceRevenue } = await import("@/lib/invoice-revenue");
+    const booked = await recordInvoiceRevenue(supabase, {
+      agencyId,
+      invoiceId: id,
+      paidAt: new Date().toISOString(),
+      paidBy: "Client (marked paid)",
+    });
+    if (!booked.ok) {
+      console.error("[portal] invoice marked paid but not booked:", booked.error);
     }
+    await supabase
+      .from("sampling_invoices")
+      .update({ paid_at: new Date().toISOString() })
+      .eq("id", id);
   }
 
   revalidatePath(`/portal/${clientId}`);
   revalidatePath("/costs");
+  revalidatePath("/finance");
 }
 
 export async function deleteInvoice(id: string, clientId: string): Promise<void> {

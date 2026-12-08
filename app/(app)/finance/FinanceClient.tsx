@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Lock, TriangleAlert } from "lucide-react";
 import type { FinanceReport } from "./actions";
+import { ReconcilePanel } from "./ReconcilePanel";
 
 // ─────────────────────────────────────────────────────────────
 // Finance.
@@ -336,7 +337,7 @@ export function FinanceClient({ report }: { report: FinanceReport }) {
       <section>
         <SectionHead
           title="Project profitability"
-          note="Cash in against cash out, per project, in sterling. Only money tagged to a project appears here."
+          note="Cash in against cash out, per project. Only money tagged to a project appears here — paying an invoice now files itself against one."
         />
 
         {report.jobs.length > 0 ? (
@@ -404,6 +405,12 @@ export function FinanceClient({ report }: { report: FinanceReport }) {
             </p>
           </div>
         )}
+
+        {/* The banner above has explained this gap for a while without
+            being able to do anything about it. Most of it is one thing:
+            payments that were never booked, and payments booked without
+            a project. This closes both. */}
+        <ReconcilePanel />
 
         <p className="mt-4 text-[11px] leading-relaxed text-[var(--sa-text-tertiary)]">
           Receivables are shown in US dollars because invoices are raised in dollars. Everything

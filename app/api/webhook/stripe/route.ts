@@ -3,11 +3,10 @@ import { buildPublicUrl } from "@/lib/url";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { getAgencyServiceSupabase } from "@/lib/supabase-agency";
-import { randomBytes } from "crypto";
 import { notifyPortalUpdate } from "@/lib/email/portal-notify";
 import { notifyPaymentReceived } from "@/lib/email/payment-notify";
-import { paymentDescription } from "@/lib/payment-label";
 import { attachInvoiceToCost } from "@/lib/invoice-attach";
+import { recordInvoiceRevenue } from "@/lib/invoice-revenue";
 import { revalidatePath } from "next/cache";
 
 // The webhook is called by Stripe with no Clerk auth, so RLS would block
@@ -138,76 +137,63 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
   }
 
   // Record the payment as a cost entry (direction=in) so it hits the P&L.
-  // Idempotent via source_ref — we don't insert a duplicate if this session
-  // was already reconciled.
+  //
+  // Through the shared recorder, which is also what the manual "Mark
+  // paid" path and the backfill use — so a card payment and a bank
+  // transfer produce the same row, named the same way, filed against
+  // the same project. This used to be an inline insert with
+  // project_id: null hard-coded, which is why every project on the
+  // finance page showed its costs and none of its income.
+  //
+  // Idempotent on the Stripe session rather than the invoice, because
+  // Stripe retries and an invoice can carry more than one session
+  // across a failed attempt.
+  if (!paidAgencyId) {
+    console.warn("[stripe webhook] client has no agency_id — skipping cost entry:", clientId);
+    revalidatePath(`/portal/${clientId}`);
+    return;
+  }
+
   const sourceRef = `stripe_session:${session.id}`;
-  const { data: existingCost } = await supabase
-    .from("costs")
-    .select("id")
-    .eq("source_ref", sourceRef)
-    .maybeSingle();
+  const booked = await recordInvoiceRevenue(supabase, {
+    agencyId: paidAgencyId,
+    invoiceId,
+    sourceRef,
+    // Stripe's figure, not ours: it is what actually cleared, deposit
+    // and all.
+    amountUsd,
+    paidAt,
+    paidBy: "Client (Stripe)",
+  });
 
-  if (!existingCost) {
-    const agencyId = paidAgencyId;
-    if (!agencyId) {
-      console.warn("[stripe webhook] client has no agency_id — skipping cost entry:", clientId);
-      revalidatePath(`/portal/${clientId}`);
-      return;
-    }
-    const fxRate = 1; // Base currency is USD, so Stripe's USD amount stores 1:1.
-    // Random suffix on the id: Date.now() alone collides if two payments
-    // land in the same millisecond, and a collision here loses the record
-    // of money that has actually arrived.
-    const costId = `cost-${Date.now()}-${randomBytes(4).toString("hex")}`;
-    const { error: costError } = await supabase.from("costs").insert({
-      agency_id: agencyId,
-      id: costId,
-      client_id: clientId,
-      project_id: null,
-      product_id: null,
-      source_ref: sourceRef,
-      category: session.metadata?.invoice_kind === "production" ? "production" : "sampling",
-      // Named the way a person would name it. This used to be the raw
-      // invoice UUID, which made the cost tracker unreadable: you could
-      // see that money arrived and not what it bought.
-      description: paymentDescription({
-        clientName: paidClientRow?.name,
+  // The invoice is already marked paid above, so a failure here loses
+  // only the P&L line — but losing it silently means the books quietly
+  // disagree with the bank. Stripe retries on a non-2xx, and the whole
+  // handler is idempotent, so failing loudly is safe.
+  if (!booked.ok) {
+    console.error("[stripe webhook] could not record the payment as a cost:", booked.error);
+    throw new Error(`Payment recorded but not reconciled: ${booked.error}`);
+  }
+
+  // A copy of what was paid for, filed with the payment. Deliberately
+  // not fatal: the money has landed either way, and a cost entry
+  // without its paperwork is still a correct cost entry.
+  if (booked.created) {
+    const { data: costRow } = await supabase
+      .from("costs")
+      .select("id")
+      .eq("source_ref", sourceRef)
+      .maybeSingle();
+    const costId = (costRow as { id: string } | null)?.id;
+    if (costId) {
+      const attached = await attachInvoiceToCost(supabase, {
+        agencyId: paidAgencyId,
+        costId,
         invoiceId,
-        title: (existing as { title?: string | null }).title ?? null,
-        round: (existing as { round?: number | null }).round ?? null,
-        kind: (existing as { invoice_kind?: string | null }).invoice_kind ?? null,
-      }),
-      amount: amountUsd,
-      currency: "USD",
-      fx_rate: fxRate,
-      amount_gbp: Math.round(amountUsd * fxRate * 100) / 100,
-      direction: "in",
-      cost_type: "operating",
-      billable_to_client: false,
-      paid_by: "Client (Stripe)",
-      date_paid: paidAt.slice(0, 10),
-    });
-
-    // The invoice is already marked paid above, so a failure here loses
-    // only the P&L line — but losing it silently means the books quietly
-    // disagree with the bank. Stripe retries on a non-2xx, and the whole
-    // handler is idempotent, so failing loudly is safe.
-    if (costError) {
-      console.error("[stripe webhook] could not record the payment as a cost:", costError.message);
-      throw new Error(`Payment recorded but not reconciled: ${costError.message}`);
-    }
-
-    // A copy of what was paid for, filed with the payment. Deliberately
-    // not fatal and deliberately after the insert: the money has landed
-    // either way, and a cost entry without its paperwork is still a
-    // correct cost entry. A failure here is logged and can be backfilled.
-    const attached = await attachInvoiceToCost(supabase, {
-      agencyId,
-      costId,
-      invoiceId,
-    });
-    if (!attached.ok) {
-      console.error("[stripe webhook] invoice not attached to", costId, "-", attached.error);
+      });
+      if (!attached.ok) {
+        console.error("[stripe webhook] invoice not attached to", costId, "-", attached.error);
+      }
     }
   }
 

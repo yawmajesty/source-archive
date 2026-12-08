@@ -123,6 +123,8 @@ export async function sendQuote(invoiceId: string, clientId: string, projectId: 
   await supabase.from("sampling_invoices").update({ status: "sent" }).eq("id", invoiceId);
   revalidatePath(`/projects/${projectId}`);
   revalidatePath(`/portal/${clientId}`);
+  revalidatePath("/finance");
+  revalidatePath("/costs");
 
   // Sending it is the moment the client has something to act on. Until now
   // the invoice appeared in the portal and nothing said so.
@@ -174,7 +176,7 @@ export async function markInvoicePaid(invoiceId: string, clientId: string, proje
     .eq("id", invoiceId)
     .maybeSingle();
 
-  const res = await recordInvoicePaid(supabase, ctx.agency.id, invoiceId);
+  const res = await recordInvoicePaid(supabase, ctx.agency.id, invoiceId, projectId);
   if (!res.ok) return { success: false, error: res.error };
   revalidatePath(`/projects/${projectId}`);
   revalidatePath(`/portal/${clientId}`);

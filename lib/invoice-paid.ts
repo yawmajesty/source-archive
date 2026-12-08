@@ -22,12 +22,15 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sumInvoice } from "./invoice-total";
+import { recordInvoiceRevenue, type InvoiceRow } from "./invoice-revenue";
 
 export interface MarkPaidResult {
   ok: boolean;
   error?: string;
   /** True when it was already paid, so nothing changed and nobody was told. */
   alreadyPaid?: boolean;
+  /** The project the payment was booked against, if one could be found. */
+  projectId?: string | null;
 }
 
 /**
@@ -46,10 +49,22 @@ export async function recordInvoicePaid(
   supabase: SupabaseClient,
   agencyId: string,
   invoiceId: string,
+  /**
+   * The project the caller is already looking at.
+   *
+   * Marking an invoice paid from a project page is the one case where
+   * the answer is certain rather than reconstructed, so it is worth
+   * passing rather than having the recorder work it out from line-item
+   * names.
+   */
+  projectIdHint?: string | null,
 ): Promise<MarkPaidResult> {
+  // select("*") rather than a column list: the row is handed straight
+  // to recordInvoiceRevenue, which needs the deposit percentage and the
+  // project column where the schema has one.
   const { data: before } = await supabase
     .from("sampling_invoices")
-    .select("status, client_id, title, invoice_kind, line_items")
+    .select("*")
     .eq("id", invoiceId)
     .maybeSingle();
 
@@ -57,8 +72,11 @@ export async function recordInvoicePaid(
     status: string | null;
     client_id: string | null;
     title: string | null;
+    round: number | null;
     invoice_kind: string | null;
     line_items: unknown;
+    deposit_percent: number | null;
+    project_id?: string | null;
   } | null;
 
   const wasPaid = prior?.status === "paid";
@@ -71,6 +89,38 @@ export async function recordInvoicePaid(
 
   if (error) return { ok: false, error: error.message };
   if (wasPaid || !prior) return { ok: true, alreadyPaid: true };
+
+  /**
+   * Book the money.
+   *
+   * This is the half that was missing. A bank transfer marked paid here
+   * sent a receipt, moved a badge and left the profit and loss exactly
+   * as it was — so every invoice settled by transfer was invisible to
+   * the finance page, and every project it belonged to looked like it
+   * had earned nothing.
+   *
+   * Idempotent on the invoice, so marking paid → unpaid → paid while
+   * correcting a mistake cannot book the same money twice. A failure
+   * is reported but does not undo the status: the money did arrive,
+   * and the backfill can pick up a row that failed to write.
+   */
+  let projectId: string | null = null;
+  try {
+    const booked = await recordInvoiceRevenue(supabase, {
+      agencyId,
+      invoiceId,
+      invoice: { ...prior, id: invoiceId } as InvoiceRow,
+      projectIdHint,
+      paidAt,
+      paidBy: "Client (marked paid)",
+    });
+    if (!booked.ok) {
+      console.error("[invoices] marked paid but not booked:", booked.error);
+    }
+    projectId = booked.projectId ?? null;
+  } catch (err) {
+    console.error("[invoices] marked paid but not booked:", err);
+  }
 
   try {
     const { data: client } = await supabase
@@ -98,7 +148,7 @@ export async function recordInvoicePaid(
     console.error("[invoices] could not send the payment receipt:", err);
   }
 
-  return { ok: true, alreadyPaid: false };
+  return { ok: true, alreadyPaid: false, projectId };
 }
 
 /**
