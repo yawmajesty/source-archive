@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ImageIcon, X } from "lucide-react";
+import { Box, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { imageUrl as sizedImage } from "@/lib/image-url";
-import { stagesForProduct } from "@/lib/stages";
+import { SHORT_STAGE_LABEL, stagesForProduct } from "@/lib/stages";
 import { Chip } from "./Controls";
 
 /**
@@ -77,7 +77,11 @@ export function StagePill({
   product: StageFlags;
   className?: string;
 }) {
-  const label = stagesForProduct(product).find((s) => s.id === stage)?.label ?? "Concept / design";
+  // The short word, not the full stage name. "Concept / design" over a
+  // photograph is a sentence where a label belongs, and at card size
+  // it wraps or truncates on every card that is not in Sampling.
+  const id = stagesForProduct(product).find((s) => s.id === stage)?.id ?? "brief";
+  const label = SHORT_STAGE_LABEL[id] ?? id;
   return (
     <span
       className={cn(
@@ -109,6 +113,9 @@ export function ProductCard({
   onClick,
   href,
   selected,
+  badge,
+  onDropImage,
+  priceLine,
 }: {
   name: string;
   image: string | null;
@@ -123,10 +130,29 @@ export function ProductCard({
   note?: string | null;
   /** A quiet line under the numbers — "300 units planned". */
   footnote?: string | null;
+  /**
+   * One figure with its word after it: "$38.50 cost".
+   *
+   * A single number does not need a label above it — the word reads
+   * faster beside the figure than stacked over it, and on a card this
+   * size the stacked version costs a whole line.
+   */
+  priceLine?: { value: string; word: string } | null;
   onClick?: () => void;
   href?: string;
   selected?: boolean;
+  /** A capsule top-right — "Today", "28 Nov". */
+  badge?: string | null;
+  /**
+   * Dropping an image on the card sets the style's main photo.
+   *
+   * Most of this catalogue has no picture, and the fix is sitting in a
+   * folder on somebody's desktop. Making the card itself the target
+   * removes the four clicks between the two.
+   */
+  onDropImage?: (file: File) => void;
 }) {
+  const [over, setOver] = useState(false);
   const body = (
     <>
       {image ? (
@@ -138,23 +164,46 @@ export function ProductCard({
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--sa-chip)]">
-          <ImageIcon size={22} className="text-[var(--sa-text-tertiary)]" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[var(--sa-chip)]">
+          <Box size={22} className="text-[var(--sa-text-tertiary)]" />
+          <span className="text-[11px] text-[var(--sa-text-tertiary)]">
+            {onDropImage ? (over ? "Drop to set the photo" : "No photo yet") : "No photo yet"}
+          </span>
         </div>
       )}
 
       <StagePill stage={stage} product={product} className="absolute top-2 left-2 z-10" />
 
-      {/* The frosted label. Milky by day, smoky at night. */}
-      <div className="relative z-10 mt-auto bg-gradient-to-t from-white/92 via-white/70 to-transparent px-3 pt-8 pb-3 backdrop-blur-[6px] dark:from-black/85 dark:via-black/55 dark:to-transparent">
-        <p className="truncate text-[12.5px] font-semibold text-[#1D1D1F] dark:text-white">{name}</p>
+      {badge && (
+        <span className="absolute top-2 right-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+          {badge}
+        </span>
+      )}
+
+      {/* The frosted label, floated off the card's edges rather than
+          bled to them. A panel with its own shape reads as a label on
+          a photograph; a gradient running to the edge reads as the
+          photograph having gone dark at the bottom. */}
+      <div
+        className="relative z-10 mt-auto m-2 rounded-[var(--sa-r-panel)] border border-white/70 bg-white/62 px-3 py-2.5 backdrop-blur-[18px] backdrop-saturate-150 dark:border-white/16 dark:bg-[rgba(28,28,30,.55)]"
+      >
+        <p className="truncate text-[13px] font-semibold text-[#1D1D1F] dark:text-white">{name}</p>
         {category && (
-          <p className="truncate text-[11px] text-[#1D1D1F]/60 dark:text-white/60">{category}</p>
+          <p className="truncate text-[12px] text-[#1D1D1F]/60 dark:text-white/60">{category}</p>
         )}
 
         <StageBar stage={stage} product={product} className="mt-2" />
 
-        {numbers.length > 0 ? (
+        {priceLine ? (
+          <p className="mt-2 flex items-baseline gap-1.5">
+            <span className="sa-nums truncate text-[13px] font-semibold text-[#1D1D1F] dark:text-white">
+              {priceLine.value}
+            </span>
+            <span className="shrink-0 text-[11.5px] text-[#1D1D1F]/55 dark:text-white/55">
+              {priceLine.word}
+            </span>
+          </p>
+        ) : numbers.length > 0 ? (
           <div className="mt-2 flex items-end justify-between gap-2">
             {numbers.map((n) => (
               <span key={n.label} className="flex min-w-0 flex-col">
@@ -199,20 +248,40 @@ export function ProductCard({
 
   const shell = cn(
     "group relative flex aspect-[3/4] flex-col overflow-hidden rounded-[var(--sa-r-card)] text-left",
-    "border border-[var(--sa-border)] bg-[var(--sa-chip)]",
+    "border border-[var(--sa-border)] bg-[var(--sa-chip)] transition-shadow",
+    "hover:shadow-[0_8px_24px_rgba(0,0,0,.10)]",
     "focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:outline-none",
     selected && "ring-2 ring-[var(--sa-accent)]",
+    over && "ring-2 ring-[var(--sa-accent)]",
   );
+
+  const drop = onDropImage
+    ? {
+        onDragOver: (e: React.DragEvent) => {
+          e.preventDefault();
+          setOver(true);
+        },
+        onDragLeave: () => setOver(false),
+        onDrop: (e: React.DragEvent) => {
+          e.preventDefault();
+          setOver(false);
+          const file = Array.from(e.dataTransfer.files ?? []).find((f) =>
+            f.type.startsWith("image/"),
+          );
+          if (file) onDropImage(file);
+        },
+      }
+    : {};
 
   if (href) {
     return (
-      <Link href={href} className={shell}>
+      <Link href={href} className={shell} {...drop}>
         {body}
       </Link>
     );
   }
   return (
-    <button type="button" onClick={onClick} className={cn(shell, "w-full")}>
+    <button type="button" onClick={onClick} className={cn(shell, "w-full")} {...drop}>
       {body}
     </button>
   );
@@ -322,7 +391,7 @@ export function ProductPreview({
             />
           ) : (
             <div className="flex h-full items-center justify-center">
-              <ImageIcon size={28} className="text-[var(--sa-text-tertiary)]" />
+              <Box size={28} className="text-[var(--sa-text-tertiary)]" />
             </div>
           )}
         </div>

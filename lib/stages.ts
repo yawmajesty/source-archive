@@ -40,6 +40,61 @@ export const STAGE_LABEL: Record<string, string> = {
   shipped: "Item complete",
 };
 
+/**
+ * Older stored values, mapped onto the list in use.
+ *
+ * products.stage is a plain string and five years of rows carry words
+ * the current list does not have: sourcing, approved, qc. Filtering on
+ * the new names therefore found nothing on half the catalogue, and the
+ * counts beside each filter were wrong in a way nobody could see.
+ *
+ * Mapped on the way out rather than migrated. A stage is an assertion
+ * about where a style is, and rewriting four hundred of them from a
+ * guess is not something to do to a live database when reading them
+ * correctly costs one lookup. If the mapping is ever wrong, nothing
+ * has been lost.
+ *
+ *   sourcing → pattern      the work between a brief and a sample
+ *   approved → review       approved BY the client, so with them
+ *   qc       → production   quality control is part of the run
+ */
+const LEGACY_STAGE: Record<string, ProductStageId> = {
+  sourcing: "pattern",
+  approved: "review",
+  qc: "production",
+};
+
+/** The canonical id for a stored stage, whatever era it was written in. */
+export function normaliseStage(stage: string | null | undefined): ProductStageId {
+  const raw = String(stage ?? "").trim().toLowerCase();
+  if (!raw) return "brief";
+  if (LEGACY_STAGE[raw]) return LEGACY_STAGE[raw];
+  return (PRODUCT_STAGES.some((s) => s.id === raw) ? raw : "brief") as ProductStageId;
+}
+
+/**
+ * The seven a filter offers, without the two optional phases.
+ *
+ * Design and Tech pack are per product, so filtering by them would
+ * offer two buttons that are empty for most of the catalogue.
+ */
+export const FILTER_STAGES = PRODUCT_STAGES.filter(
+  (s) => s.id !== "design" && s.id !== "techpack",
+).map((s) => ({ id: s.id as ProductStageId, label: s.label }));
+
+/** The short word a filter and a card chip use. "Concept", not "Concept / design". */
+export const SHORT_STAGE_LABEL: Record<string, string> = {
+  brief: "Concept",
+  design: "Design",
+  techpack: "Tech pack",
+  pattern: "Pattern",
+  sampling: "Sampling",
+  review: "Review",
+  revision: "Revision",
+  production: "Production",
+  shipped: "Complete",
+};
+
 // ── Optional phases ──────────────────────────────────────────
 //
 // Some clients buy design and a tech pack; most do not. Putting both on
