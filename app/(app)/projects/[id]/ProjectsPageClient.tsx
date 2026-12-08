@@ -730,7 +730,7 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
 
       {/* One scroll container with the toolbar floating inside it, so the
           page runs underneath the bar rather than beside a fixed strip. */}
-      <div className="flex h-full flex-col overflow-y-auto bg-[var(--sa-bg)]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--sa-bg)]">
         <Toolbar
           back={client ? `/clients/${client.id}` : "/clients"}
           crumbs={[

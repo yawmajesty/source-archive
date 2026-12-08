@@ -66,6 +66,15 @@ export interface StyleLine {
   /** Nothing to price it with, so it counts toward neither side. */
   unpriced: boolean;
   excluded: boolean;
+
+  /** What we aimed to pay per unit. */
+  targetUnit: number | null;
+  /** Quote against target, per unit. Negative is under, which is good. */
+  targetSpreadUnit: number | null;
+  sampleFee: number | null;
+  sampleCost: number | null;
+  /** Fee less cost. What a round of sampling earns, or loses. */
+  sampleMargin: number | null;
 }
 
 export interface ProjectPnl {
@@ -92,6 +101,12 @@ export interface ProjectPnl {
   net: number;
   netPct: number | null;
   lastMovement: string | null;
+  /**
+   * The date money last came IN, which is not the same as the last
+   * movement: a collection where only costs are landing is not active
+   * in the sense that matters for ranking.
+   */
+  lastPayment: string | null;
 
   /** ── The gap ── */
   /** Expected revenue not yet billed to anyone. */
@@ -150,6 +165,10 @@ export function styleLine(p: Product): StyleLine {
   const cost = costUnit != null && qty > 0 ? costUnit * qty : 0;
   const margin = revenue - cost;
 
+  const targetUnit = p.target_cost_usd ?? null;
+  const fee = p.sample_fee_usd ?? null;
+  const sampleCost = p.sample_cost_usd ?? null;
+
   return {
     id: p.id,
     name: p.name,
@@ -163,6 +182,12 @@ export function styleLine(p: Product): StyleLine {
     marginPct: revenue > 0 ? (margin / revenue) * 100 : null,
     unpriced: clientUnit == null || qty <= 0,
     excluded,
+
+    targetUnit,
+    targetSpreadUnit: targetUnit != null && costUnit != null ? costUnit - targetUnit : null,
+    sampleFee: fee,
+    sampleCost,
+    sampleMargin: fee != null || sampleCost != null ? (fee ?? 0) - (sampleCost ?? 0) : null,
   };
 }
 
@@ -213,11 +238,16 @@ export function computeProjectPnl(input: {
   let received = 0;
   let spent = 0;
   let lastMovement: string | null = null;
+  let lastPayment: string | null = null;
   for (const row of input.ledger) {
     const amount = n(row.amount_gbp);
-    if (row.direction === "in") received += amount;
-    else spent += amount;
     const d = row.date_paid;
+    if (row.direction === "in") {
+      received += amount;
+      if (d && (!lastPayment || d > lastPayment)) lastPayment = d;
+    } else {
+      spent += amount;
+    }
     if (d && (!lastMovement || d > lastMovement)) lastMovement = d;
   }
   const net = received - spent;
@@ -244,6 +274,7 @@ export function computeProjectPnl(input: {
     net,
     netPct: received > 0 ? (net / received) * 100 : null,
     lastMovement,
+    lastPayment,
 
     toInvoice,
     collected: expectedRevenue > 0 ? Math.min(1, received / expectedRevenue) : null,

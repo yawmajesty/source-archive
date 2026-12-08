@@ -124,7 +124,12 @@ export function FinanceClient({
   const widest = useMemo(() => Math.max(1, ...report.buckets.map((b) => b.amount)), [report.buckets]);
 
   return (
-    <div className="mx-auto h-full w-full max-w-6xl overflow-y-auto p-4 sm:p-6">
+    // flex-1 + min-h-0 rather than h-full: a flex child at height:100%
+    // measures the whole container, not the room left inside it, and
+    // its default min-height:auto lets the content push it past the
+    // overflow box — which some browsers resolve by not scrolling at
+    // all. This is the shape that always fits.
+    <div className="mx-auto w-full max-w-6xl flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
       <header className="mb-5">
         <h1 className="text-lg font-semibold text-[var(--sa-text-primary)]">Finance</h1>
         <p className="mt-0.5 text-xs text-[var(--sa-text-secondary)]">
