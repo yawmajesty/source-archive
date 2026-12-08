@@ -57,8 +57,21 @@ export interface StyleLine {
   qty: number;
   /** Per unit, what the client pays. Null when nothing is set. */
   clientUnit: number | null;
-  /** Per unit, what it costs us. Null when nothing is set. */
+  /**
+   * Per unit, what it costs us — the factory's quote, or the target
+   * standing in for it until one arrives, so the margin has a cost
+   * side to work from.
+   */
   costUnit: number | null;
+  /**
+   * Per unit, strictly what the factory has quoted. Null when it has
+   * not quoted at all.
+   *
+   * Separate from costUnit on purpose: costUnit falls back to the
+   * target, which made an unquoted style read as having landed
+   * exactly on target rather than as still waiting.
+   */
+  quotedUnit: number | null;
   revenue: number;
   cost: number;
   margin: number;
@@ -159,7 +172,8 @@ export function styleLine(p: Product): StyleLine {
   const qty = p.order_qty ?? p.moq ?? 0;
   const excluded = Boolean(p.production_excluded_at);
   const clientUnit = tierPrice(p.price_tiers, qty, p.client_unit_price_usd ?? null);
-  const costUnit = tierPrice(p.internal_price_tiers, qty, p.quoted_cost_usd ?? p.target_cost_usd ?? null);
+  const quotedUnit = tierPrice(p.internal_price_tiers, qty, p.quoted_cost_usd ?? null);
+  const costUnit = quotedUnit ?? p.target_cost_usd ?? null;
 
   const revenue = clientUnit != null && qty > 0 ? clientUnit * qty : 0;
   const cost = costUnit != null && qty > 0 ? costUnit * qty : 0;
@@ -176,6 +190,7 @@ export function styleLine(p: Product): StyleLine {
     qty,
     clientUnit,
     costUnit,
+    quotedUnit,
     revenue,
     cost,
     margin,
@@ -184,7 +199,8 @@ export function styleLine(p: Product): StyleLine {
     excluded,
 
     targetUnit,
-    targetSpreadUnit: targetUnit != null && costUnit != null ? costUnit - targetUnit : null,
+    // Against the real quote, not the target standing in for one.
+    targetSpreadUnit: targetUnit != null && quotedUnit != null ? quotedUnit - targetUnit : null,
     sampleFee: fee,
     sampleCost,
     sampleMargin: fee != null || sampleCost != null ? (fee ?? 0) - (sampleCost ?? 0) : null,

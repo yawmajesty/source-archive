@@ -279,7 +279,7 @@ function StyleRow({
               ["In collection", projectName],
               ["Stage", stage || "—"],
               ["Target cost a unit", style.targetUnit != null ? usd(style.targetUnit, { cents: true }) : "Not set"],
-              ["Factory quoted a unit", style.costUnit != null ? usd(style.costUnit, { cents: true }) : "Not quoted"],
+              ["Factory quoted a unit", style.quotedUnit != null ? usd(style.quotedUnit, { cents: true }) : "Not quoted yet"],
               [
                 "Against target",
                 spread == null

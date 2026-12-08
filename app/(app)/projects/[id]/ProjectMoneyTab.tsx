@@ -2,52 +2,51 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  BarLegend,
+  Dash,
+  ExpectedActual,
+  Inner,
+  MoneyBar,
+  MoneyCard,
+  PaidChip,
+  Tag,
+  Tile,
+  Verdict,
+  money,
+  pct,
+  usd,
+} from "@/components/money/Money";
 import { cn } from "@/lib/utils";
 import { computeProjectPnl, pnlVerdict, type LedgerRow, type StyleLine } from "@/lib/project-pnl";
 import type { Product } from "@/lib/mock-data";
 import type { SavedInvoice } from "@/lib/data";
-import { CollectionDashboard } from "./CollectionDashboard";
 
 // ─────────────────────────────────────────────────────────────
 // One collection's money, in full.
 //
-// The Money tab was a forecast and nothing else: client price times
-// quantity, less cost times quantity, with no idea whether any of it
-// had been invoiced or paid. So a project could show a healthy margin
-// having never billed a penny, and nothing on the page said so.
+// Five sections, in the order the questions get asked:
 //
-// Four questions, in the order they get asked:
+//   is this making money    both sides, never added together
+//   billed                  every invoice raised on the collection
+//   received and spent      only this collection's ledger lines
+//   where the margin        which styles carry it
+//   sampling and quotes     does sampling pay, and how the factory
+//                           landed against target
 //
-//   what will it make      the styles, priced
-//   what have we billed    invoices raised and paid
-//   what has moved         every line in and out of the ledger
-//   where does it come from which styles carry the margin
+// Built from the shared money parts rather than its own cards, so
+// this tab, the finance page and the P&L dialog cannot drift into
+// three different shapes for the same two columns again.
 //
-// The forecast panel that was here is kept at the bottom — it carries
-// the sampling P&L and the quoted-against-target spread, which
-// nothing else shows.
+// Every figure here comes out of computeProjectPnl. The tab used to
+// do its own arithmetic and disagreed with the finance page about
+// what a project had made.
 // ─────────────────────────────────────────────────────────────
-
-function usd(v: number, decimals = 0): string {
-  const sign = v < 0 ? "-" : "";
-  return `${sign}$${Math.abs(v).toLocaleString("en-GB", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  })}`;
-}
 
 function when(d: string | null | undefined): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
-
-const TONE: Record<string, string> = {
-  good: "text-[var(--sa-success)]",
-  warn: "text-[var(--sa-warning)]",
-  bad: "text-[var(--sa-danger)]",
-  mute: "text-[var(--sa-text-tertiary)]",
-};
 
 export function ProjectMoneyTab({
   products,
@@ -84,329 +83,424 @@ export function ProjectMoneyTab({
   const lines = showAllLines ? movements : movements.slice(0, 8);
 
   const live = invoices.filter((i) => i.status !== "draft");
+  const billed = live.reduce((s, i) => s + dueOn(i), 0);
+
+  const sampling = pnl.styles.filter((s) => s.sampleFee != null || s.sampleCost != null);
+  const sampleFees = sampling.reduce((s, x) => s + (x.sampleFee ?? 0), 0);
+  const sampleCosts = sampling.reduce((s, x) => s + (x.sampleCost ?? 0), 0);
+  const sampleNet = sampleFees - sampleCosts;
+
+  const quoted = pnl.styles.filter((s) => s.targetUnit != null);
+  // Only styles the factory has actually quoted can be totalled, and
+  // only at the quantity they will be made in.
+  const priced = quoted.filter((s) => s.quotedUnit != null && s.qty > 0);
+  const withQuote = priced.length;
+  const quotedTarget = priced.reduce((t, s) => t + (s.targetUnit ?? 0) * s.qty, 0);
+  const quotedActual = priced.reduce((t, s) => t + (s.quotedUnit ?? 0) * s.qty, 0);
+  const quotedSpread = quotedActual - quotedTarget;
+
+  const arrivedPct = pnl.expectedRevenue > 0 ? Math.round((pnl.collected ?? 0) * 100) : null;
 
   return (
     <div className="flex flex-col gap-4">
-      {/* ── The headline: both sides, never added together ── */}
-      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sa-border)] px-5 py-3">
-          <span className="text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
-            Is this making money
-          </span>
-          <span className={cn("text-[12px] font-medium", TONE[verdict.tone])} title={verdict.detail}>
-            {verdict.label}
-          </span>
-        </div>
-
-        <div className="grid gap-px bg-[var(--sa-border)] sm:grid-cols-2">
-          <Column
-            caption="What it will make"
-            sub={`${pnl.pricedStyles} priced style${pnl.pricedStyles === 1 ? "" : "s"} · ${pnl.units.toLocaleString()} units`}
-            rows={[
-              ["Revenue", usd(pnl.expectedRevenue)],
-              ["Factory cost", usd(pnl.expectedCost)],
-            ]}
-            total={["Margin", usd(pnl.expectedMargin), pnl.expectedMarginPct]}
-            good={pnl.expectedRevenue === 0 && pnl.expectedCost === 0 ? null : pnl.expectedMargin >= 0}
-          />
-          <Column
-            caption="What has moved"
-            sub={pnl.lastMovement ? `Last movement ${when(pnl.lastMovement)}` : "Nothing yet"}
-            rows={[
-              ["Received", usd(pnl.received)],
-              ["Spent", usd(pnl.spent)],
-            ]}
-            total={["Net", usd(pnl.net), pnl.netPct]}
-            // Nothing either way is not a profit of zero.
-            good={pnl.received === 0 && pnl.spent === 0 ? null : pnl.net >= 0}
-          />
-        </div>
+      {/* ── 1. Is this making money ── */}
+      <MoneyCard
+        title="Is this making money"
+        action={<Verdict label={verdict.label} tone={verdict.tone} title={verdict.detail} />}
+      >
+        <ExpectedActual
+          size="lg"
+          left={{
+            caption: "Expected, from the styles",
+            rows: [
+              ["Revenue", money(pnl.expectedRevenue)],
+              ["Cost", money(pnl.expectedCost)],
+            ],
+            total: {
+              label: "Margin",
+              value: money(pnl.expectedMargin),
+              pct: pct(pnl.expectedMarginPct),
+            },
+            // Green on only one side of a card: expected margin is a
+            // plan, not an achievement, so it earns colour only when
+            // the plan is a loss.
+            good: pnl.expectedMargin < 0 ? false : null,
+          }}
+          right={{
+            caption: "Actual so far, from the bank",
+            rows: [
+              ["Received", money(pnl.received, { zeroIsDash: true })],
+              ["Spent", money(pnl.spent, { zeroIsDash: true })],
+            ],
+            total: { label: "Net", value: money(pnl.net), pct: pct(pnl.netPct) },
+            good: pnl.received === 0 && pnl.spent === 0 ? null : pnl.net >= 0,
+          }}
+        />
 
         {pnl.expectedRevenue > 0 && (
-          <div className="border-t border-[var(--sa-border)] px-5 py-3.5">
-            <div className="relative h-[8px] overflow-hidden rounded-full bg-[var(--sa-chip)]">
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-[var(--sa-s4)]"
-                style={{ width: `${Math.min(1, pnl.invoicedTotal / pnl.expectedRevenue) * 100}%` }}
-              />
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-[var(--sa-accent)]"
-                style={{ width: `${(pnl.collected ?? 0) * 100}%` }}
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--sa-text-tertiary)]">
-              <Key colour="var(--sa-accent)" label={`${usd(pnl.received)} received`} />
-              <Key colour="var(--sa-s4)" label={`${usd(pnl.invoicedOutstanding)} invoiced, unpaid`} />
-              <Key colour="var(--sa-chip)" label={`${usd(pnl.toInvoice)} not billed yet`} />
+          <div className="mt-3.5 flex flex-col gap-2">
+            <MoneyBar
+              invoiced={pnl.invoicedTotal / pnl.expectedRevenue}
+              arrived={pnl.collected ?? 0}
+              label={`${arrivedPct}% of the expected revenue has arrived`}
+            />
+            <p className="text-[12.5px] text-[var(--sa-text-tertiary)]">
+              {arrivedPct}% of the expected revenue has arrived ·{" "}
+              {pnl.invoicedOutstanding > 0
+                ? `${usd(pnl.invoicedOutstanding)} invoiced and unpaid`
+                : "nothing unpaid"}{" "}
+              · {usd(pnl.toInvoice)} not billed yet
               {pnl.unpricedStyles > 0 && (
-                <span className="text-[var(--sa-warning)]">
-                  {pnl.unpricedStyles} style{pnl.unpricedStyles === 1 ? "" : "s"} with no client price
-                </span>
+                <>
+                  {" · "}
+                  <span style={{ color: "var(--sa-danger)" }}>
+                    {pnl.unpricedStyles} style{pnl.unpricedStyles === 1 ? "" : "s"} with no price
+                  </span>
+                </>
               )}
-            </div>
+            </p>
+            <BarLegend />
           </div>
         )}
-      </section>
+      </MoneyCard>
 
-      {/* ── Invoices ── */}
-      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sa-border)] px-5 py-3">
-          <span className="text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
-            Billed
-          </span>
-          <Link href="/invoices" className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--sa-accent)] hover:underline">
-            Invoices <ArrowRight size={11} />
-          </Link>
-        </div>
-        {live.length === 0 ? (
-          <p className="px-5 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">
-            Nothing invoiced on this collection yet.
-            {pnl.toInvoice > 0 && <> The styles are priced at {usd(pnl.toInvoice)}.</>}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[480px] text-[12px]">
-              <tbody>
+      {/* ── 2 and 3, side by side: what was billed, what moved ── */}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <MoneyCard
+          title="Billed"
+          action={
+            <Link href="/invoices" className={LINK}>
+              Quotes &amp; invoices
+            </Link>
+          }
+          bodyClassName="p-0"
+        >
+          {live.length === 0 ? (
+            <p className="px-4 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">
+              Nothing invoiced on this collection yet.
+              {pnl.toInvoice > 0 && <> The styles are priced at {usd(pnl.toInvoice)}.</>}
+            </p>
+          ) : (
+            <>
+              <ul>
                 {live.map((inv) => {
                   const total = (inv.line_items ?? []).reduce((s, l) => s + (l.amount_usd ?? 0), 0);
-                  const pct = inv.deposit_percent ?? 100;
-                  const due = pct > 0 && pct <= 100 ? total * (pct / 100) : total;
+                  const deposit = inv.deposit_percent ?? 100;
                   const paid = inv.status === "paid";
                   return (
-                    <tr key={inv.id} className="border-b border-[var(--sa-border)] last:border-0">
-                      <td className="max-w-[220px] px-5 py-2.5">
-                        <span className="block truncate font-medium text-[var(--sa-text-primary)]">
+                    <li
+                      key={inv.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--sa-border)] px-4 py-2.5 first:border-t-0"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium text-[var(--sa-text-primary)]">
                           {inv.title ?? `Round ${inv.round} ${inv.invoice_kind ?? "sampling"}`}
                         </span>
-                        <span className="block text-[11px] text-[var(--sa-text-tertiary)]">
+                        <span className="block truncate text-[12px] text-[var(--sa-text-tertiary)]">
                           {paid ? `Paid ${when(inv.paid_at)}` : `Raised ${when(inv.created_at)}`}
-                          {pct < 100 && <> · {pct}% deposit of {usd(total)}</>}
+                          {deposit > 0 && deposit < 100 && <> · {deposit}% deposit of {usd(total)}</>}
                         </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-[var(--sa-text-primary)]">
-                        {usd(due, 2)}
-                      </td>
-                      <td className="px-5 py-2.5 text-right whitespace-nowrap">
-                        <span className={paid ? TONE.good : TONE.warn}>{paid ? "Paid" : "Unpaid"}</span>
-                      </td>
-                    </tr>
+                      </span>
+                      <span className="sa-nums shrink-0 text-[13px] font-semibold text-[var(--sa-text-primary)]">
+                        {usd(dueOn(inv))}
+                      </span>
+                      <PaidChip paid={paid} />
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              </ul>
+              <p className="flex flex-wrap items-baseline gap-x-3 border-t border-[var(--sa-border)] bg-[var(--sa-bg)] px-4 py-2.5 text-[12.5px] text-[var(--sa-text-tertiary)]">
+                <span className="sa-nums">
+                  Billed {usd(billed)} · received {usd(pnl.invoicedPaid)}
+                </span>
+                <span className="sa-nums ml-auto font-semibold text-[var(--sa-text-primary)]">
+                  {pnl.invoicedOutstanding > 0
+                    ? `${usd(pnl.invoicedOutstanding)} owed to us`
+                    : "Nothing owed"}
+                </span>
+              </p>
+            </>
+          )}
+        </MoneyCard>
 
-      {/* ── The ledger, for this project only ── */}
-      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sa-border)] px-5 py-3">
-          <span className="text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
-            Money in and out
-          </span>
-          <Link href="/costs" className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--sa-accent)] hover:underline">
-            Cost Tracker <ArrowRight size={11} />
-          </Link>
-        </div>
-        {movements.length === 0 ? (
-          <p className="px-5 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">
-            Nothing has moved against this collection. Costs and payments tagged to it appear here.
-          </p>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-[12px]">
-                <tbody>
-                  {lines.map((row, i) => {
-                    const amount = Number(row.amount_gbp) || 0;
-                    const incoming = row.direction === "in";
-                    return (
-                      <tr key={`${row.description}-${i}`} className="border-b border-[var(--sa-border)] last:border-0">
-                        <td className="px-5 py-2.5 whitespace-nowrap text-[var(--sa-text-tertiary)]">
-                          {when(row.date_paid)}
-                        </td>
-                        <td className="max-w-[260px] px-3 py-2.5">
-                          <span className="block truncate text-[var(--sa-text-primary)]">
-                            {row.description || "—"}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {row.category && (
-                            <span className="rounded-full bg-[var(--sa-chip)] px-2 py-0.5 text-[10.5px] capitalize text-[var(--sa-text-secondary)]">
-                              {row.category}
-                            </span>
-                          )}
-                        </td>
-                        <td
-                          className={cn(
-                            "px-5 py-2.5 text-right font-mono whitespace-nowrap",
-                            incoming ? TONE.good : "text-[var(--sa-text-primary)]",
-                          )}
-                        >
-                          {incoming ? "+" : "−"}{usd(amount, 2)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {movements.length > 8 && (
-              <button
-                onClick={() => setShowAllLines((v) => !v)}
-                className="px-5 py-2.5 text-[11.5px] font-medium text-[var(--sa-accent)] hover:underline"
-              >
-                {showAllLines ? "Show the last 8" : `Show all ${movements.length} movements`}
-              </button>
-            )}
-          </>
-        )}
-      </section>
+        <MoneyCard
+          title="Received and spent"
+          action={
+            <Link href="/costs" className={LINK}>
+              Open in Cost Tracker
+            </Link>
+          }
+          bodyClassName="p-0"
+        >
+          {movements.length === 0 ? (
+            <p className="px-4 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">
+              Nothing has moved against this collection. Costs and payments filed to it appear here.
+            </p>
+          ) : (
+            <>
+              <ul>
+                {lines.map((row, i) => {
+                  const amount = Number(row.amount_gbp) || 0;
+                  const incoming = row.direction === "in";
+                  return (
+                    <li
+                      key={`${row.description}-${i}`}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--sa-border)] px-4 py-2.5 first:border-t-0"
+                    >
+                      <span className="sa-nums w-[54px] shrink-0 text-[12px] text-[var(--sa-text-tertiary)]">
+                        {when(row.date_paid)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--sa-text-primary)]">
+                        {row.description || <Dash />}
+                      </span>
+                      {row.category && <Tag>{sentence(String(row.category))}</Tag>}
+                      <span
+                        className="sa-nums shrink-0 text-[13px] font-semibold"
+                        style={{ color: incoming ? "var(--sa-success)" : "var(--sa-text-primary)" }}
+                      >
+                        {incoming ? "+" : "-"}
+                        {usd(amount)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-wrap items-center gap-x-3 border-t border-[var(--sa-border)] px-4 py-2.5 text-[12px] text-[var(--sa-text-tertiary)]">
+                <span>Only this collection&apos;s ledger lines, newest first.</span>
+                {movements.length > 8 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllLines((v) => !v)}
+                    className={cn(LINK, "ml-auto")}
+                  >
+                    {showAllLines ? "Show the last 8" : `Show all ${movements.length}`}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </MoneyCard>
+      </div>
 
-      {/* ── Where the margin comes from ── */}
-      <section className="sa-glass overflow-hidden rounded-[var(--sa-r-card)]">
-        <div className="border-b border-[var(--sa-border)] px-5 py-3">
-          <span className="text-[12px] font-semibold tracking-[0.08em] text-[var(--sa-text-secondary)] uppercase">
-            Where the margin comes from
-          </span>
-        </div>
+      {/* ── 4. Where the margin comes from ── */}
+      <MoneyCard title="Where the margin comes from" bodyClassName="p-0">
         {byMargin.length === 0 ? (
-          <p className="px-5 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">No styles yet.</p>
+          <p className="px-4 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">No styles yet.</p>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-[12px]">
-                <thead className="border-b border-[var(--sa-border)]">
-                  <tr className="text-[10px] tracking-wider text-[var(--sa-text-tertiary)] uppercase">
-                    <th className="px-5 py-1.5 text-left font-semibold">Style</th>
-                    <th className="px-3 py-1.5 text-right font-semibold">Units</th>
-                    <th className="px-3 py-1.5 text-right font-semibold">Revenue</th>
-                    <th className="px-3 py-1.5 text-right font-semibold">Cost</th>
-                    <th className="px-3 py-1.5 text-right font-semibold">Margin</th>
-                    <th className="px-5 py-1.5 text-right font-semibold">%</th>
+              <table className="w-full min-w-[560px] text-[13px]">
+                <thead>
+                  <tr>
+                    <th className={cn(TH, "text-left")}>Style</th>
+                    <th className={TH}>Units</th>
+                    <th className={TH}>Revenue</th>
+                    <th className={TH}>Cost</th>
+                    <th className={TH}>Margin</th>
+                    <th className={TH}>%</th>
                   </tr>
                 </thead>
                 <tbody>
                   {styles.map((s) => (
                     <StyleRow key={s.id} style={s} onOpen={() => onOpenProduct(s.id)} />
                   ))}
+                  {/* The total is the point of the table: without it,
+                      the margin on the card above has nothing to
+                      reconcile against. */}
+                  <tr className="bg-[var(--sa-bg)]">
+                    <td className={cn(TD, "text-left font-semibold")}>Total</td>
+                    <td className={cn(TD, "font-semibold")}>{pnl.units.toLocaleString()}</td>
+                    <td className={cn(TD, "font-semibold")}>{money(pnl.expectedRevenue)}</td>
+                    <td className={cn(TD, "font-semibold")}>{money(pnl.expectedCost)}</td>
+                    <td className={cn(TD, "font-semibold")}>{money(pnl.expectedMargin)}</td>
+                    <td className={cn(TD, "font-semibold")}>{pct(pnl.expectedMarginPct) ?? <Dash />}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
             {byMargin.length > 6 && (
               <button
+                type="button"
                 onClick={() => setShowAllStyles((v) => !v)}
-                className="px-5 py-2.5 text-[11.5px] font-medium text-[var(--sa-accent)] hover:underline"
+                className={cn(LINK, "block border-t border-[var(--sa-border)] px-4 py-2.5")}
               >
                 {showAllStyles ? "Show the top 6" : `Show all ${byMargin.length} styles`}
               </button>
             )}
           </>
         )}
-      </section>
+      </MoneyCard>
 
-      {/* The forecast panel this tab used to be. It carries the sampling
-          P&L and the quoted-against-target spread, which nothing above
-          shows. */}
-      <CollectionDashboard products={products} onOpenProduct={onOpenProduct} />
-    </div>
-  );
-}
-
-function Key({ colour, label }: { colour: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  );
-}
-
-function Column({
-  caption, sub, rows, total, good,
-}: {
-  caption: string;
-  sub: string;
-  rows: Array<[string, string]>;
-  total: [string, string, number | null];
-  /** null when nothing has happened, so neither arrow is honest. */
-  good: boolean | null;
-}) {
-  return (
-    <div className="bg-[var(--sa-window)] px-5 py-4">
-      <p className="text-[10px] font-semibold tracking-wider text-[var(--sa-text-tertiary)] uppercase">
-        {caption}
-      </p>
-      <p className="mt-0.5 text-[11px] text-[var(--sa-text-tertiary)]">{sub}</p>
-      <dl className="mt-2.5 flex flex-col gap-1">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-3">
-            <dt className="text-[12.5px] text-[var(--sa-text-secondary)]">{k}</dt>
-            <dd className="font-mono text-[13px] text-[var(--sa-text-primary)]">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--sa-border)] pt-2">
-        <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
-          {good === null ? null : good ? (
-            <TrendingUp size={13} className="text-[var(--sa-success)]" />
+      {/* ── 5. Sampling, and how the factory landed ── */}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <MoneyCard title="Sampling">
+          {sampling.length === 0 ? (
+            <p className="text-[12.5px] text-[var(--sa-text-tertiary)]">
+              No sample fees or costs recorded. Set them on a style and this says whether sampling
+              is paying for itself.
+            </p>
           ) : (
-            <TrendingDown size={13} className="text-[var(--sa-danger)]" />
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap gap-2.5">
+                <Tile label="Fees charged" value={money(sampleFees, { zeroIsDash: true })} />
+                <Tile label="What it cost us" value={money(sampleCosts, { zeroIsDash: true })} />
+              </div>
+              <Inner caption="Sample P&L" className="py-3.5">
+                <p
+                  className="sa-nums text-[22px] leading-tight font-semibold"
+                  style={{
+                    color:
+                      sampleNet > 0
+                        ? "var(--sa-success)"
+                        : sampleNet < 0
+                          ? "var(--sa-danger)"
+                          : "var(--sa-text-primary)",
+                  }}
+                >
+                  {money(sampleNet)}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[var(--sa-text-tertiary)]">
+                  across {sampling.length} style{sampling.length === 1 ? "" : "s"}
+                  {sampleFees > 0 && ` · ${Math.round((sampleNet / sampleFees) * 100)}% of the fee`}
+                </p>
+              </Inner>
+            </div>
           )}
-          {total[0]}
-        </span>
-        <span
-          className={cn(
-            "font-mono text-[18px] font-semibold",
-            good === null ? TONE.mute : good ? TONE.good : TONE.bad,
+        </MoneyCard>
+
+        <MoneyCard title="Supplier quotes against target" bodyClassName="p-0">
+          {quoted.length === 0 ? (
+            <p className="px-4 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">
+              No target costs set yet. Set one on a style and this says how the factory&apos;s quote
+              landed against it.
+            </p>
+          ) : (
+            <>
+              <ul>
+                {quoted.map((s) => (
+                  <QuoteRow key={s.id} style={s} />
+                ))}
+              </ul>
+              {/* The per-style lines say where it went wrong; this says
+                  how much it costs the collection in total. */}
+              {quotedTarget > 0 && (
+                <p className="sa-nums border-t border-[var(--sa-border)] bg-[var(--sa-bg)] px-4 py-2.5 text-[12.5px] text-[var(--sa-text-tertiary)]">
+                  Across {withQuote} style{withQuote === 1 ? "" : "s"}: target {usd(quotedTarget)} ·
+                  quoted {usd(quotedActual)} ·{" "}
+                  <span
+                    className="font-semibold"
+                    style={{
+                      color:
+                        quotedSpread > 0
+                          ? "var(--sa-danger)"
+                          : quotedSpread < 0
+                            ? "var(--sa-success)"
+                            : "var(--sa-text-primary)",
+                    }}
+                  >
+                    {quotedSpread === 0
+                      ? "on target"
+                      : `${usd(Math.abs(quotedSpread))} ${quotedSpread > 0 ? "over" : "under"}`}
+                  </span>
+                </p>
+              )}
+            </>
           )}
-        >
-          {total[1]}
-          {total[2] != null && good !== null && (
-            <span className="ml-1.5 text-[11px] font-normal text-[var(--sa-text-tertiary)]">
-              {Math.round(total[2])}%
-            </span>
-          )}
-        </span>
+        </MoneyCard>
       </div>
     </div>
   );
 }
 
+const LINK = "text-[12.5px] font-medium text-[var(--sa-accent)] hover:underline";
+
+const TH =
+  "px-3 pb-2 pt-3 text-right text-[10.5px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase whitespace-nowrap";
+const TD = "sa-nums border-t border-[var(--sa-border)] px-3 py-2.5 text-right whitespace-nowrap";
+
+/** What is actually due on an invoice: a deposit is not its total. */
+function dueOn(inv: SavedInvoice): number {
+  const total = (inv.line_items ?? []).reduce((s, l) => s + (l.amount_usd ?? 0), 0);
+  const deposit = inv.deposit_percent ?? 100;
+  return deposit > 0 && deposit <= 100 ? total * (deposit / 100) : total;
+}
+
+function sentence(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function StyleRow({ style, onOpen }: { style: StyleLine; onOpen: () => void }) {
   return (
-    <tr
-      onClick={onOpen}
-      className="cursor-pointer border-b border-[var(--sa-border)] last:border-0 hover:bg-[var(--sa-hover)]"
-    >
-      <td className="max-w-[220px] px-5 py-2">
-        <span className="block truncate font-medium text-[var(--sa-text-primary)]">{style.name}</span>
-        {style.unpriced && (
-          <span className="block text-[10.5px] text-[var(--sa-warning)]">
+    <tr className="hover:bg-[var(--sa-hover)]">
+      <td className={cn(TD, "max-w-[240px] text-left")}>
+        {/* The name is the control, not the row: a row that is one big
+            button swallows the text selection somebody needs to copy a
+            figure out of it. */}
+        <button
+          type="button"
+          onClick={onOpen}
+          className="block max-w-full truncate text-left font-medium text-[var(--sa-text-primary)] hover:text-[var(--sa-accent)]"
+        >
+          {style.name}
+        </button>
+      </td>
+      <td className={TD}>{style.qty > 0 ? style.qty.toLocaleString() : <Dash />}</td>
+      <td className={TD}>{money(style.revenue, { zeroIsDash: true })}</td>
+      <td className={TD}>{money(style.cost, { zeroIsDash: true })}</td>
+      <td className={TD}>
+        {style.unpriced ? (
+          // Not a zero. A style nobody has priced has no margin, and a
+          // "$0" in this column reads as one that earns nothing.
+          <span className="text-[12.5px] font-medium" style={{ color: "var(--sa-danger)" }}>
             {style.qty <= 0 ? "No quantity set" : "No client price set"}
+          </span>
+        ) : (
+          <span
+            className="font-semibold"
+            style={{ color: style.margin >= 0 ? "var(--sa-text-primary)" : "var(--sa-danger)" }}
+          >
+            {money(style.margin)}
           </span>
         )}
       </td>
-      <td className="px-3 py-2 text-right font-mono text-[var(--sa-text-secondary)]">
-        {style.qty > 0 ? style.qty.toLocaleString() : "—"}
-      </td>
-      <td className="px-3 py-2 text-right font-mono text-[var(--sa-text-primary)]">
-        {style.revenue > 0 ? usd(style.revenue) : "—"}
-      </td>
-      <td className="px-3 py-2 text-right font-mono text-[var(--sa-text-secondary)]">
-        {style.cost > 0 ? usd(style.cost) : "—"}
-      </td>
-      <td
-        className={cn(
-          "px-3 py-2 text-right font-mono font-semibold",
-          style.unpriced ? TONE.mute : style.margin >= 0 ? TONE.good : TONE.bad,
-        )}
-      >
-        {style.unpriced ? "—" : usd(style.margin)}
-      </td>
-      <td className="px-5 py-2 text-right font-mono text-[var(--sa-text-tertiary)]">
-        {style.marginPct != null && !style.unpriced ? `${Math.round(style.marginPct)}%` : "—"}
+      <td className={cn(TD, "text-[var(--sa-text-tertiary)]")}>
+        {style.unpriced ? <Dash /> : (pct(style.marginPct) ?? <Dash />)}
       </td>
     </tr>
+  );
+}
+
+function QuoteRow({ style }: { style: StyleLine }) {
+  const spread = style.targetSpreadUnit;
+  const quoted = style.quotedUnit;
+
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--sa-border)] px-4 py-2.5 first:border-t-0">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-medium text-[var(--sa-text-primary)]">
+          {style.name}
+        </span>
+        <span className="sa-nums block truncate text-[12px] text-[var(--sa-text-tertiary)]">
+          Target {usd(style.targetUnit, { cents: true })}
+          {quoted != null ? ` · quoted ${usd(quoted, { cents: true })}` : " · no quote yet"}
+        </span>
+      </span>
+      {spread == null ? (
+        <Tag>Waiting</Tag>
+      ) : Math.abs(spread) < 0.005 ? (
+        <span className="shrink-0 text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
+          On target
+        </span>
+      ) : (
+        // Over target is the bad direction: this is the cost side, so a
+        // quote above plan eats the margin.
+        <span
+          className="sa-nums shrink-0 text-[12.5px] font-semibold"
+          style={{ color: spread > 0 ? "var(--sa-danger)" : "var(--sa-success)" }}
+        >
+          {usd(Math.abs(spread), { cents: true })} {spread > 0 ? "over" : "under"}
+        </span>
+      )}
+    </li>
   );
 }
