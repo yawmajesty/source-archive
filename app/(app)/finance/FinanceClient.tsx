@@ -115,24 +115,39 @@ export function FinanceClient({
             </p>
           </header>
 
+          {/* A correct and completely blank page reads as broken rather
+              than as new, so a new agency gets the reason and the two
+              things to do about it — and four dashes rather than four
+              cards of nothing. */}
           {nothingYet ? (
-            <MoneyEmpty
-              title="No money has moved yet"
-              line="This page fills in as invoices are paid and costs are filed. Start with whichever you have first."
-              actions={
-                <>
-                  <Link href="/invoices" className="mac-button mac-button-primary">
-                    Raise an invoice
-                  </Link>
-                  <Link href="/costs" className="mac-button">
-                    File a cost
-                  </Link>
-                </>
-              }
-            />
+            <>
+              <MoneyEmpty
+                title="No money has moved yet"
+                line="This page fills in as invoices are paid and costs are filed. Start with whichever you have first."
+                actions={
+                  <>
+                    <Link href="/invoices" className="mac-button mac-button-primary">
+                      Raise an invoice
+                    </Link>
+                    <Link href="/costs" className="mac-button">
+                      File a cost
+                    </Link>
+                  </>
+                }
+              />
+              <div className="flex flex-wrap gap-2.5">
+                <Tile label="Outstanding" value={<Dash />} note="nothing owed" />
+                <Tile label="Revenue" value={<Dash />} note="nothing received" />
+                <Tile label="Expected margin" value={<Dash />} note="no priced styles" />
+                <Tile label="Not billed yet" value={<Dash />} />
+              </div>
+              <p className="text-[12px] text-[var(--sa-text-tertiary)]">
+                A figure that is not set shows a dash, never $0.
+              </p>
+            </>
           ) : (
-            <ReconcilePanel />
-          )}
+            <>
+          <ReconcilePanel />
 
           <ProjectMoney report={projects} />
 
@@ -363,6 +378,8 @@ export function FinanceClient({
             planned quantity. Actual figures come from the cost ledger, on the date the money
             moved. A figure that is not set shows a dash, never $0.
           </p>
+            </>
+          )}
         </div>
       </div>
     </div>
