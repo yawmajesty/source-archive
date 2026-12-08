@@ -31,6 +31,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "crypto";
 import { sumInvoice } from "./invoice-total";
 import { invoiceRef, paymentDescription } from "./payment-label";
+import { revenueCategoryForInvoice } from "./cost-categories";
 
 export interface InvoiceRow {
   id: string;
@@ -261,7 +262,7 @@ export async function recordInvoiceRevenue(
     project_id: projectId,
     product_id: null,
     source_ref: sourceRef,
-    category: invoice.invoice_kind === "production" ? "production" : "sampling",
+    category: revenueCategoryForInvoice(invoice.invoice_kind),
     description: paymentDescription({
       clientName: (clientRow as { name: string | null } | null)?.name,
       invoiceId: invoice.id,

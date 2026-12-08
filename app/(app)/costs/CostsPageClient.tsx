@@ -4,6 +4,9 @@ import { useState, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 import { Plus, ChevronDown, ChevronRight, Trash2, Paperclip, MoreHorizontal, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Panel, SegmentedControl, Toolbar } from "@/components/surface";
+import {
+  COST_CATEGORIES, categoryLabel, costCategoryMeta, costCategoryOptions,
+} from "@/lib/cost-categories";
 import { FilterSearch, FilterSelect, MoneyEmpty, Tile, usd } from "@/components/money/Money";
 import { softDeleteCost, restoreCost, createCost, updateCost } from "./actions";
 import { CostReceipts, StagedReceipts, uploadReceipts } from "@/components/costs/CostReceipts";
@@ -33,16 +36,6 @@ interface Props {
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
-
-const CATEGORY_COLORS: Record<string, string> = {
-  sampling:   "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]",
-  shipping:   "bg-[var(--sa-selected)] text-[var(--sa-accent)]",
-  factory:    "bg-[var(--sa-selected)] text-[var(--sa-accent)]",
-  travel:     "bg-[var(--sa-success-bg)] text-[var(--sa-success)]",
-  translation:"bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
-  inspection: "bg-[var(--sa-warning-bg)] text-[var(--sa-warning)]",
-  other:      "bg-[var(--sa-chip)] text-[var(--sa-text-secondary)]",
-};
 
 const STAGE_COLORS: Record<string, string> = {
   brief: "bg-[var(--sa-text-tertiary)]", sourcing: "bg-[var(--sa-accent)]", sampling: "bg-[var(--sa-warning)]",
@@ -356,7 +349,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
         return [
           c.description,
           c.paid_by,
-          c.category,
+          categoryLabel(c.category),
           c.project_id ? projectName.get(c.project_id) : "",
           cid ? clientName.get(cid) : "",
           String(Math.round(c.amount_gbp)),
@@ -394,7 +387,13 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
     }));
   }, [filtered]);
 
-  const categories = Array.from(new Set(costs.map((c) => c.category)));
+  // Only the categories actually in use, in the list's own order
+  // rather than whatever order the rows happened to arrive in.
+  const inUse = new Set(costs.map((c) => String(c.category)));
+  const categories = [
+    ...COST_CATEGORIES.map((c) => c.key).filter((k) => inUse.has(k)),
+    ...[...inUse].filter((k) => !costCategoryMeta(k)).sort(),
+  ];
 
   /**
    * The current view, as a file.
@@ -414,7 +413,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
           c.date_paid,
           c.direction === "in" ? "received" : "spent",
           c.description,
-          c.category,
+          categoryLabel(c.category),
           cid ? (clientName.get(cid) ?? "") : "",
           c.project_id ? (projectName.get(c.project_id) ?? "") : "",
           (c.direction === "in" ? 1 : -1) * c.amount_gbp,
@@ -507,7 +506,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                   onChange={setFilterCategory}
                   options={[
                     { value: "all", label: "all" },
-                    ...categories.map((c) => ({ value: c, label: c })),
+                    ...categories.map((c) => ({ value: c, label: categoryLabel(c) })),
                   ]}
                 />
                 <FilterSelect
@@ -907,8 +906,8 @@ function LedgerRow({
           {cost.description}
         </span>
         <span className="min-w-0">
-          <span className="inline-block max-w-full truncate rounded-full bg-[var(--sa-chip)] px-2 py-[2px] text-[11.5px] font-medium text-[var(--sa-text-secondary)] first-letter:uppercase">
-            {cost.category}
+          <span className="inline-block max-w-full truncate rounded-full bg-[var(--sa-chip)] px-2 py-[2px] text-[11.5px] font-medium text-[var(--sa-text-secondary)]">
+            {categoryLabel(cost.category)}
           </span>
         </span>
         <span className="truncate text-[12.5px] text-[var(--sa-text-tertiary)]" title={where}>
@@ -956,7 +955,7 @@ function LedgerRow({
             inside the text so a wrap never strands a lone "·". */}
         <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--sa-text-tertiary)]">
           <span className="sa-nums min-w-0">
-            {shortDate(cost.date_paid)} · <span className="first-letter:uppercase">{cost.category}</span> ·{" "}
+            {shortDate(cost.date_paid)} · <span>{categoryLabel(cost.category)}</span> ·{" "}
             {where} ·
           </span>
           {receiptCell}
@@ -994,6 +993,52 @@ function Input({ ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
         props.className
       )}
     />
+  );
+}
+
+/**
+ * The category picker, grouped, from lib/cost-categories.ts.
+ *
+ * All three forms used to carry their own inline array, and they
+ * disagreed: the payment form offered four categories, the cost form
+ * seven, and `agency_fee` was in the type but in neither, so nothing
+ * could ever be filed as one.
+ */
+function CategoryField({
+  value,
+  onChange,
+  income,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  income?: boolean;
+}) {
+  const hint = costCategoryMeta(value)?.hint;
+  return (
+    <Field label="Category">
+      <SelectField value={value} onChange={(e) => onChange(e.target.value)}>
+        {costCategoryOptions({ income }).map((g) => (
+          <optgroup key={g.group} label={g.group}>
+            {g.items.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+        {/* An entry filed before this list existed keeps its own
+            category rather than being silently moved to Sampling by
+            the picker defaulting to the first option. */}
+        {value && !costCategoryMeta(value) && (
+          <optgroup label="Already on this entry">
+            <option value={value}>{categoryLabel(value)}</option>
+          </optgroup>
+        )}
+      </SelectField>
+      {hint && (
+        <p className="mt-1 text-[11px] leading-snug text-[var(--sa-text-tertiary)]">{hint}</p>
+      )}
+    </Field>
   );
 }
 
@@ -1092,21 +1137,26 @@ function AddCostForm({ projects, products, clients, onClose }: {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Direction toggle */}
-      <div className="flex rounded-lg border border-[var(--sa-border)] overflow-hidden">
+      {/* Spent or received — the same two words the rest of the money
+          side uses, and no red on either. Spending is not an error:
+          red is for a loss, an overdue invoice or a payment that
+          failed, and painting the Spent button with it said filing a
+          cost was something going wrong. */}
+      <div className="flex overflow-hidden rounded-full bg-[var(--sa-chip)] p-0.5">
         {(["out", "in"] as const).map((d) => (
           <button
             key={d}
+            type="button"
             onClick={() => setDirection(d)}
             className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-2 text-[12px] font-medium transition-colors",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[12.5px] font-medium transition-colors",
               direction === d
-                ? d === "out" ? "bg-[var(--sa-danger)] text-white" : "bg-[var(--sa-success)] text-white"
-                : "text-[var(--sa-text-secondary)] hover:bg-[var(--sa-hover)]"
+                ? "bg-[var(--sa-window)] text-[var(--sa-text-primary)] shadow-sm"
+                : "text-[var(--sa-text-secondary)] hover:text-[var(--sa-text-primary)]",
             )}
           >
             {d === "out" ? <ArrowUpRight size={13} /> : <ArrowDownLeft size={13} />}
-            {d === "out" ? "Money Out (Expense)" : "Money In (Payment)"}
+            {d === "out" ? "Spent" : "Received"}
           </button>
         ))}
       </div>
@@ -1128,13 +1178,7 @@ function AddCostForm({ projects, products, clients, onClose }: {
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Category">
-              <SelectField value={category} onChange={(e) => setCategory(e.target.value)}>
-                {["sampling", "shipping", "factory", "travel", "translation", "inspection", "other"].map((c) => (
-                  <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-                ))}
-              </SelectField>
-            </Field>
+            <CategoryField value={category} onChange={setCategory} />
             <Field label="Type">
               <SelectField value={costType} onChange={(e) => setCostType(e.target.value as "cogs" | "operating")}>
                 <option value="operating">Operating</option>
@@ -1151,13 +1195,7 @@ function AddCostForm({ projects, products, clients, onClose }: {
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </SelectField>
           </Field>
-          <Field label="Category">
-            <SelectField value={category} onChange={(e) => setCategory(e.target.value)}>
-              {["sampling", "shipping", "factory", "other"].map((c) => (
-                <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-              ))}
-            </SelectField>
-          </Field>
+          <CategoryField value={category} onChange={setCategory} income />
         </div>
       )}
 
@@ -1215,7 +1253,7 @@ function AddCostForm({ projects, products, clients, onClose }: {
             direction === "in" ? "bg-[var(--sa-success)]" : "bg-[var(--sa-accent)]"
           )}
         >
-          {saving ? "Saving…" : direction === "in" ? "Record Payment" : "Add Expense"}
+          {saving ? "Filing…" : direction === "in" ? "File this payment" : "File this cost"}
         </button>
       </div>
     </div>
@@ -1276,13 +1314,7 @@ function EditCostForm({ cost, projects, products, clients, onClose }: {
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Category">
-          <SelectField value={category} onChange={(e) => setCategory(e.target.value)}>
-            {["sampling", "shipping", "factory", "travel", "translation", "inspection", "other"].map((c) => (
-              <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-            ))}
-          </SelectField>
-        </Field>
+        <CategoryField value={category} onChange={setCategory} income={cost.direction === "in"} />
         {cost.direction === "out" && (
           <Field label="Type">
             <SelectField value={costType} onChange={(e) => setCostType(e.target.value as "cogs" | "operating")}>

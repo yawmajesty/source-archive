@@ -21,15 +21,11 @@ export type Stage =
   | "shipped";
 export type SampleStatus = "sent" | "in_transit" | "received" | "approved" | "rejected";
 export type MilestoneStatus = "completed" | "overdue" | "upcoming";
-export type CostCategory =
-  | "sampling"
-  | "shipping"
-  | "factory"
-  | "travel"
-  | "translation"
-  | "inspection"
-  | "agency_fee"
-  | "other";
+// The list, the labels and which are costs of sale live in
+// lib/cost-categories.ts. Re-exported here because every call site
+// already imports the type from this file.
+import type { CostCategory } from "./cost-categories";
+export type { CostCategory };
 export type CostDirection = "in" | "out";
 export type CostType = "cogs" | "operating";
 export type Currency = "GBP" | "USD" | "CNY" | "EUR";

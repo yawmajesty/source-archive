@@ -17,6 +17,7 @@ import {
   pct,
   usd,
 } from "@/components/money/Money";
+import { categoryLabel } from "@/lib/cost-categories";
 import { cn } from "@/lib/utils";
 import { computeProjectPnl, pnlVerdict, type LedgerRow, type StyleLine } from "@/lib/project-pnl";
 import type { Product } from "@/lib/mock-data";
@@ -257,7 +258,7 @@ export function ProjectMoneyTab({
                           costs the description more room than it is worth. */}
                       {row.category && (
                         <span className="hidden sm:inline-flex">
-                          <Tag>{sentence(String(row.category))}</Tag>
+                          <Tag>{categoryLabel(row.category)}</Tag>
                         </span>
                       )}
                       <span
@@ -449,10 +450,6 @@ function dueOn(inv: SavedInvoice): number {
   const total = (inv.line_items ?? []).reduce((s, l) => s + (l.amount_usd ?? 0), 0);
   const deposit = inv.deposit_percent ?? 100;
   return deposit > 0 && deposit <= 100 ? total * (deposit / 100) : total;
-}
-
-function sentence(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function StyleRow({ style, onOpen }: { style: StyleLine; onOpen: () => void }) {
