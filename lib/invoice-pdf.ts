@@ -93,8 +93,8 @@ export function buildSavedInvoiceHTML(invoice: SavedInvoice, client: Client, age
   const bodyContent = `<div class="sa-invoice">
 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
   <div style="min-width:0">
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#999">${esc(d.kindLabel)}</div>
-    <div style="font-size:22px;font-weight:700;letter-spacing:-.4px;margin-top:3px">${esc(d.reference)}</div>
+    ${d.showKindLabel ? `<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#999">${esc(d.kindLabel)}</div>` : ""}
+    <div style="font-size:22px;font-weight:700;letter-spacing:-.4px;margin-top:${d.showKindLabel ? "3px" : "0"}">${esc(d.reference)}</div>
     ${d.collection ? `<div style="font-size:12.5px;color:#777;margin-top:3px">${esc(d.collection)}</div>` : ""}
   </div>
   <div style="text-align:right;white-space:nowrap">
@@ -126,8 +126,8 @@ ${invoice.notes ? `<p style="font-size:12px;color:#555;margin-top:18px;line-heig
     <tr>
       ${d.hasPhotos ? `<th style="width:52px"></th>` : ""}
       <th>${esc(d.itemHeading)}</th>
-      ${d.showUnits ? `<th style="text-align:right;padding-right:12px">Units</th>` : ""}
-      ${d.showUnits ? `<th style="text-align:right;padding-right:12px">Unit</th>` : ""}
+      ${d.showUnits ? `<th style="text-align:right;padding-right:12px">${esc(d.countHeading)}</th>` : ""}
+      ${d.showUnits ? `<th style="text-align:right;padding-right:12px">${esc(d.eachHeading)}</th>` : ""}
       ${d.showDate ? `<th>Expected</th>` : ""}
       <th style="text-align:right;padding-right:0">Total</th>
     </tr>
@@ -218,8 +218,11 @@ function invoiceDocument(
       : `Sampling invoice, round ${invoice.round ?? 1}`;
 
   // The reference a client quotes back at you. The title when there is
-  // one, because that is what the quote builder wrote on it.
+  // one, because that is what the quote builder wrote on it; otherwise
+  // the type itself, and then the small line above it is dropped rather
+  // than printing the same words twice.
   const reference = invoice.title ?? kindLabel;
+  const showKindLabel = Boolean(invoice.title);
 
   // Every collection on the invoice, named once. Usually exactly one.
   const collection = [...new Set(invoice.line_items.map((li) => li.project_name).filter(Boolean))]
@@ -235,9 +238,18 @@ function invoiceDocument(
     client.name,
   );
 
-  // Units and a unit price only when the lines carry them — a column of
-  // dashes down a services invoice reads as something gone wrong.
+  // A count column only when the lines carry one — a column of dashes
+  // down a services invoice reads as something gone wrong.
   const showUnits = invoice.line_items.some((li) => li.qty != null && li.unit_price_usd != null);
+
+  // What that column is actually counting, which is not "units" unless
+  // garments are being made. A tech pack is a deliverable: two of them
+  // is two documents, not two of anything worn. Heading a tech pack
+  // quote "UNITS / UNIT" says the client is being charged per garment,
+  // which is not what this agency charges and not what the quote
+  // builder calculated.
+  const countHeading = isProduction ? "Units" : isTechpack ? "Packs" : "Samples";
+  const eachHeading = isProduction ? "Unit" : "Each";
   const showDate = !isProduction && !isTechpack && invoice.line_items.some((li) => !!li.expected_date);
   const hasPhotos = invoice.line_items.some((li) => !!li.image_url);
 
@@ -250,8 +262,21 @@ function invoiceDocument(
     category: li.category ?? null,
     project_name: oneCollection ? null : (li.project_name ?? null),
     image_url: li.image_url ?? null,
-    qtyStr: li.qty != null ? li.qty.toLocaleString("en-US") : "-",
-    unitStr: li.unit_price_usd != null ? m(li.unit_price_usd) : "-",
+    // The quote builder leaves the count off a single sample or pack on
+    // purpose, so one reads as a fee rather than as "1 x $220". But once
+    // another line on the same invoice has brought the column into
+    // existence, a dash in it reads as a figure nobody set. One pack is
+    // one pack, charged once.
+    qtyStr: li.qty != null
+      ? li.qty.toLocaleString("en-US")
+      : !isProduction && showUnits
+        ? "1"
+        : "-",
+    unitStr: li.unit_price_usd != null
+      ? m(li.unit_price_usd)
+      : !isProduction && showUnits
+        ? m(li.amount_usd)
+        : "-",
     dateStr: li.expected_date
       ? new Date(li.expected_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
       : "-",
@@ -271,6 +296,7 @@ function invoiceDocument(
     isProduction,
     isTechpack,
     kindLabel,
+    showKindLabel,
     reference,
     collection,
     from,
@@ -280,6 +306,8 @@ function invoiceDocument(
     dueStr: t(grandTotal),
     depositNote: isProduction && deposit < 100 ? `${deposit}% deposit of ${t(projectTotal)}` : "",
     itemHeading: isProduction ? "Style" : "Item",
+    countHeading,
+    eachHeading,
     showUnits,
     showDate,
     hasPhotos,
@@ -474,9 +502,9 @@ export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, age
   let y = MARGIN + 6;
 
   // ── Header: what kind, which one, and what is due
-  put(d.kindLabel.toUpperCase(), L, y, { size: 7.5, bold: true, colour: FAINT });
-  put(d.reference, L, y + 7, { size: 17, bold: true });
-  if (d.collection) put(d.collection, L, y + 12.5, { size: 9.5, colour: MUTED });
+  if (d.showKindLabel) put(d.kindLabel.toUpperCase(), L, y, { size: 7.5, bold: true, colour: FAINT });
+  put(d.reference, L, y + (d.showKindLabel ? 7 : 4), { size: 17, bold: true });
+  if (d.collection) put(d.collection, L, y + (d.showKindLabel ? 12.5 : 9.5), { size: 9.5, colour: MUTED });
 
   put(d.dueLabel, R, y, { size: 7.5, align: "right", colour: FAINT });
   put(d.dueStr, R, y + 8.5, { size: 21, bold: true, align: "right" });
@@ -528,8 +556,8 @@ export async function buildInvoicePDF(invoice: SavedInvoice, client: Client, age
 
   put(d.itemHeading.toUpperCase(), nameX, y, { size: 7.5, bold: true, colour: FAINT });
   if (d.showUnits) {
-    put("UNITS", unitsX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
-    put("UNIT", unitX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
+    put(d.countHeading.toUpperCase(), unitsX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
+    put(d.eachHeading.toUpperCase(), unitX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
   }
   if (d.showDate) put("EXPECTED", dateX, y, { size: 7.5, bold: true, colour: FAINT });
   put("TOTAL", amountX, y, { size: 7.5, bold: true, align: "right", colour: FAINT });
