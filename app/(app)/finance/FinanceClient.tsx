@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { ArrowRight, Lock, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { Lock, TriangleAlert } from "lucide-react";
+import { Toolbar } from "@/components/surface";
+import { Dash, MoneyCard, MoneyEmpty, Tile, money, usd } from "@/components/money/Money";
+import { cn } from "@/lib/utils";
 import type { FinanceReport } from "./actions";
 import type { ProjectMoneyReport } from "./project-money";
 import { ProjectMoney } from "./ProjectMoney";
@@ -11,81 +14,27 @@ import { ReconcilePanel } from "./ReconcilePanel";
 // ─────────────────────────────────────────────────────────────
 // Finance.
 //
-// The order is the order the questions get asked: what are we owed, are we
-// making money, and which work made it. That is how Xero and QuickBooks lay
-// out a Home and Reports section, and it is the opposite of a ledger — a
-// ledger lists transactions, this answers questions and then hands off to
-// the ledger for the detail.
+// Four sections, reordered: is this up to date, which projects are
+// making money, what are we owed, are we making money overall. The
+// projects section used to sit last, under the ageing buckets and a
+// twelve-month table — the one looked at daily buried under the two
+// looked at monthly.
 //
-// Nothing here writes. Every figure links through to the page that owns it,
-// so Cost Tracker and Invoices stay the place where things change.
+// Nothing here writes except the reconcile panel. Every figure links
+// through to the page that owns it, so Cost Tracker and Invoices stay
+// the place where things change.
+//
+// Two honesties the data forces, both on screen rather than papered
+// over: this is cash basis, and ageing runs from the day an invoice
+// was raised because invoices here carry no due date.
 // ─────────────────────────────────────────────────────────────
 
-// Everything on this page is dollars. The ledger column is still named
-// amount_gbp for historical reasons, but it has stored US dollars since
-// the base currency changed — the cost tracker converts every entry into
-// dollars on the way in. Printing it with a pound sign was simply wrong.
-function usd(value: number, decimals = 0): string {
-  return `$${value.toLocaleString("en-GB", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  })}`;
-}
+const TH =
+  "px-2 pb-2 text-right text-[10.5px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase whitespace-nowrap";
+const TD = "sa-nums border-t border-[var(--sa-border)] px-2 py-2.5 text-right whitespace-nowrap";
 
-function Tile({
-  label, value, sub, tone,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  tone?: "warning" | "danger" | "success";
-}) {
-  const colour =
-    tone === "danger" ? "var(--sa-danger)"
-    : tone === "warning" ? "var(--sa-warning)"
-    : tone === "success" ? "var(--sa-success)"
-    : "var(--sa-text-primary)";
-  return (
-    <div className="min-w-0 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-3">
-      <div className="truncate text-[10px] font-semibold uppercase tracking-widest text-[var(--sa-text-tertiary)]">
-        {label}
-      </div>
-      <div className="mt-1.5 truncate text-xl font-semibold tabular-nums" style={{ color: colour }}>
-        {value}
-      </div>
-      {sub && <div className="mt-0.5 truncate text-[11px] text-[var(--sa-text-secondary)]">{sub}</div>}
-    </div>
-  );
-}
-
-function SectionHead({
-  title, note, href, hrefLabel,
-}: {
-  title: string;
-  note: string;
-  href?: string;
-  hrefLabel?: string;
-}) {
-  return (
-    <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <div className="min-w-0">
-        <h2 className="text-sm font-semibold text-[var(--sa-text-primary)]">{title}</h2>
-        <p className="mt-0.5 text-[11px] leading-snug text-[var(--sa-text-tertiary)]">{note}</p>
-      </div>
-      {href && (
-        <Link
-          href={href}
-          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--sa-accent)] hover:underline"
-        >
-          {hrefLabel} <ArrowRight size={11} />
-        </Link>
-      )}
-    </div>
-  );
-}
-
-const CELL = "px-2.5 py-2 text-right tabular-nums whitespace-nowrap";
-const HEAD = "px-2.5 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)] whitespace-nowrap";
+/** The ageing ramp, shortest debt in the palest blue. */
+const BUCKET_COLOURS = ["var(--sa-s3)", "var(--sa-s2)", "var(--sa-s1)", "var(--sa-chip)"];
 
 export function FinanceClient({
   report,
@@ -94,17 +43,19 @@ export function FinanceClient({
   report: FinanceReport;
   projects: ProjectMoneyReport;
 }) {
-  const [showAllMonths, setShowPaidMonths] = useState(false);
+  const [showAllMonths, setShowAllMonths] = useState(false);
 
   if (!report.allowed) {
     return (
       <div className="p-4 sm:p-6">
-        <div className="mx-auto max-w-md rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-6 text-center">
+        <div className="mx-auto max-w-md rounded-[var(--sa-r-card)] border border-[var(--sa-border)] bg-[var(--sa-window)] p-6 text-center">
           <Lock size={18} className="mx-auto text-[var(--sa-text-tertiary)]" />
-          <h1 className="mt-2 text-sm font-semibold text-[var(--sa-text-primary)]">Finance is restricted</h1>
-          <p className="mt-1 text-xs text-[var(--sa-text-secondary)]">
-            You need costing access to see revenue, margins and what clients owe.
-            An admin can grant it under Team.
+          <h1 className="mt-2 text-[14px] font-semibold text-[var(--sa-text-primary)]">
+            Finance is restricted
+          </h1>
+          <p className="mt-1 text-[12.5px] text-[var(--sa-text-secondary)]">
+            You need costing access to see revenue, margins and what clients owe. An admin can
+            grant it under Team.
           </p>
         </div>
       </div>
@@ -112,257 +63,308 @@ export function FinanceClient({
   }
 
   const months = showAllMonths ? report.months : report.months.slice(0, 6);
-  const grossMarginPct =
+  const grossMargin =
     report.totalRevenue > 0
       ? ((report.totalRevenue - report.totalCogs) / report.totalRevenue) * 100
       : null;
   const net = report.totalRevenue - report.totalCogs - report.totalOperating;
 
-  // The ageing bar is drawn from shares of the total, so an empty bucket
-  // takes no width rather than showing a stub of colour.
-  const bucketColours = ["var(--sa-success)", "var(--sa-warning)", "#FF7A1A", "var(--sa-danger)"];
-  const widest = useMemo(() => Math.max(1, ...report.buckets.map((b) => b.amount)), [report.buckets]);
+  // Nothing received, nothing spent, nothing owed and nothing priced.
+  // A correct and completely blank page reads as broken rather than
+  // as new, so it says which it is.
+  const nothingYet =
+    report.totalRevenue === 0 &&
+    report.totalCogs === 0 &&
+    report.totalOperating === 0 &&
+    report.owed === 0 &&
+    projects.rows.length === 0;
+
+  const widest = Math.max(1, ...report.buckets.map((b) => b.amount));
 
   return (
-    // flex-1 + min-h-0 rather than h-full: a flex child at height:100%
-    // measures the whole container, not the room left inside it, and
-    // its default min-height:auto lets the content push it past the
-    // overflow box — which some browsers resolve by not scrolling at
-    // all. This is the shape that always fits.
-    <div className="mx-auto w-full max-w-6xl flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
-      <header className="mb-5">
-        <h1 className="text-lg font-semibold text-[var(--sa-text-primary)]">Finance</h1>
-        <p className="mt-0.5 text-xs text-[var(--sa-text-secondary)]">
-          What we are owed, what we earned, and which projects paid for themselves.
-        </p>
-      </header>
-
-      {/* ── Receivables ── */}
-      <section className="mb-7">
-        <SectionHead
-          title="Receivables"
-          note="Invoices raised and not yet paid, aged from the day they were raised. Invoices carry no payment terms, so this is age, not lateness."
-          href="/invoices"
-          hrefLabel="Open Invoices"
-        />
-
-        <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
-          <Tile label="Outstanding" value={usd(report.owed, 2)} sub="Across all clients" />
-          <Tile
-            label="Over 30 days"
-            value={usd(report.owedOver30, 2)}
-            tone={report.owedOver30 > 0 ? "warning" : undefined}
-            sub={report.owed > 0 ? `${Math.round((report.owedOver30 / report.owed) * 100)}% of the total` : "Nothing ageing"}
-          />
-          <Tile
-            label="Oldest"
-            value={report.oldestDays > 0 ? `${report.oldestDays} days` : "—"}
-            tone={report.oldestDays > 90 ? "danger" : report.oldestDays > 30 ? "warning" : undefined}
-            sub="Since it was raised"
-          />
-          <Tile
-            label="Dormant clients"
-            value={usd(report.owedDormant, 2)}
-            tone={report.owedDormant > 0 ? "danger" : undefined}
-            sub="Owed by archived clients"
-          />
-        </div>
-
-        {report.owedDormant > 0 && (
-          <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-hover)] p-2.5">
-            <TriangleAlert size={13} className="mt-0.5 shrink-0 text-[var(--sa-warning)]" />
-            <p className="min-w-0 text-[11px] leading-relaxed text-[var(--sa-text-secondary)]">
-              <strong className="font-semibold text-[var(--sa-text-primary)]">
-                {usd(report.owedDormant, 2)} is owed by clients marked inactive.
-              </strong>{" "}
-              The Invoices page and the morning digest both leave these out, because they
-              are not work in progress. They are still money owed — worth either chasing
-              or writing off deliberately, rather than leaving them to sit.
-            </p>
-          </div>
-        )}
-
-        {report.buckets.some((b) => b.amount > 0) && (
-          <div className="mt-3 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-3">
-            <div className="space-y-1.5">
-              {report.buckets.map((b, i) => (
-                <div key={b.label} className="flex items-center gap-2">
-                  <div className="w-24 shrink-0 truncate text-[11px] text-[var(--sa-text-secondary)]">{b.label}</div>
-                  <div className="h-4 min-w-0 flex-1 overflow-hidden rounded bg-[var(--sa-hover)]">
-                    <div
-                      className="h-full rounded transition-all"
-                      style={{
-                        width: b.amount > 0 ? `${Math.max(2, (b.amount / widest) * 100)}%` : 0,
-                        background: bucketColours[i],
-                      }}
-                    />
-                  </div>
-                  <div className="w-24 shrink-0 text-right text-[11px] font-medium tabular-nums text-[var(--sa-text-primary)]">
-                    {b.amount > 0 ? usd(b.amount, 2) : "—"}
-                  </div>
-                </div>
-              ))}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0">
+        <Toolbar
+          back="/dashboard"
+          crumbs={[{ label: "Finance" }]}
+          actions={
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href="/costs" className="mac-button">
+                File a cost
+              </Link>
+              <Link href="/invoices" className="mac-button mac-button-primary">
+                Raise an invoice
+              </Link>
             </div>
-          </div>
-        )}
-
-        {report.receivables.length > 0 ? (
-          <div className="mt-2.5 overflow-x-auto rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)]">
-            <table className="w-full min-w-[520px] text-xs">
-              <thead className="border-b border-[var(--sa-border)]">
-                <tr>
-                  <th className="px-2.5 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)]">
-                    Client
-                  </th>
-                  {report.buckets.map((b) => (
-                    <th key={b.label} className={HEAD}>{b.label.replace(" days", "")}</th>
-                  ))}
-                  <th className={HEAD}>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.receivables.map((r) => (
-                  <tr key={r.clientId} className="border-b border-[var(--sa-border)] last:border-0 hover:bg-[var(--sa-hover)]">
-                    <td className="max-w-[180px] px-2.5 py-2">
-                      <Link href={`/clients/${r.clientId}`} className="block truncate font-medium text-[var(--sa-text-primary)] hover:underline">
-                        {r.clientName}
-                      </Link>
-                      <span className="text-[10px] text-[var(--sa-text-tertiary)]">
-                        {r.oldestDays}d old{r.dormant && " · inactive"}
-                      </span>
-                    </td>
-                    {r.byBucket.map((amount, i) => (
-                      <td key={i} className={CELL} style={{ color: amount > 0 ? bucketColours[i] : "var(--sa-text-tertiary)" }}>
-                        {amount > 0 ? usd(amount) : "—"}
-                      </td>
-                    ))}
-                    <td className={`${CELL} font-semibold text-[var(--sa-text-primary)]`}>{usd(r.total, 2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t border-[var(--sa-border-strong)] bg-[var(--sa-hover)]">
-                <tr>
-                  <td className="px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)]">
-                    Total
-                  </td>
-                  {report.buckets.map((b) => (
-                    <td key={b.label} className={`${CELL} font-semibold`}>{b.amount > 0 ? usd(b.amount) : "—"}</td>
-                  ))}
-                  <td className={`${CELL} font-semibold`}>{usd(report.owed, 2)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-2.5 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)] p-4 text-center text-xs text-[var(--sa-text-secondary)]">
-            Nothing outstanding. Every invoice raised has been paid.
-          </p>
-        )}
-      </section>
-
-      {/* ── Profit and loss ── */}
-      <section className="mb-7">
-        <SectionHead
-          title="Profit &amp; loss"
-          note="Cash basis — money that actually moved, by the date it was paid. Revenue is recorded in the cost ledger as it arrives, not when an invoice is raised."
-          href="/costs"
-          hrefLabel="Open Cost Tracker"
+          }
         />
+      </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
-          <Tile label="Revenue" value={usd(report.totalRevenue)} sub="All time, received" />
-          <Tile
-            label="Gross profit"
-            value={usd(report.totalRevenue - report.totalCogs)}
-            sub={grossMarginPct == null ? "No revenue yet" : `${grossMarginPct.toFixed(1)}% margin`}
-            tone="success"
-          />
-          <Tile label="Overheads" value={usd(report.totalOperating)} sub="Operating costs" />
-          <Tile
-            label="Net"
-            value={usd(net)}
-            tone={net >= 0 ? "success" : "danger"}
-            sub={net >= 0 ? "In profit" : "At a loss"}
-          />
-        </div>
+      {/* flex-1 + min-h-0 rather than h-full: a flex child at
+          height:100% measures the whole container, not the room left
+          inside it, and its default min-height:auto lets the content
+          push it past the overflow box. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pt-4 pb-12 sm:px-6">
+          <header>
+            <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-[var(--sa-text-primary)]">
+              Finance
+            </h1>
+            <p className="mt-0.5 text-[13px] text-[var(--sa-text-tertiary)]">
+              US dollars · cash basis · figures as of today
+            </p>
+          </header>
 
-        {months.length > 0 && (
-          <div className="mt-2.5 overflow-x-auto rounded-lg border border-[var(--sa-border)] bg-[var(--sa-window)]">
-            <table className="w-full min-w-[520px] text-xs">
-              <thead className="border-b border-[var(--sa-border)]">
-                <tr>
-                  <th className="px-2.5 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-[var(--sa-text-tertiary)]">
-                    Month
-                  </th>
-                  <th className={HEAD}>Revenue</th>
-                  <th className={HEAD}>Cost of sales</th>
-                  <th className={HEAD}>Gross</th>
-                  <th className={HEAD}>Margin</th>
-                  <th className={HEAD}>Overheads</th>
-                  <th className={HEAD}>Net</th>
-                </tr>
-              </thead>
-              <tbody>
-                {months.map((m) => {
-                  const margin = m.revenue > 0 ? (m.grossProfit / m.revenue) * 100 : null;
-                  return (
-                    <tr key={m.month} className="border-b border-[var(--sa-border)] last:border-0 hover:bg-[var(--sa-hover)]">
-                      <td className="whitespace-nowrap px-2.5 py-2 font-medium text-[var(--sa-text-primary)]">{m.label}</td>
-                      <td className={CELL}>{m.revenue ? usd(m.revenue) : "—"}</td>
-                      <td className={CELL}>{m.cogs ? usd(m.cogs) : "—"}</td>
-                      <td className={CELL}>{m.grossProfit ? usd(m.grossProfit) : "—"}</td>
-                      <td className={`${CELL} text-[var(--sa-text-secondary)]`}>
-                        {margin == null ? "—" : `${margin.toFixed(0)}%`}
-                      </td>
-                      <td className={CELL}>{m.operating ? usd(m.operating) : "—"}</td>
-                      <td
-                        className={`${CELL} font-semibold`}
-                        style={{ color: m.net >= 0 ? "var(--sa-success)" : "var(--sa-danger)" }}
-                      >
-                        {usd(m.net)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+          {nothingYet ? (
+            <MoneyEmpty
+              title="No money has moved yet"
+              line="This page fills in as invoices are paid and costs are filed. Start with whichever you have first."
+              actions={
+                <>
+                  <Link href="/invoices" className="mac-button mac-button-primary">
+                    Raise an invoice
+                  </Link>
+                  <Link href="/costs" className="mac-button">
+                    File a cost
+                  </Link>
+                </>
+              }
+            />
+          ) : (
+            <ReconcilePanel />
+          )}
 
-        {report.months.length > 6 && (
-          <button
-            onClick={() => setShowPaidMonths((v) => !v)}
-            className="mt-2 text-[11px] font-medium text-[var(--sa-accent)] hover:underline"
+          <ProjectMoney report={projects} />
+
+          {/* ── Receivables ── */}
+          <MoneyCard
+            title="Receivables"
+            action={
+              <Link
+                href="/invoices"
+                className="text-[12.5px] font-semibold text-[var(--sa-accent)] hover:underline"
+              >
+                Open Invoices
+              </Link>
+            }
           >
-            {showAllMonths ? "Show last 6 months" : `Show all ${report.months.length} months`}
-          </button>
-        )}
-      </section>
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-wrap gap-2.5">
+                <Tile
+                  label="Outstanding"
+                  value={money(report.owed, { zeroIsDash: true })}
+                  note={`${report.receivables.length} client${report.receivables.length === 1 ? "" : "s"}`}
+                />
+                <Tile
+                  label="Over 30 days"
+                  value={money(report.owedOver30, { zeroIsDash: true })}
+                  note="since raised"
+                />
+                <Tile
+                  label="Oldest"
+                  value={report.oldestDays > 0 ? `${report.oldestDays} days` : <Dash />}
+                  note="since raised"
+                />
+                <Tile
+                  label="Dormant clients"
+                  value={money(report.owedDormant, { zeroIsDash: true })}
+                  note="owe money, no recent activity"
+                />
+              </div>
 
-      {/* ── Project profitability ── */}
-      <section>
-        <SectionHead
-          title="Which projects are making money"
-          note="What the styles say each project will make, against what has actually moved. The two are different claims and are kept apart."
-          href="/projects"
-          hrefLabel="All projects"
-        />
+              {report.owedDormant > 0 && (
+                <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-[var(--sa-text-secondary)]">
+                  <TriangleAlert size={12} className="mt-0.5 shrink-0 text-[var(--sa-warning)]" />
+                  <span>
+                    <strong className="font-semibold text-[var(--sa-text-primary)]">
+                      {usd(report.owedDormant)} is owed by clients marked inactive.
+                    </strong>{" "}
+                    The Invoices page and the morning digest both leave these out, because they are
+                    not work in progress. They are still money owed — worth either chasing or
+                    writing off deliberately, rather than leaving them to sit.
+                  </span>
+                </p>
+              )}
 
-        <ProjectMoney report={projects} />
+              {report.buckets.some((b) => b.amount > 0) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {report.buckets.map((b, i) => (
+                    <div
+                      key={b.label}
+                      className="flex min-w-[90px] flex-col gap-1.5"
+                      style={{ flex: `${Math.max(b.amount, widest * 0.06)} 1 0` }}
+                    >
+                      <span
+                        aria-hidden
+                        className="h-2 rounded-full"
+                        style={{ background: BUCKET_COLOURS[i] }}
+                      />
+                      <span className="text-[12px] text-[var(--sa-text-tertiary)]">{b.label}</span>
+                      <span className="sa-nums text-[14px] font-semibold text-[var(--sa-text-primary)]">
+                        {money(b.amount, { zeroIsDash: true })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
-        {/* The banner above has explained this gap for a while without
-            being able to do anything about it. Most of it is one thing:
-            payments that were never booked, and payments booked without
-            a project. This closes both. */}
-        <ReconcilePanel />
+              {report.receivables.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="sa-nums w-full min-w-[620px] border-collapse text-[13px]">
+                    <thead>
+                      <tr>
+                        <th scope="col" className={cn(TH, "pr-2 pl-0 text-left")}>Client</th>
+                        {report.buckets.map((b) => (
+                          <th key={b.label} scope="col" className={TH}>{b.label}</th>
+                        ))}
+                        <th scope="col" className={TH}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.receivables.map((r) => (
+                        <tr key={r.clientId}>
+                          <th
+                            scope="row"
+                            className="border-t border-[var(--sa-border)] py-2.5 pr-2 text-left font-medium whitespace-nowrap text-[var(--sa-text-primary)]"
+                          >
+                            {r.clientName}
+                            {r.dormant && (
+                              <span className="ml-1.5 text-[11px] font-normal text-[var(--sa-text-tertiary)]">
+                                dormant
+                              </span>
+                            )}
+                          </th>
+                          {r.byBucket.map((amount, i) => (
+                            <td key={i} className={TD}>{money(amount, { zeroIsDash: true })}</td>
+                          ))}
+                          <td className={cn(TD, "font-semibold")}>{money(r.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-        <p className="mt-4 text-[11px] leading-relaxed text-[var(--sa-text-tertiary)]">
-          Expected figures come from the styles — client price against factory cost, at the planned
-          quantity. Actual figures come from the cost ledger, on the date the money moved. A style
-          with no client price is counted as unpriced rather than as earning nothing, so it drags
-          nothing down; its cost still counts.
-        </p>
-      </section>
+              <p className="text-[12px] leading-relaxed text-[var(--sa-text-tertiary)]">
+                Age is counted from the day an invoice was raised. Invoices have no due date, so 60
+                days old is not the same as 30 days overdue.
+              </p>
+            </div>
+          </MoneyCard>
+
+          {/* ── Profit and loss ── */}
+          <MoneyCard
+            title="Profit and loss"
+            action={
+              <Link
+                href="/costs"
+                className="text-[12.5px] font-semibold text-[var(--sa-accent)] hover:underline"
+              >
+                Open Cost Tracker
+              </Link>
+            }
+          >
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-wrap gap-2.5">
+                <Tile
+                  label="Revenue"
+                  value={money(report.totalRevenue, { zeroIsDash: true })}
+                  note="money that arrived"
+                />
+                <Tile
+                  label="Gross profit"
+                  value={money(report.totalRevenue - report.totalCogs, { zeroIsDash: true })}
+                  note={grossMargin != null ? `${Math.round(grossMargin)}% margin` : "nothing received"}
+                  tone={
+                    report.totalRevenue === 0
+                      ? undefined
+                      : grossMargin != null && grossMargin < 0
+                        ? "bad"
+                        : "good"
+                  }
+                />
+                <Tile label="Overheads" value={money(report.totalOperating, { zeroIsDash: true })} />
+                <Tile
+                  label="Net"
+                  value={money(net, { zeroIsDash: true })}
+                  note={`last ${months.length} month${months.length === 1 ? "" : "s"}`}
+                  tone={report.totalRevenue === 0 ? undefined : net >= 0 ? "good" : "bad"}
+                />
+              </div>
+
+              {months.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="sa-nums w-full min-w-[620px] border-collapse text-[13px]">
+                    <thead>
+                      <tr>
+                        <th scope="col" className={cn(TH, "pr-2 pl-0 text-left")}>Month</th>
+                        <th scope="col" className={TH}>Revenue</th>
+                        <th scope="col" className={TH}>Cost of sales</th>
+                        <th scope="col" className={TH}>Gross</th>
+                        <th scope="col" className={TH}>Margin</th>
+                        <th scope="col" className={TH}>Overheads</th>
+                        <th scope="col" className={TH}>Net</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {months.map((m) => (
+                        <tr key={m.month}>
+                          <th
+                            scope="row"
+                            className="border-t border-[var(--sa-border)] py-2.5 pr-2 text-left font-medium whitespace-nowrap text-[var(--sa-text-primary)]"
+                          >
+                            {m.label}
+                          </th>
+                          <td className={TD}>{money(m.revenue, { zeroIsDash: true })}</td>
+                          <td className={TD}>{money(m.cogs, { zeroIsDash: true })}</td>
+                          <td className={TD}>{money(m.grossProfit, { zeroIsDash: true })}</td>
+                          <td className={TD}>
+                            {m.revenue > 0 ? `${Math.round((m.grossProfit / m.revenue) * 100)}%` : <Dash />}
+                          </td>
+                          <td className={TD}>{money(m.operating, { zeroIsDash: true })}</td>
+                          <td
+                            className={cn(
+                              TD,
+                              "font-semibold",
+                              m.net >= 0 ? "text-[var(--sa-success)]" : "text-[var(--sa-danger)]",
+                            )}
+                          >
+                            {money(m.net, { zeroIsDash: true })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-[12.5px] text-[var(--sa-text-tertiary)]">
+                  No month has any money in it yet.
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12px] text-[var(--sa-text-tertiary)]">
+                  Cash basis: revenue is money that arrived in the month, not invoices raised.
+                </p>
+                {report.months.length > 6 && (
+                  <button
+                    onClick={() => setShowAllMonths((v) => !v)}
+                    className="text-[12.5px] font-semibold text-[var(--sa-accent)] hover:underline"
+                  >
+                    {showAllMonths ? "Show the last 6 months" : `Show all ${report.months.length} months`}
+                  </button>
+                )}
+              </div>
+            </div>
+          </MoneyCard>
+
+          <p className="text-[12px] leading-relaxed text-[var(--sa-text-tertiary)]">
+            Expected figures come from the styles — client price against factory cost, at the
+            planned quantity. Actual figures come from the cost ledger, on the date the money
+            moved. A figure that is not set shows a dash, never $0.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

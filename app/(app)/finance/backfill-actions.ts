@@ -39,6 +39,15 @@ export interface BackfillLine {
   client: string;
   what: string;
   amountUsd: number;
+  /**
+   * The month the payment lands in, as a word.
+   *
+   * The reconcile panel says "will be added to December revenue",
+   * which is a claim about where the money goes — and a claim needs
+   * the real date on the invoice, not the month the button was
+   * pressed in.
+   */
+  month: string | null;
   outcome: "booked" | "linked" | "already" | "no-project" | "skipped" | "failed";
   projectName: string | null;
   detail?: string;
@@ -126,8 +135,13 @@ export async function backfillPaidInvoices(dryRun = true): Promise<BackfillRepor
   for (const invoice of invoices) {
     const reference = invoiceRef(invoice.id);
     const amountUsd = invoiceDueUsd(invoice);
+    const paidAt = invoice.paid_at ? new Date(invoice.paid_at) : null;
     const base = {
       invoiceId: invoice.id,
+      month:
+        paidAt && !Number.isNaN(paidAt.getTime())
+          ? paidAt.toLocaleDateString("en-GB", { month: "long" })
+          : null,
       reference,
       client: clientName.get(invoice.client_id ?? "") ?? "Unknown client",
       what: invoice.title ?? (invoice.invoice_kind === "production" ? "Production" : `Round ${invoice.round ?? 1} sampling`),
