@@ -1,73 +1,92 @@
--- ═══════════════════════════════════════════════════════════════
--- Source Archive · the two still to run, in one paste
---
--- Supabase → SQL Editor → New query → paste all of this → Run.
---
--- Safe to run more than once. Every statement is IF NOT EXISTS, or an
--- UPDATE whose own WHERE clause excludes the rows it already changed,
--- so a second run changes nothing.
---
--- Covers migrations 058 and 059. RUN-ME-combined.sql (051–056) is a
--- separate, earlier paste; this does not include it.
--- ═══════════════════════════════════════════════════════════════
+-- ═══════════════════════════════════════════════════════════
+-- Source Archive — everything outstanding, in order.
+-- Paste the whole thing into the Supabase SQL editor and Run.
+-- Safe to run more than once.
+-- ═══════════════════════════════════════════════════════════
 
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS counts_in_pnl BOOLEAN NOT NULL DEFAULT TRUE;
+COMMENT ON COLUMN public.projects.counts_in_pnl IS
+  'False leaves this project out of profit-and-loss totals and the project ranking — for in-house or personal work that is not the company''s money. The project, its styles and its ledger rows are untouched; see app/(app)/finance/project-money.ts.';
 
--- ── 1 of 2 · Which cost lines a consulting client may see (058) ─
---
--- One flag per cost line. A field that is ABSENT is hidden, which is
--- the whole safety of it: forgetting a flag shows the client less than
--- intended, never more.
+UPDATE public.costs c
+SET category = 'techpack'
+FROM public.sampling_invoices i
+WHERE i.invoice_kind = 'techpack'
+  AND c.direction = 'in'
+  AND c.category IS DISTINCT FROM 'techpack'
+  AND (
+    c.source_ref = 'invoice:' || i.id
+    OR c.description LIKE '%INV-' || substring(replace(i.id::text, '-', '') FROM 1 FOR 8) || '%'
+  );
 
-ALTER TABLE public.brand_products
-  ADD COLUMN IF NOT EXISTS cost_visibility JSONB NOT NULL DEFAULT '{}'::jsonb;
-
-COMMENT ON COLUMN public.brand_products.cost_visibility IS
-  'Managed workspaces only: which cost lines the brand may see. { "fabric": true, ... }. A field that is ABSENT is hidden — see lib/cost-visibility.ts. Enforced in the application, which strips hidden keys server-side before sending.';
-
-
--- ── 2 of 2 · More than one account to be paid into (059) ───────
---
--- Until this runs, Settings can hold exactly one bank account and
--- trying to save a second one reports that the database is still on
--- the one-account layout. The account already in Settings keeps
--- working either way, and is copied into the new list below so
--- nothing has to be retyped.
-
-ALTER TABLE public.agency_settings
-  ADD COLUMN IF NOT EXISTS bank_accounts JSONB NOT NULL DEFAULT '[]'::jsonb;
-
-COMMENT ON COLUMN public.agency_settings.bank_accounts IS
-  'The accounts a client can be asked to pay into, in print order: [{ id, label, currency, account_name, bank_name, account_number, sort_code, routing_number, iban, swift_code, account_location, bank_address, account_created_on, note }]. The first one is mirrored into this row''s flat account_* columns for older readers. Empty means fall back to those columns — see lib/bank-accounts.ts.';
-
-UPDATE public.agency_settings
-SET bank_accounts = jsonb_build_array(
-  jsonb_build_object(
-    'id', 'acct-legacy',
-    'label', COALESCE(NULLIF(account_location, ''), 'Bank details'),
-    'currency', '',
-    'account_name', COALESCE(account_name, ''),
-    'bank_name', COALESCE(bank_name, ''),
-    'account_number', COALESCE(account_number, ''),
-    'sort_code', COALESCE(sort_code, ''),
-    'routing_number', '',
-    'iban', COALESCE(iban, ''),
-    'swift_code', COALESCE(swift_code, ''),
-    'account_location', COALESCE(account_location, ''),
-    'bank_address', COALESCE(bank_address, ''),
-    'account_created_on', COALESCE(account_created_on, ''),
-    'note', ''
-  )
-)
-WHERE bank_accounts = '[]'::jsonb
-  AND COALESCE(
-        NULLIF(account_name, ''),
-        NULLIF(account_number, ''),
-        NULLIF(iban, ''),
-        NULLIF(bank_name, '')
-      ) IS NOT NULL;
-
-
--- ═══════════════════════════════════════════════════════════════
--- Done. Open Settings → Invoice settings and the existing account is
--- there as a card, with "Add an account" above it.
--- ═══════════════════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS public.commission_partners (
+  id           TEXT PRIMARY KEY DEFAULT ('cp-' || replace(gen_random_uuid()::text, '-', '')),
+  agency_id    TEXT NOT NULL REFERENCES public.agencies(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  email        TEXT,
+  note         TEXT,
+  default_rate NUMERIC(5,2),
+  archived_at  TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE public.commission_partners IS
+  'People owed a share of what a collection makes. default_rate is a percentage of profit, used to prefill when they are added to a project.';
+CREATE INDEX IF NOT EXISTS idx_commission_partners_agency
+  ON public.commission_partners (agency_id);
+DROP TRIGGER IF EXISTS trg_commission_partners_updated ON public.commission_partners;
+CREATE TRIGGER trg_commission_partners_updated
+  BEFORE UPDATE ON public.commission_partners
+  FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+CREATE TABLE IF NOT EXISTS public.project_commissions (
+  id          TEXT PRIMARY KEY DEFAULT ('pcm-' || replace(gen_random_uuid()::text, '-', '')),
+  agency_id   TEXT NOT NULL REFERENCES public.agencies(id) ON DELETE CASCADE,
+  project_id  TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
+  partner_id  TEXT NOT NULL REFERENCES public.commission_partners(id) ON DELETE CASCADE,
+  rate        NUMERIC(5,2) NOT NULL DEFAULT 0 CHECK (rate >= 0 AND rate <= 100),
+  note        TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (project_id, partner_id)
+);
+COMMENT ON TABLE public.project_commissions IS
+  'One person''s cut of one collection. rate is a percentage of profit received less spent, excluding commission already paid. Payments are cost rows with source_ref = ''commission:'' || id.';
+CREATE INDEX IF NOT EXISTS idx_project_commissions_agency
+  ON public.project_commissions (agency_id);
+CREATE INDEX IF NOT EXISTS idx_project_commissions_project
+  ON public.project_commissions (project_id);
+CREATE INDEX IF NOT EXISTS idx_project_commissions_partner
+  ON public.project_commissions (partner_id);
+DROP TRIGGER IF EXISTS trg_project_commissions_updated ON public.project_commissions;
+CREATE TRIGGER trg_project_commissions_updated
+  BEFORE UPDATE ON public.project_commissions
+  FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+ALTER TABLE public.commission_partners ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_commissions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS cpartners_agency_select ON public.commission_partners;
+DROP POLICY IF EXISTS cpartners_agency_insert ON public.commission_partners;
+DROP POLICY IF EXISTS cpartners_agency_update ON public.commission_partners;
+DROP POLICY IF EXISTS cpartners_agency_delete ON public.commission_partners;
+CREATE POLICY cpartners_agency_select ON public.commission_partners
+  FOR SELECT USING (public.is_agency_member(agency_id));
+CREATE POLICY cpartners_agency_insert ON public.commission_partners
+  FOR INSERT WITH CHECK (public.is_agency_member(agency_id));
+CREATE POLICY cpartners_agency_update ON public.commission_partners
+  FOR UPDATE USING (public.is_agency_member(agency_id))
+  WITH CHECK (public.is_agency_member(agency_id));
+CREATE POLICY cpartners_agency_delete ON public.commission_partners
+  FOR DELETE USING (public.is_agency_member(agency_id));
+DROP POLICY IF EXISTS pcomm_agency_select ON public.project_commissions;
+DROP POLICY IF EXISTS pcomm_agency_insert ON public.project_commissions;
+DROP POLICY IF EXISTS pcomm_agency_update ON public.project_commissions;
+DROP POLICY IF EXISTS pcomm_agency_delete ON public.project_commissions;
+CREATE POLICY pcomm_agency_select ON public.project_commissions
+  FOR SELECT USING (public.is_agency_member(agency_id));
+CREATE POLICY pcomm_agency_insert ON public.project_commissions
+  FOR INSERT WITH CHECK (public.is_agency_member(agency_id));
+CREATE POLICY pcomm_agency_update ON public.project_commissions
+  FOR UPDATE USING (public.is_agency_member(agency_id))
+  WITH CHECK (public.is_agency_member(agency_id));
+CREATE POLICY pcomm_agency_delete ON public.project_commissions
+  FOR DELETE USING (public.is_agency_member(agency_id));
