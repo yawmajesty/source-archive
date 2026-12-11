@@ -49,6 +49,13 @@ export interface ProjectMoneyReport {
   rows: ProjectMoneyRow[];
   /** Projects switched out of the figures, listed but not counted. */
   notCounted: ProjectMoneyRow[];
+  /**
+   * Every project, in name order, including the ones with nothing on
+   * them yet. `rows` and `notCounted` both drop those as noise on a
+   * ranking, but a commission can be agreed on a collection before a
+   * penny has moved and it still has to be pickable.
+   */
+  all: ProjectMoneyRow[];
   /** False until migration 060 has been run. */
   canExclude: boolean;
   /** Income in the ledger with no project on it, so missing from every row. */
@@ -69,6 +76,7 @@ const EMPTY: ProjectMoneyReport = {
   allowed: false,
   rows: [],
   notCounted: [],
+  all: [],
   canExclude: false,
   unallocatedRevenue: 0,
   unallocatedCost: 0,
@@ -224,10 +232,13 @@ export async function getProjectMoney(): Promise<ProjectMoneyReport> {
     { expectedRevenue: 0, expectedMargin: 0, received: 0, spent: 0, net: 0, outstanding: 0, toInvoice: 0 },
   );
 
+  const all = [...rows].sort((a, b) => a.projectName.localeCompare(b.projectName));
+
   return {
     allowed: true,
     rows: live,
     notCounted,
+    all,
     canExclude,
     unallocatedRevenue,
     unallocatedCost,

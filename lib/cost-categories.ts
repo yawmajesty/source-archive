@@ -36,6 +36,7 @@ export type CostCategory =
   | "travel"
   | "translation"
   | "agency_fee"
+  | "commission"
   | "other";
 
 export type CostGroup = "Development" | "Materials" | "Making it" | "Moving it" | "The agency";
@@ -59,6 +60,12 @@ export interface CostCategoryMeta {
    * see any. Hidden from the picker when a payment is being recorded.
    */
   incomeOnly?: boolean;
+  /**
+   * And the other way: money that only ever goes out. Commission is
+   * paid, never received, and offering it when a payment is being
+   * recorded is how a payout ends up filed as income.
+   */
+  outgoingOnly?: boolean;
 }
 
 export const COST_CATEGORIES: CostCategoryMeta[] = [
@@ -78,6 +85,7 @@ export const COST_CATEGORIES: CostCategoryMeta[] = [
   { key: "travel",      label: "Travel",           group: "The agency",  cogs: false, hint: "Flights, hotels, factory visits, trade shows" },
   { key: "translation", label: "Translation",      group: "The agency",  cogs: false, hint: "Interpreters, document translation" },
   { key: "agency_fee",  label: "Agency fee",       group: "The agency",  cogs: false, hint: "What the agency charges for its own time" },
+  { key: "commission",  label: "Commission",       group: "The agency",  cogs: false, hint: "A share of a collection's profit paid to someone you work with", outgoingOnly: true },
   { key: "other",       label: "Other",            group: "The agency",  cogs: false, hint: "Anything that does not belong above" },
 ];
 
@@ -121,7 +129,9 @@ export function costCategoryOptions(opts: { income?: boolean } = {}) {
   return COST_GROUPS.map((group) => ({
     group,
     items: COST_CATEGORIES.filter(
-      (c) => c.group === group && (opts.income ? true : !c.incomeOnly),
+      (c) =>
+        c.group === group &&
+        (opts.income ? !c.outgoingOnly : !c.incomeOnly),
     ),
   })).filter((g) => g.items.length > 0);
 }
@@ -139,3 +149,13 @@ export function revenueCategoryForInvoice(kind: string | null | undefined): Cost
   if (kind === "techpack") return "techpack";
   return "sampling";
 }
+
+/**
+ * The category a commission payout is filed under.
+ *
+ * Named rather than written out at each use because three places have
+ * to agree on it: the payout that writes the row, the P&L that must
+ * take it back out of the profit the commission is calculated on, and
+ * the ledger that labels it.
+ */
+export const COMMISSION_CATEGORY: CostCategory = "commission";

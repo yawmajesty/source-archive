@@ -25,6 +25,7 @@
 
 import type { PriceTier, Product } from "./mock-data";
 import { sumInvoice } from "./invoice-total";
+import { COMMISSION_CATEGORY } from "./cost-categories";
 
 export interface LedgerRow {
   project_id: string | null;
@@ -113,6 +114,20 @@ export interface ProjectPnl {
   spent: number;
   net: number;
   netPct: number | null;
+  /**
+   * Commission already paid out, which is part of `spent` above.
+   *
+   * Held separately because commission is a percentage of profit, and
+   * if paying it counted against that profit the two would chase each
+   * other down: pay 10%, profit falls, the 10% owed falls with it.
+   */
+  commissionSpent: number;
+  /**
+   * The figure a commission is struck on: everything received less
+   * everything spent EXCEPT commission. Never the same as `net` once a
+   * payout has been made.
+   */
+  profitBeforeCommission: number;
   lastMovement: string | null;
   /**
    * The date money last came IN, which is not the same as the last
@@ -253,6 +268,7 @@ export function computeProjectPnl(input: {
   // ── Ledger ──
   let received = 0;
   let spent = 0;
+  let commissionSpent = 0;
   let lastMovement: string | null = null;
   let lastPayment: string | null = null;
   for (const row of input.ledger) {
@@ -263,6 +279,7 @@ export function computeProjectPnl(input: {
       if (d && (!lastPayment || d > lastPayment)) lastPayment = d;
     } else {
       spent += amount;
+      if (row.category === COMMISSION_CATEGORY) commissionSpent += amount;
     }
     if (d && (!lastMovement || d > lastMovement)) lastMovement = d;
   }
@@ -289,6 +306,8 @@ export function computeProjectPnl(input: {
     spent,
     net,
     netPct: received > 0 ? (net / received) * 100 : null,
+    commissionSpent,
+    profitBeforeCommission: received - (spent - commissionSpent),
     lastMovement,
     lastPayment,
 

@@ -10,6 +10,8 @@ import type { FinanceReport } from "./actions";
 import type { ProjectMoneyReport } from "./project-money";
 import { ProjectMoney } from "./ProjectMoney";
 import { ReconcilePanel } from "./ReconcilePanel";
+import { CommissionPanel } from "./CommissionPanel";
+import type { CommissionReport } from "@/lib/commission";
 
 // ─────────────────────────────────────────────────────────────
 // Finance.
@@ -39,9 +41,11 @@ const BUCKET_COLOURS = ["var(--sa-s3)", "var(--sa-s2)", "var(--sa-s1)", "var(--s
 export function FinanceClient({
   report,
   projects,
+  commissions,
 }: {
   report: FinanceReport;
   projects: ProjectMoneyReport;
+  commissions: CommissionReport;
 }) {
   const [showAllMonths, setShowAllMonths] = useState(false);
 
@@ -150,6 +154,14 @@ export function FinanceClient({
           <ReconcilePanel />
 
           <ProjectMoney report={projects} />
+
+          {/* ── Commission ──
+              Directly under the per-collection ranking, because it is
+              a slice of exactly those figures and reads as nonsense
+              anywhere else. */}
+          {commissions.allowed && (
+            <CommissionPanel report={commissions} projects={projects.all} />
+          )}
 
           {/* ── Receivables ── */}
           <MoneyCard
