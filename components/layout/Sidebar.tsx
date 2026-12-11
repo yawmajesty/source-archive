@@ -25,6 +25,7 @@ import {
   Mail,
   Menu,
   Package,
+  Handshake,
   PieChart,
   Receipt,
   Settings,
@@ -47,9 +48,10 @@ interface Props {
 }
 
 const FINANCE_NAV = [
-  { href: "/finance",      label: "Overview",     icon: PieChart },
+  { href: "/finance",      label: "Overview",     icon: PieChart, exact: true },
   { href: "/invoices",     label: "Invoices",     icon: Receipt },
   { href: "/costs",        label: "Cost Tracker", icon: DollarSign },
+  { href: "/finance/commissions", label: "Commission", icon: Handshake },
   { href: "/pricing-tool", label: "Pricing Tool", icon: Calculator },
 ];
 
@@ -207,8 +209,13 @@ function SidebarContent({
   const liveClients = unpinned.filter((c) => c.status !== "inactive");
   const inactiveClients = unpinned.filter((c) => c.status === "inactive");
 
-  function isActive(href: string) {
-    if (href === "/dashboard") return pathname === "/dashboard";
+  /**
+   * `exact` for an entry that owns a path another entry sits under:
+   * /finance would otherwise stay lit on /finance/commissions and two
+   * rows would look like the current page at once.
+   */
+  function isActive(href: string, exact?: boolean) {
+    if (href === "/dashboard" || exact) return pathname === href;
     return pathname.startsWith(href);
   }
 
@@ -232,8 +239,13 @@ function SidebarContent({
             Finance
           </div>
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
-            {FINANCE_NAV.map((item) => (
-              <NavItem key={item.href} {...item} isActive={isActive(item.href)} onClick={onNavClick} />
+            {FINANCE_NAV.map(({ exact, ...item }) => (
+              <NavItem
+                key={item.href}
+                {...item}
+                isActive={isActive(item.href, exact)}
+                onClick={onNavClick}
+              />
             ))}
           </motion.div>
         </div>

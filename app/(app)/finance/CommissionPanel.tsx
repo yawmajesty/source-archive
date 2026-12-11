@@ -37,9 +37,9 @@ import {
 // that is about to change as a settled one.
 // ─────────────────────────────────────────────────────────────
 
-/** Collection · Rate · Profit · Earned · Paid · Owed · menu */
+/** Collection · Rate · Profit · Earned · Paid · Owed · Pay · menu */
 const ROW =
-  "grid grid-cols-[minmax(0,1fr)_60px_repeat(4,minmax(0,96px))_26px] items-center gap-3";
+  "grid grid-cols-[minmax(0,1fr)_60px_repeat(4,minmax(0,96px))_62px_26px] items-center gap-3";
 const CH =
   "text-[10.5px] font-semibold tracking-[0.07em] text-[var(--sa-text-tertiary)] uppercase";
 const NUM = "sa-nums text-right text-[13px] whitespace-nowrap";
@@ -51,9 +51,16 @@ const FIELD =
 export function CommissionPanel({
   report,
   projects,
+  /**
+   * The card's own heading. On its own page the page is already called
+   * Commission, and a card under it saying Commission again is just a
+   * second heading for the same thing.
+   */
+  title = "Commission",
 }: {
   report: CommissionReport;
   projects: ProjectMoneyRow[];
+  title?: string;
 }) {
   const [dealFor, setDealFor] = useState<DealDraft | null>(null);
   const [payFor, setPayFor] = useState<CommissionLine | null>(null);
@@ -69,7 +76,7 @@ export function CommissionPanel({
   if (!report.ready) {
     return (
       <MoneyCard
-        title="Commission"
+        title={title}
         note="A share of a collection's profit, paid to the people who bring the work in."
       >
         <div className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-bg)] px-4 py-5 text-center">
@@ -91,7 +98,7 @@ export function CommissionPanel({
           action, and this card has two buttons. The same sentence runs
           under the table instead, where there is room for it. */}
       <MoneyCard
-        title="Commission"
+        title={title}
         action={
           /* Both words at full width; on a phone the labels shrink to
              an icon and one word, or the two buttons squeeze the card's
@@ -231,6 +238,7 @@ export function CommissionPanel({
                                 <span className={cn(CH, "text-right")}>Earned</span>
                                 <span className={cn(CH, "text-right")}>Paid</span>
                                 <span className={cn(CH, "text-right")}>Owed</span>
+                                <span />
                                 <span />
                               </div>
                             )}
@@ -388,6 +396,23 @@ function LineRow({
           <Dash />
         )}
       </span>
+      {/* Paying is the thing this table exists for, so it is a button
+          on the row and not the first item of a menu nobody opens. */}
+      <span className="flex justify-end">
+        {line.owed > 0.004 ? (
+          <Button kind="glass" className="h-[26px] px-3 text-[12px]" onClick={onPay}>
+            Pay
+          </Button>
+        ) : (
+          <button
+            type="button"
+            onClick={onPay}
+            className="rounded-full px-2 py-0.5 text-[12px] text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-[var(--sa-text-primary)]"
+          >
+            Pay
+          </button>
+        )}
+      </span>
       <span className="relative flex justify-end">
         <button
           type="button"
@@ -406,9 +431,6 @@ function LineRow({
               className="fixed inset-0 z-40 cursor-default"
             />
             <div className="absolute top-full right-0 z-50 mt-1 min-w-[180px] overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] py-1 shadow-lg">
-              <button type="button" onClick={onPay} className={MENU_ITEM}>
-                Pay this commission
-              </button>
               <button type="button" onClick={onEdit} className={MENU_ITEM}>
                 Change the rate
               </button>
@@ -473,14 +495,22 @@ function LineCard({
         </span>
       </div>
       {/* A figure that is not set shows a dash, never $0 — the same
-          rule the rest of the money screens follow. */}
+          rule the rest of the money screens follow. Three dashes in a
+          row is not a figure though, it is a sentence, so a collection
+          with nothing on it says so. */}
       <p className="sa-nums mt-1.5 text-[11.5px] text-[var(--sa-text-tertiary)]">
-        <span className={line.base < 0 ? "text-[var(--sa-danger)]" : undefined}>
-          {money(line.base, { zeroIsDash: true })} profit
-        </span>
-        {" · "}
-        {money(line.earned, { zeroIsDash: true })} earned ·{" "}
-        {money(line.paid, { zeroIsDash: true })} paid
+        {line.base === 0 && line.earned === 0 && line.paid === 0 ? (
+          "No money either way on this one yet"
+        ) : (
+          <>
+            <span className={line.base < 0 ? "text-[var(--sa-danger)]" : undefined}>
+              {money(line.base, { zeroIsDash: true })} profit
+            </span>
+            {" · "}
+            {money(line.earned, { zeroIsDash: true })} earned ·{" "}
+            {money(line.paid, { zeroIsDash: true })} paid
+          </>
+        )}
       </p>
       <div className="mt-2 flex gap-2">
         <Button kind="glass" className="h-[30px] flex-1 px-3 text-[12.5px]" onClick={onPay}>

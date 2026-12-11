@@ -10,7 +10,7 @@ import type { FinanceReport } from "./actions";
 import type { ProjectMoneyReport } from "./project-money";
 import { ProjectMoney } from "./ProjectMoney";
 import { ReconcilePanel } from "./ReconcilePanel";
-import { CommissionPanel } from "./CommissionPanel";
+import { CommissionSummary } from "./CommissionSummary";
 import type { CommissionReport } from "@/lib/commission";
 
 // ─────────────────────────────────────────────────────────────
@@ -157,11 +157,11 @@ export function FinanceClient({
 
           {/* ── Commission ──
               Directly under the per-collection ranking, because it is
-              a slice of exactly those figures and reads as nonsense
-              anywhere else. */}
-          {commissions.allowed && (
-            <CommissionPanel report={commissions} projects={projects.all} />
-          )}
+              a slice of exactly those figures. Three numbers and a way
+              in; the section itself lives at /finance/commissions, so
+              paying somebody is one click from the sidebar rather than
+              a scroll down this page. */}
+          <CommissionSummary report={commissions} />
 
           {/* ── Receivables ── */}
           <MoneyCard
