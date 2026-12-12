@@ -32,14 +32,32 @@ export default async function ProjectPage({ params }: Props) {
   // tab can show what has actually moved rather than only what the
   // styles are priced at. Read here rather than in the client, because
   // the cost table is behind RLS and the page already has a session.
+  // Invoices are raised against a CLIENT, not a collection. When the
+  // client has more than one, this collection's Billed card is really
+  // showing the client's whole invoice history — and Finance, which
+  // refuses to split a client's invoices across collections, shows
+  // none of it. The count is what lets the tab say so.
+  let siblingCollections = 1;
+
   let ledger: LedgerRow[] = [];
   try {
     const supabase = await getAgencySupabase();
     const { data } = await supabase
       .from("costs")
       .select("project_id, client_id, direction, amount_gbp, date_paid, category, description, cost_type")
-      .eq("project_id", id);
+      .eq("project_id", id)
+      // A cost deleted in the Cost Tracker is gone from the figures
+      // there, so it has to be gone from here too.
+      .is("deleted_at", null);
     ledger = (data ?? []) as LedgerRow[];
+
+    if (project.client_id) {
+      const { count } = await supabase
+        .from("projects")
+        .select("id", { count: "exact", head: true })
+        .eq("client_id", project.client_id);
+      siblingCollections = count ?? 1;
+    }
   } catch {
     // A missing ledger makes the Money tab thinner, not broken.
     ledger = [];
@@ -61,6 +79,7 @@ export default async function ProjectPage({ params }: Props) {
       savedInvoices={savedInvoices}
       agencySettings={agencySettings}
       ledger={ledger}
+      siblingCollections={siblingCollections}
       withTechpack={[...withTechpack]}
       hasFabricLibrary={products.some((p) => p.fabric)}
     />

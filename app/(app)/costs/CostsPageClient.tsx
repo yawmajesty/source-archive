@@ -120,7 +120,12 @@ function PLView({ costs, projects, clients, products }: { costs: Cost[]; project
     const pp = products.filter((p) => p.project_id === proj.id);
     const revenue    = pc.filter((c) => c.direction === "in").reduce((s, c) => s + c.amount_gbp, 0);
     const cogs       = pc.filter((c) => c.direction === "out" && c.cost_type === "cogs").reduce((s, c) => s + c.amount_gbp, 0);
-    const operating  = pc.filter((c) => c.direction === "out" && c.cost_type === "operating").reduce((s, c) => s + c.amount_gbp, 0);
+    // Everything out that is not a cost of the goods, rather than only
+    // rows literally marked "operating". A row carrying anything else
+    // — or nothing — fell into neither bucket and vanished from the
+    // net here while still counting against the collection everywhere
+    // else. revenue - cogs - operating is now always received - spent.
+    const operating  = pc.filter((c) => c.direction === "out" && c.cost_type !== "cogs").reduce((s, c) => s + c.amount_gbp, 0);
     const gross      = revenue - cogs;
     const net        = gross - operating;
     const margin     = revenue > 0 ? (gross / revenue) * 100 : null;

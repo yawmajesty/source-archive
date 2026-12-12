@@ -75,7 +75,10 @@ export async function getCommissionReport(
       .select("source_ref, amount_gbp")
       .eq("agency_id", agencyId)
       .eq("direction", "out")
-      .eq("category", COMMISSION_CATEGORY),
+      .eq("category", COMMISSION_CATEGORY)
+      // A payout deleted in the Cost Tracker has been un-paid, and
+      // counting it would understate what is still owed.
+      .is("deleted_at", null),
   ]);
 
   if (isMissingTable(partnersRes.error) || isMissingTable(dealsRes.error)) {

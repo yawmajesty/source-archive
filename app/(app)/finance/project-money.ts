@@ -101,10 +101,15 @@ export async function getProjectMoney(): Promise<ProjectMoneyReport> {
     supabase.from("projects").select("*").eq("agency_id", agencyId),
     supabase.from("clients").select("id, name").eq("agency_id", agencyId),
     supabase.from("products").select("*").eq("agency_id", agencyId),
+    // deleted_at IS NULL, like every other reader of this table. A
+    // row deleted in the Cost Tracker was still being counted here, so
+    // a collection's net on this page and on its own money tab did not
+    // match the Cost Tracker by exactly the deleted amount.
     supabase
       .from("costs")
       .select("project_id, client_id, direction, amount_gbp, date_paid, category, description, cost_type")
-      .eq("agency_id", agencyId),
+      .eq("agency_id", agencyId)
+      .is("deleted_at", null),
     supabase
       .from("sampling_invoices")
       .select("id, client_id, title, round, invoice_kind, status, line_items, deposit_percent, created_at, paid_at")

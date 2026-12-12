@@ -39,6 +39,8 @@ interface Props {
   agencySettings: AgencySettings;
   /** Every cost and payment tagged to this collection. */
   ledger: LedgerRow[];
+  /** How many collections this collection's client has, invoices being client-level. */
+  siblingCollections?: number;
   /** Styles that already have a tech pack — drives the gallery's warning chip. */
   withTechpack: string[];
   /** Whether this client has a fabric library, so "No fabric" means something. */
@@ -624,7 +626,7 @@ function CollectionTable({
 }
 
 // ── Main page component ───────────────────────────────────────────────────────
-export function ProjectsPageClient({ project, client, productsWithFactory, factories, products, savedInvoices, agencySettings, ledger, withTechpack, hasFabricLibrary }: Props) {
+export function ProjectsPageClient({ project, client, productsWithFactory, factories, products, savedInvoices, agencySettings, ledger, siblingCollections = 1, withTechpack, hasFabricLibrary }: Props) {
   const router = useRouter();
   const [showRfq, setShowRfq] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -906,6 +908,8 @@ export function ProjectsPageClient({ project, client, productsWithFactory, facto
               products={products}
               invoices={savedInvoices}
               ledger={ledger}
+              siblingCollections={siblingCollections}
+              clientName={client?.name ?? null}
               onOpenProduct={openProduct}
             />
           )}

@@ -53,11 +53,16 @@ export function ProjectMoneyTab({
   products,
   invoices,
   ledger,
+  siblingCollections = 1,
+  clientName,
   onOpenProduct,
 }: {
   products: Product[];
   invoices: SavedInvoice[];
   ledger: LedgerRow[];
+  /** Collections belonging to this one's client. Invoices are client-level. */
+  siblingCollections?: number;
+  clientName?: string | null;
   onOpenProduct: (id: string) => void;
 }) {
   const pnl = useMemo(
@@ -85,6 +90,13 @@ export function ProjectMoneyTab({
 
   const live = invoices.filter((i) => i.status !== "draft");
   const billed = live.reduce((s, i) => s + dueOn(i), 0);
+
+  // An invoice is raised against a client, never a collection, so
+  // there is no honest way to say which of a client's collections one
+  // belongs to. This tab shows them all; Finance shows none. Rather
+  // than let the two quietly disagree, the one that shows them says
+  // what it is showing.
+  const invoicesAreClientWide = siblingCollections > 1 && live.length > 0;
 
   const sampling = pnl.styles.filter((s) => s.sampleFee != null || s.sampleCost != null);
   const sampleFees = sampling.reduce((s, x) => s + (x.sampleFee ?? 0), 0);
@@ -176,6 +188,14 @@ export function ProjectMoneyTab({
           }
           bodyClassName="p-0"
         >
+          {invoicesAreClientWide && (
+            <p className="border-b border-[var(--sa-border)] bg-[var(--sa-bg)] px-4 py-2.5 text-[12px] leading-snug text-[var(--sa-text-tertiary)]">
+              Invoices are raised against the client, not the collection.{" "}
+              {clientName ?? "This client"} has {siblingCollections} collections, so everything
+              below covers all of them — which is why Finance leaves these figures out of this
+              collection&rsquo;s. What has actually moved, on the right, is this collection only.
+            </p>
+          )}
           {live.length === 0 ? (
             <p className="px-4 py-4 text-[12.5px] text-[var(--sa-text-tertiary)]">
               Nothing invoiced on this collection yet.
