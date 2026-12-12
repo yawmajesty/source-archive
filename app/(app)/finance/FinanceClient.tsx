@@ -311,10 +311,16 @@ export function FinanceClient({
                   }
                 />
                 <Tile label="Overheads" value={money(report.totalOperating, { zeroIsDash: true })} />
+                {/* These four are all-time, every month in the
+                    ledger. The caption used to read "last 6 months"
+                    and change to "last 24" when the table below was
+                    expanded — describing the table, not the figure,
+                    and making a total that never moved look as though
+                    it had just been recalculated. */}
                 <Tile
                   label="Net"
                   value={money(net, { zeroIsDash: true })}
-                  note={`last ${months.length} month${months.length === 1 ? "" : "s"}`}
+                  note="everything received less everything spent"
                   tone={report.totalRevenue === 0 ? undefined : net >= 0 ? "good" : "bad"}
                 />
               </div>

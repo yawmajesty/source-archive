@@ -287,7 +287,12 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
   const [filterProject, setFilterProject] = useState<string>("all");
   const [filterClient, setFilterClient] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
-  const [range, setRange] = useState<"90" | "365" | "all">("90");
+  // Everything, from the first paint. This opened on the last 90 days,
+  // which is a filter nobody chose: the four tiles above the ledger
+  // totalled only the rows that window happened to include, and
+  // "Show older entries" made every figure jump. A total should be the
+  // whole truth until somebody narrows it on purpose.
+  const [range, setRange] = useState<"90" | "365" | "all">("all");
   const [showDeleted, setShowDeleted] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingCost, setEditingCost] = useState<Cost | null>(null);
@@ -365,6 +370,32 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
       .sort((a, b) => b.date_paid.localeCompare(a.date_paid));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [costs, search, flow, filterProject, filterCategory, filterClient, range, showDeleted, projects, projectName, clientName]);
+
+  /**
+   * Whether anything is narrowing the ledger right now.
+   *
+   * Drives the caption under each total, so a figure never claims to
+   * be the whole picture while a filter is quietly trimming it — and
+   * never hedges when it is in fact everything.
+   */
+  const filtersOn =
+    search.trim() !== "" ||
+    flow !== "all" ||
+    filterProject !== "all" ||
+    filterCategory !== "all" ||
+    filterClient !== "all" ||
+    range !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setFlow("all");
+    setFilterProject("all");
+    setFilterCategory("all");
+    setFilterClient("all");
+    setRange("all");
+  }
+
+  const scope = filtersOn ? "in this view" : "everything, all time";
 
   const received = filtered.filter((c) => c.direction === "in").reduce((s, c) => s + c.amount_gbp, 0);
   const spent = filtered.filter((c) => c.direction === "out").reduce((s, c) => s + c.amount_gbp, 0);
@@ -537,16 +568,27 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                   value={range}
                   onChange={setRange}
                   options={[
+                    { value: "all", label: "everything" },
                     { value: "90", label: "last 90 days" },
                     { value: "365", label: "last 12 months" },
-                    { value: "all", label: "everything" },
                   ]}
                 />
+                {/* Only while something is narrowing the figures, so
+                    the way back is next to what caused it. */}
+                {filtersOn && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-[12.5px] font-medium text-[var(--sa-accent)] hover:underline"
+                  >
+                    Clear filters
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2.5">
-                <Tile label="Received" value={usd(received)} note="in this view" tone={received > 0 ? "good" : undefined} />
-                <Tile label="Spent" value={usd(spent)} note="in this view" />
+                <Tile label="Received" value={usd(received)} note={scope} tone={received > 0 ? "good" : undefined} />
+                <Tile label="Spent" value={usd(spent)} note={scope} />
                 <Tile
                   label="Net"
                   value={usd(received - spent)}
@@ -648,11 +690,6 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
               )}
 
               <div className="flex flex-wrap items-center gap-3">
-                {range !== "all" && !showDeleted && (
-                  <button type="button" onClick={() => setRange("all")} className="mac-button">
-                    Show older entries
-                  </button>
-                )}
                 <span className="flex-1" />
                 {deletedCount > 0 && !showDeleted && (
                   <button
