@@ -21,7 +21,7 @@
 // anything else is silently dropped from the client bundle.
 // ─────────────────────────────────────────────────────────────
 
-import { revalidatePath } from "next/cache";
+import { revalidateMoney } from "./actions";
 import { getAgencyContext } from "@/lib/agency-data";
 import { getAgencySupabase } from "@/lib/supabase-agency";
 import { can } from "@/lib/permissions";
@@ -235,8 +235,6 @@ export async function fixConversions(
     if (!writeError) fixed += 1;
   }
 
-  revalidatePath("/costs");
-  revalidatePath("/finance");
-  revalidatePath("/finance/commissions");
+  await revalidateMoney();
   return { success: true, fixed };
 }

@@ -4,6 +4,28 @@ import { revalidatePath } from "next/cache";
 import { getAgencySupabase, getAgencyServiceSupabase } from "@/lib/supabase-agency";
 import { getAgencyContext } from "@/lib/agency-data";
 
+/**
+ * Every screen a cost row feeds.
+ *
+ * The ledger is not the only place these numbers appear: Finance adds
+ * them up, each collection's money tab subtracts them, commission is
+ * worked out from what is left, and the dashboard shows the total.
+ * Revalidating only /costs left every one of those showing yesterday's
+ * figure until something else happened to refresh it — which is exactly
+ * the kind of disagreement between screens that makes the books
+ * untrustworthy.
+ */
+export async function revalidateMoney() {
+  revalidatePath("/costs");
+  revalidatePath("/finance");
+  revalidatePath("/finance/commissions");
+  revalidatePath("/invoices");
+  revalidatePath("/dashboard");
+  // Every collection page, since a cost row can belong to any of them.
+  revalidatePath("/projects/[id]", "page");
+  revalidatePath("/projects");
+}
+
 async function ctxOrThrow() {
   const ctx = await getAgencyContext();
   if (!ctx) throw new Error("Not a member of any agency");
@@ -31,7 +53,7 @@ export async function createCost(input: {
   const supabase = await getAgencySupabase();
   const { error } = await supabase.from("costs").insert({ agency_id: ctx.agency.id, ...input });
   if (error) return { success: false, error: error.message };
-  revalidatePath("/costs");
+  await revalidateMoney();
   return { success: true };
 }
 
@@ -51,7 +73,7 @@ export async function updateCost(id: string, patch: {
   const supabase = await getAgencySupabase();
   const { error } = await supabase.from("costs").update(patch).eq("id", id);
   if (error) return { success: false, error: error.message };
-  revalidatePath("/costs");
+  await revalidateMoney();
   return { success: true };
 }
 
@@ -66,7 +88,7 @@ export async function softDeleteCost(id: string, reason: string | null): Promise
     })
     .eq("id", id);
   if (error) return { success: false, error: error.message };
-  revalidatePath("/costs");
+  await revalidateMoney();
   return { success: true };
 }
 
@@ -78,7 +100,7 @@ export async function restoreCost(id: string): Promise<{ success: boolean; error
     .update({ deleted_at: null, deleted_reason: null })
     .eq("id", id);
   if (error) return { success: false, error: error.message };
-  revalidatePath("/costs");
+  await revalidateMoney();
   return { success: true };
 }
 
@@ -107,6 +129,6 @@ export async function purgeCost(id: string): Promise<{ success: boolean; error?:
     // Nothing to tell the user: the entry is deleted either way.
   }
 
-  revalidatePath("/costs");
+  await revalidateMoney();
   return { success: true };
 }

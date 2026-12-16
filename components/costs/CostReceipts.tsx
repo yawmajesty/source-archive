@@ -80,21 +80,37 @@ export function CostReceipts({ costId }: { costId: string }) {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  // Both paths below default the list and swallow a rejected action on
+  // purpose. This panel sits inside the edit dialog, and an unhandled
+  // throw here took the whole Cost Tracker down to a blank page —
+  // losing the ledger because a thumbnail would not load is the wrong
+  // trade by a wide margin.
   const reload = useCallback(async () => {
-    const res = await listCostReceipts(costId);
-    setReceipts(res.receipts);
-    if (res.error) setError(res.error);
-    setLoading(false);
+    try {
+      const res = await listCostReceipts(costId);
+      setReceipts(res?.receipts ?? []);
+      if (res?.error) setError(res.error);
+    } catch {
+      setError("Could not load the receipts for this entry.");
+    } finally {
+      setLoading(false);
+    }
   }, [costId]);
 
   useEffect(() => {
     let live = true;
-    listCostReceipts(costId).then((res) => {
-      if (!live) return;
-      setReceipts(res.receipts);
-      setError(res.error);
-      setLoading(false);
-    });
+    listCostReceipts(costId)
+      .then((res) => {
+        if (!live) return;
+        setReceipts(res?.receipts ?? []);
+        setError(res?.error ?? null);
+      })
+      .catch(() => {
+        if (live) setError("Could not load the receipts for this entry.");
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
     return () => { live = false; };
   }, [costId]);
 

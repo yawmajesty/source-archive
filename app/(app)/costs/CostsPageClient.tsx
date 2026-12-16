@@ -12,7 +12,7 @@ import { softDeleteCost, restoreCost, createCost, updateCost } from "./actions";
 import { lookupRate } from "./fx-actions";
 import { FxRepairPanel } from "./FxRepairPanel";
 import {
-  BASE_CURRENCY, CURRENCIES, describeRate, formatCurrency, looksAutoFilled, toBase,
+  BASE_CURRENCY, CURRENCIES, describeRate, formatCurrency, isForeign, toBase,
   type FxQuote,
 } from "@/lib/fx";
 import { CostReceipts, StagedReceipts, uploadReceipts } from "@/components/costs/CostReceipts";
@@ -369,6 +369,10 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
           c.project_id ? projectName.get(c.project_id) : "",
           cid ? clientName.get(cid) : "",
           String(Math.round(c.amount_gbp)),
+          // The figure on the invoice is the one people remember, so a
+          // yuan entry has to be findable by its yuan amount too.
+          isForeign(c.currency) ? String(Math.round(c.amount)) : "",
+          isForeign(c.currency) ? c.currency : "",
         ]
           .filter(Boolean)
           .some((s) => String(s).toLowerCase().includes(q));
@@ -445,7 +449,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
    * looked at — filters, date range and all.
    */
   function exportCsv() {
-    const head = ["Date", "Direction", "Description", "Category", "Client", "Project", "Amount USD", "Currency", "Original amount", "Paid by", "Receipt"];
+    const head = ["Date", "Direction", "Description", "Category", "Client", "Project", "Amount USD", "Currency", "Original amount", "Rate used", "Paid by", "Receipt"];
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [head.map(esc).join(",")];
     for (const c of filtered) {
@@ -461,6 +465,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
           (c.direction === "in" ? 1 : -1) * c.amount_gbp,
           c.currency,
           c.amount,
+          c.fx_rate,
           c.paid_by,
           hasReceipt.has(c.id) ? "yes" : "no",
         ]
@@ -471,7 +476,7 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
     const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cost-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `cost-tracker-${todayLocal()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -742,6 +747,11 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
           <div className="grid gap-3 pt-2">
             {editingCost && (
               <EditCostForm
+                /* Keyed so opening a second entry builds a fresh form.
+                   Without it React could reuse the boxes, and a form
+                   still holding the previous entry's amount is a wrong
+                   figure waiting to be saved. */
+                key={editingCost.id}
                 cost={editingCost}
                 projects={projects}
                 products={products}
@@ -876,13 +886,28 @@ function LedgerRow({
 }) {
   const deleted = Boolean(cost.deleted_at);
   const incoming = cost.direction === "in";
+  // An entry paid in yuan is a yuan entry. Showing only the converted
+  // dollar figure meant the ledger said -$9,576 while the edit box said
+  // 68400, and people retyped the dollar figure into a box that then
+  // multiplied it by the rate again.
+  const foreign = isForeign(cost.currency);
   const amount = (
-    <span
-      className={cn("sa-nums text-[13px] font-semibold", deleted && "line-through")}
-      style={{ color: incoming ? "var(--sa-success)" : "var(--sa-text-primary)" }}
-    >
-      {incoming ? "+" : "-"}
-      {usd(cost.amount_gbp)}
+    <span className="inline-flex flex-col items-end leading-tight">
+      <span
+        className={cn("sa-nums text-[13px] font-semibold", deleted && "line-through")}
+        style={{ color: incoming ? "var(--sa-success)" : "var(--sa-text-primary)" }}
+      >
+        {incoming ? "+" : "-"}
+        {usd(cost.amount_gbp)}
+      </span>
+      {foreign && (
+        <span
+          className={cn("sa-nums text-[11px] text-[var(--sa-text-tertiary)]", deleted && "line-through")}
+          title={`Paid in ${cost.currency} and converted at ${cost.fx_rate}`}
+        >
+          {formatCurrency(cost.amount, cost.currency)}
+        </span>
+      )}
     </span>
   );
   const where = [client, project].filter(Boolean).join(" · ") || "Not a project";
@@ -947,7 +972,7 @@ function LedgerRow({
       )}
     >
       {/* Desktop: one line, 38px. */}
-      <div className={cn(LEDGER_GRID, "hidden h-[38px] px-4 sm:grid")}>
+      <div className={cn(LEDGER_GRID, "hidden min-h-[38px] px-4 py-1 sm:grid")}>
         <span className="sa-nums text-[12px] text-[var(--sa-text-tertiary)]">
           {shortDate(cost.date_paid)}
         </span>
@@ -1019,6 +1044,19 @@ function LedgerRow({
 
 const MENU_ITEM =
   "block w-full px-3 py-1.5 text-left text-[12.5px] text-[var(--sa-text-primary)] hover:bg-[var(--sa-hover)] disabled:opacity-50";
+
+/**
+ * Today where the person is sitting.
+ *
+ * toISOString() is UTC, so filing an entry late in the evening west of
+ * Greenwich dated it tomorrow — and an entry that lands in the next
+ * month puts it in the wrong month's figures.
+ */
+function todayLocal(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 /** "09 Dec" — the day is what a ledger is scanned by. */
 function shortDate(d: string) {
@@ -1125,7 +1163,11 @@ function CurrencyFields({
             ))}
           </SelectField>
         </Field>
-        <Field label="Amount *">
+        {/* The currency is in the label, not just the box beside it. The
+            ledger shows dollars; this box holds whatever was actually
+            paid. Saying so here is what stops somebody typing the dollar
+            figure into a field that is about to multiply it by the rate. */}
+        <Field label={foreign ? `Amount paid, in ${currency} *` : "Amount *"}>
           <Input
             type="number"
             min="0"
@@ -1288,7 +1330,7 @@ function AddCostForm({ projects, products, clients, onClose }: {
   const [fxRate, setFxRate] = useState("");
   const [description, setDescription] = useState("");
   const [paidBy, setPaidBy] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayLocal());
   const [billable, setBillable] = useState(false);
   const [costType, setCostType] = useState<"cogs" | "operating">("operating");
   const [saving, setSaving] = useState(false);
@@ -1302,7 +1344,14 @@ function AddCostForm({ projects, products, clients, onClose }: {
 
   async function handleSave() {
     const amt = parseFloat(amount);
-    if (!amt || !description.trim()) { setError("Description and amount are required."); return; }
+    if (!description.trim()) { setError("Give the entry a description."); return; }
+    // A number box with min="0" does not stop a pasted "-500", and a
+    // negative spend adds to the profit instead of taking from it.
+    // Whether money came in or went out is the direction, never the sign.
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setError("Enter an amount above zero. Received or spent is set separately.");
+      return;
+    }
     if (direction === "out" && !projectId) { setError("Project is required for expenses."); return; }
 
     setSaving(true);
@@ -1320,7 +1369,7 @@ function AddCostForm({ projects, products, clients, onClose }: {
     const rate = currency === BASE_CURRENCY ? 1 : fx;
     const amtGbp = toBase(amt, rate);
 
-    const costId = "cost-" + Date.now();
+    const costId = `cost-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const res = await createCost({
       id: costId,
       project_id: projectId || null,
@@ -1502,7 +1551,14 @@ function EditCostForm({ cost, projects, products, clients, onClose }: {
 
   async function handleSave() {
     const amt = parseFloat(amount);
-    if (!amt || !description.trim()) { setError("Description and amount are required."); return; }
+    if (!description.trim()) { setError("Give the entry a description."); return; }
+    // A number box with min="0" does not stop a pasted "-500", and a
+    // negative spend adds to the profit instead of taking from it.
+    // Whether money came in or went out is the direction, never the sign.
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setError("Enter an amount above zero. Received or spent is set separately.");
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -1564,7 +1620,13 @@ function EditCostForm({ cost, projects, products, clients, onClose }: {
         rate={fxRate}
         onRate={setFxRate}
         date={date}
-        keepRate={!looksAutoFilled(cost.currency, cost.fx_rate)}
+        /* Never re-rate an entry just because somebody opened it. Opening
+           a yuan entry used to swap the rate under them, so saving an
+           unrelated typo moved the figure in the ledger and nothing had
+           said it would. The live rate is still shown beside the box with
+           a button, and the panel at the top of the page does these in
+           bulk — both of which are a decision rather than a side effect. */
+        keepRate
       />
 
       <div className="grid grid-cols-2 gap-3">

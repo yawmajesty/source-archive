@@ -18,7 +18,7 @@
 // bundle and arrives as undefined.
 // ─────────────────────────────────────────────────────────────
 
-export type InvoiceCurrency = "USD" | "GBP" | "EUR" | "CNY";
+export type InvoiceCurrency = "USD" | "GBP" | "EUR" | "CNY" | "HKD";
 
 export interface CurrencyMeta {
   code: InvoiceCurrency;
@@ -39,6 +39,8 @@ export const INVOICE_CURRENCIES: CurrencyMeta[] = [
   { code: "GBP", symbol: "£", label: "Pounds sterling", pdfSafeSymbol: true },
   { code: "EUR", symbol: "€", label: "Euros", pdfSafeSymbol: true },
   { code: "CNY", symbol: "¥", label: "Chinese yuan", pdfSafeSymbol: true },
+  // "HK$" rather than a bare $, which on an invoice is read as US dollars.
+  { code: "HKD", symbol: "HK$", label: "Hong Kong dollars", pdfSafeSymbol: true },
 ];
 
 export const BASE_CURRENCY: InvoiceCurrency = "USD";
@@ -152,4 +154,5 @@ export const FALLBACK_RATES: Record<InvoiceCurrency, number> = {
   GBP: 0.79,
   EUR: 0.92,
   CNY: 7.1,
+  HKD: 7.83,
 };

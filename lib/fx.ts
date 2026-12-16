@@ -76,6 +76,17 @@ export function formatCurrency(amount: number, code: string | null | undefined):
   }
 }
 
+/**
+ * Whether this entry was paid in something other than the books' currency.
+ *
+ * A blank or unknown code means dollars — older rows predate the currency
+ * column and nothing should start claiming they were foreign.
+ */
+export function isForeign(code: string | null | undefined): boolean {
+  const key = String(code ?? "").toUpperCase();
+  return key !== "" && key !== BASE_CURRENCY;
+}
+
 /** What a published table of "1 base buys X" says one unit of X is worth. */
 export function invertRate(perBase: number): number {
   if (!Number.isFinite(perBase) || perBase <= 0) return 0;
