@@ -7,5 +7,6 @@
 
 export { Button, Chip, SegmentedControl, Switch, FieldShell, EmptyState } from "./Controls";
 export { Panel, PanelHeader, StatTile, ActionRow, Toolbar } from "./Surfaces";
+export { RowMenu, ROW_MENU_ITEM } from "./RowMenu";
 export { StageBar, StagePill, ProductCard, ProductPreview } from "./Product";
 export type { CardNumber, StageFlags } from "./Product";

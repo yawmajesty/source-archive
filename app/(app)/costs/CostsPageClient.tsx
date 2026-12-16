@@ -2,8 +2,8 @@
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Plus, ChevronDown, ChevronRight, Trash2, Paperclip, MoreHorizontal, ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { Panel, SegmentedControl, Toolbar } from "@/components/surface";
+import { Plus, ChevronDown, ChevronRight, Trash2, Paperclip, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Panel, RowMenu, SegmentedControl, Toolbar } from "@/components/surface";
 import {
   COST_CATEGORIES, categoryLabel, costCategoryMeta, costCategoryOptions,
 } from "@/lib/cost-categories";
@@ -912,41 +912,34 @@ function LedgerRow({
   );
   const where = [client, project].filter(Boolean).join(" · ") || "Not a project";
 
-  const menu = menuOpen ? (
-    <>
-      {/* A plain backdrop rather than a focus trap: this menu holds
-          three things and closing it must never be the hard part. */}
-      <button
-        type="button"
-        aria-label="Close the menu"
-        onClick={onCloseMenu}
-        className="fixed inset-0 z-40 cursor-default"
-      />
-      <div className="absolute top-full right-0 z-50 mt-1 min-w-[170px] overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] py-1 shadow-lg">
-        <button type="button" onClick={onReceipt} className={MENU_ITEM}>
-          {hasReceipt ? "See the receipt" : "Attach a receipt"}
+  // Drawn into the document by RowMenu rather than inside the row, so
+  // the panel's rounded corners cannot clip it. The entries at the
+  // bottom of the ledger had their Edit item cut off entirely.
+  const menu = (
+    <RowMenu open={menuOpen} onOpen={onMenu} onClose={onCloseMenu}>
+      <button type="button" onClick={onReceipt} className={MENU_ITEM}>
+        {hasReceipt ? "See the receipt" : "Attach a receipt"}
+      </button>
+      {deleted ? (
+        <button type="button" disabled={restoring} onClick={onRestore} className={MENU_ITEM}>
+          {restoring ? "Putting it back…" : "Put it back"}
         </button>
-        {deleted ? (
-          <button type="button" disabled={restoring} onClick={onRestore} className={MENU_ITEM}>
-            {restoring ? "Putting it back…" : "Put it back"}
+      ) : (
+        <>
+          <button type="button" onClick={onEdit} className={MENU_ITEM}>
+            Edit this entry
           </button>
-        ) : (
-          <>
-            <button type="button" onClick={onEdit} className={MENU_ITEM}>
-              Edit this entry
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              className={cn(MENU_ITEM, "text-[var(--sa-danger)]")}
-            >
-              Delete it
-            </button>
-          </>
-        )}
-      </div>
-    </>
-  ) : null;
+          <button
+            type="button"
+            onClick={onDelete}
+            className={cn(MENU_ITEM, "text-[var(--sa-danger)]")}
+          >
+            Delete it
+          </button>
+        </>
+      )}
+    </RowMenu>
+  );
 
   const receiptCell = (
     <button
@@ -992,18 +985,7 @@ function LedgerRow({
         </span>
         <span>{receiptCell}</span>
         <span className="text-right">{amount}</span>
-        <span className="relative flex justify-end">
-          <button
-            type="button"
-            aria-label="More for this entry"
-            aria-expanded={menuOpen}
-            onClick={onMenu}
-            className="rounded-full px-1 text-[var(--sa-text-tertiary)] hover:text-[var(--sa-text-primary)]"
-          >
-            <MoreHorizontal size={15} />
-          </button>
-          {menu}
-        </span>
+        <span className="flex justify-end">{menu}</span>
       </div>
 
       {/* Phone: two lines, and nothing scrolls sideways. */}
@@ -1015,18 +997,7 @@ function LedgerRow({
             {cost.description}
           </span>
           {amount}
-          <span className="relative flex">
-            <button
-              type="button"
-              aria-label="More for this entry"
-              aria-expanded={menuOpen}
-              onClick={onMenu}
-              className="text-[var(--sa-text-tertiary)]"
-            >
-              <MoreHorizontal size={15} />
-            </button>
-            {menu}
-          </span>
+          <span className="flex">{menu}</span>
         </div>
         {/* One sentence, not a row of chips: the separators belong
             inside the text so a wrap never strands a lone "·". */}

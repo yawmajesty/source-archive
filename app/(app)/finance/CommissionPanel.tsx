@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, MoreHorizontal, Users } from "lucide-react";
-import { Button, Chip, EmptyState } from "@/components/surface";
+import { ChevronDown, Users } from "lucide-react";
+import { Button, Chip, EmptyState, RowMenu } from "@/components/surface";
 import { Dash, Inner, MoneyCard, Tile, money, usd } from "@/components/money/Money";
 import { cn } from "@/lib/utils";
 import { rateLabel, type CommissionLine, type CommissionReport } from "@/lib/commission";
@@ -413,45 +413,36 @@ function LineRow({
           </button>
         )}
       </span>
-      <span className="relative flex justify-end">
-        <button
-          type="button"
-          aria-label={`What to do about ${line.projectName}`}
-          onClick={onMenu}
-          className="rounded-md p-1 text-[var(--sa-text-tertiary)] hover:bg-[var(--sa-hover)] hover:text-[var(--sa-text-primary)]"
+      {/* Same clipping trap as the ledger: the panel is overflow-hidden,
+          so the last partner's rows had this menu cut off. */}
+      <span className="flex justify-end">
+        <RowMenu
+          open={menuOpen}
+          onOpen={onMenu}
+          onClose={onCloseMenu}
+          label={`What to do about ${line.projectName}`}
+          width={180}
+          className="rounded-md p-1 hover:bg-[var(--sa-hover)]"
         >
-          <MoreHorizontal size={15} />
-        </button>
-        {menuOpen && (
-          <>
-            <button
-              type="button"
-              aria-label="Close the menu"
-              onClick={onCloseMenu}
-              className="fixed inset-0 z-40 cursor-default"
-            />
-            <div className="absolute top-full right-0 z-50 mt-1 min-w-[180px] overflow-hidden rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] py-1 shadow-lg">
-              <button type="button" onClick={onEdit} className={MENU_ITEM}>
-                Change the rate
-              </button>
-              <button
-                type="button"
-                disabled={removing}
-                onClick={async () => {
-                  setRemoving(true);
-                  const res = await removeProjectCommission(line.id);
-                  setRemoving(false);
-                  onCloseMenu();
-                  if (res.success) router.refresh();
-                  else alert(res.error);
-                }}
-                className={cn(MENU_ITEM, "text-[var(--sa-danger)]")}
-              >
-                {removing ? "Taking it off…" : "Take it off this collection"}
-              </button>
-            </div>
-          </>
-        )}
+          <button type="button" onClick={onEdit} className={MENU_ITEM}>
+            Change the rate
+          </button>
+          <button
+            type="button"
+            disabled={removing}
+            onClick={async () => {
+              setRemoving(true);
+              const res = await removeProjectCommission(line.id);
+              setRemoving(false);
+              onCloseMenu();
+              if (res.success) router.refresh();
+              else alert(res.error);
+            }}
+            className={cn(MENU_ITEM, "text-[var(--sa-danger)]")}
+          >
+            {removing ? "Taking it off…" : "Take it off this collection"}
+          </button>
+        </RowMenu>
       </span>
     </div>
   );
