@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Plus, ChevronDown, ChevronRight, Trash2, Paperclip, MoreHorizontal, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Panel, SegmentedControl, Toolbar } from "@/components/surface";
@@ -9,6 +9,12 @@ import {
 } from "@/lib/cost-categories";
 import { FilterSearch, FilterSelect, MoneyEmpty, Tile, usd } from "@/components/money/Money";
 import { softDeleteCost, restoreCost, createCost, updateCost } from "./actions";
+import { lookupRate } from "./fx-actions";
+import { FxRepairPanel } from "./FxRepairPanel";
+import {
+  BASE_CURRENCY, CURRENCIES, describeRate, formatCurrency, looksAutoFilled, toBase,
+  type FxQuote,
+} from "@/lib/fx";
 import { CostReceipts, StagedReceipts, uploadReceipts } from "@/components/costs/CostReceipts";
 import {
   Dialog,
@@ -602,6 +608,10 @@ export function CostsPageClient({ costs, clients, projects, products, receiptCos
                 />
               </div>
 
+              {/* Only while there is something to put right, and never
+                  over the deleted list, where nothing is being fixed. */}
+              {!showDeleted && <FxRepairPanel />}
+
               {showDeleted && (
                 <p className="rounded-[var(--sa-r-panel)] border border-[var(--sa-border)] bg-[var(--sa-window)] px-3.5 py-2.5 text-[12.5px] text-[var(--sa-text-secondary)]">
                   You are looking at deleted entries. They are out of every total on every screen.{" "}
@@ -1015,6 +1025,172 @@ function shortDate(d: string) {
   return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
+/**
+ * Currency, amount, and what it comes to in dollars.
+ *
+ * The rate is fetched for the entry's OWN date, not today's. A
+ * factory invoice paid in March was worth what it was worth in March,
+ * and a ledger that re-converts itself every morning cannot be
+ * reconciled against anything.
+ *
+ * It arrives filled in and stays editable, because a bank does not
+ * give you the European Central Bank's reference rate — it gives you
+ * that rate minus a spread. Whatever is in the box when the entry is
+ * saved is what gets written onto the row, for good.
+ */
+function CurrencyFields({
+  currency,
+  onCurrency,
+  amount,
+  onAmount,
+  rate,
+  onRate,
+  date,
+  keepRate = false,
+}: {
+  currency: string;
+  onCurrency: (v: string) => void;
+  amount: string;
+  onAmount: (v: string) => void;
+  rate: string;
+  onRate: (v: string) => void;
+  date: string;
+  /**
+   * Leave the rate alone on first load.
+   *
+   * Set when editing an entry whose rate was set deliberately. Opening
+   * a year-old invoice to fix a typo must not quietly re-convert it at
+   * a rate nobody asked for — the live figure is still shown beside
+   * it, with a button, so changing it stays a decision.
+   */
+  keepRate?: boolean;
+}) {
+  const [quote, setQuote] = useState<FxQuote | null>(null);
+  const [loading, setLoading] = useState(false);
+  // Once somebody types their own rate, stop overwriting it — until
+  // they pick a different currency, where the old number would be
+  // nonsense rather than a preference. An entry being edited starts
+  // in that state, because its rate is already somebody's answer.
+  const typed = useRef(keepRate);
+
+  const foreign = currency !== BASE_CURRENCY;
+
+  useEffect(() => {
+    if (!foreign) {
+      setQuote(null);
+      onRate("1");
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    lookupRate(currency, date)
+      .then((q) => {
+        if (cancelled) return;
+        setQuote(q);
+        if (!typed.current && q.rate > 0) onRate(String(Number(q.rate.toFixed(6))));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // onRate is recreated each render by both callers; depending on it
+    // would refetch on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currency, date, foreign]);
+
+  const amt = parseFloat(amount);
+  const r = parseFloat(rate);
+  const converted = Number.isFinite(amt) && Number.isFinite(r) ? toBase(amt, r) : null;
+  const live = quote && quote.rate > 0 ? Number(quote.rate.toFixed(6)) : null;
+  // A hair's difference is a rounding artefact, not a disagreement.
+  const offLive = live != null && Number.isFinite(r) && Math.abs(r - live) > live * 0.0005;
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Currency">
+          <SelectField
+            value={currency}
+            onChange={(e) => {
+              typed.current = false;
+              onCurrency(e.target.value);
+            }}
+          >
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} — {c.label}
+              </option>
+            ))}
+          </SelectField>
+        </Field>
+        <Field label="Amount *">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            value={amount}
+            onChange={(e) => onAmount(e.target.value)}
+            placeholder="0.00"
+          />
+        </Field>
+      </div>
+
+      {foreign && (
+        <Field label={`Rate on ${date || "the day it was paid"}`}>
+          <Input
+            type="number"
+            min="0"
+            step="0.000001"
+            value={rate}
+            onChange={(e) => {
+              typed.current = true;
+              onRate(e.target.value);
+            }}
+            placeholder={live != null ? String(live) : ""}
+          />
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] leading-snug text-[var(--sa-text-tertiary)]">
+            {loading ? (
+              <span>Looking up the rate…</span>
+            ) : quote?.stale ? (
+              <span className="text-[var(--sa-danger)]">
+                Could not reach the rate service. This is an estimate — check it against your
+                bank before saving.
+              </span>
+            ) : quote ? (
+              <>
+                <span>
+                  {describeRate(currency, quote.rate)} · European Central Bank, {quote.asOf}
+                </span>
+                {offLive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      typed.current = false;
+                      onRate(String(live));
+                    }}
+                    className="font-medium text-[var(--sa-accent)] hover:underline"
+                  >
+                    Use this rate
+                  </button>
+                )}
+              </>
+            ) : null}
+          </p>
+          {converted != null && Number.isFinite(amt) && amt > 0 && (
+            <p className="sa-nums mt-1.5 rounded-lg bg-[var(--sa-chip)] px-3 py-2 text-[12.5px] text-[var(--sa-text-primary)]">
+              {formatCurrency(amt, currency)} ={" "}
+              <span className="font-semibold">{usd(converted)}</span>
+              <span className="text-[var(--sa-text-tertiary)]"> in the books</span>
+            </p>
+          )}
+        </Field>
+      )}
+    </>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
@@ -1124,8 +1300,6 @@ function AddCostForm({ projects, products, clients, onClose }: {
 
   const filteredProducts = products.filter((p) => !projectId || p.project_id === projectId);
 
-  const defaultFx: Record<string, number> = { USD: 1, GBP: 1.27, CNY: 0.14, EUR: 1.09 };
-
   async function handleSave() {
     const amt = parseFloat(amount);
     if (!amt || !description.trim()) { setError("Description and amount are required."); return; }
@@ -1134,8 +1308,17 @@ function AddCostForm({ projects, products, clients, onClose }: {
     setSaving(true);
     setError(null);
 
-    const fx = parseFloat(fxRate) || defaultFx[currency] || 1;
-    const amtGbp = Math.round(amt * fx * 100) / 100;
+    // No silent 1. A blank rate on a foreign entry used to convert
+    // yuan to dollars one for one, which overstated the cost fifty
+    // times over and nothing on screen said so.
+    const fx = parseFloat(fxRate);
+    if (currency !== BASE_CURRENCY && (!Number.isFinite(fx) || fx <= 0)) {
+      setError(`Enter the rate for ${currency}, or switch the currency to ${BASE_CURRENCY}.`);
+      setSaving(false);
+      return;
+    }
+    const rate = currency === BASE_CURRENCY ? 1 : fx;
+    const amtGbp = toBase(amt, rate);
 
     const costId = "cost-" + Date.now();
     const res = await createCost({
@@ -1147,7 +1330,7 @@ function AddCostForm({ projects, products, clients, onClose }: {
       description: description.trim(),
       amount: amt,
       currency,
-      fx_rate: fx,
+      fx_rate: rate,
       amount_gbp: amtGbp,
       direction,
       cost_type: direction === "in" ? "operating" : costType,
@@ -1246,23 +1429,6 @@ function AddCostForm({ projects, products, clients, onClose }: {
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Currency">
-          <SelectField value={currency} onChange={(e) => { setCurrency(e.target.value); setFxRate(""); }}>
-            {["USD", "GBP", "CNY", "EUR"].map((c) => <option key={c}>{c}</option>)}
-          </SelectField>
-        </Field>
-        <Field label="Amount *">
-          <Input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-        </Field>
-      </div>
-
-      {currency !== "USD" && (
-        <Field label={`FX rate (${currency} → USD) · default ${defaultFx[currency] ?? 1}`}>
-          <Input type="number" min="0" step="0.0001" value={fxRate} onChange={(e) => setFxRate(e.target.value)} placeholder={String(defaultFx[currency] ?? "")} />
-        </Field>
-      )}
-
-      <div className="grid grid-cols-2 gap-3">
         <Field label="Date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -1270,6 +1436,16 @@ function AddCostForm({ projects, products, clients, onClose }: {
           <Input value={paidBy} onChange={(e) => setPaidBy(e.target.value)} placeholder={direction === "in" ? "Client" : "Agency"} />
         </Field>
       </div>
+
+      <CurrencyFields
+        currency={currency}
+        onCurrency={setCurrency}
+        amount={amount}
+        onAmount={setAmount}
+        rate={fxRate}
+        onRate={setFxRate}
+        date={date}
+      />
 
       {direction === "out" && (
         <div className="flex items-center gap-2">
@@ -1331,15 +1507,24 @@ function EditCostForm({ cost, projects, products, clients, onClose }: {
     setSaving(true);
     setError(null);
 
-    const fx = parseFloat(fxRate) || 1;
-    const amtGbp = Math.round(amt * fx * 100) / 100;
+    // This used to read a blank box as 1, so opening a yuan entry,
+    // changing the description and saving turned ¥10,000 into
+    // $10,000. Nothing on screen said it had happened.
+    const fx = parseFloat(fxRate);
+    if (currency !== BASE_CURRENCY && (!Number.isFinite(fx) || fx <= 0)) {
+      setError(`Enter the rate for ${currency}, or switch the currency to ${BASE_CURRENCY}.`);
+      setSaving(false);
+      return;
+    }
+    const rate = currency === BASE_CURRENCY ? 1 : fx;
+    const amtGbp = toBase(amt, rate);
 
     const res = await updateCost(cost.id, {
       category,
       description: description.trim(),
       amount: amt,
       currency,
-      fx_rate: fx,
+      fx_rate: rate,
       amount_gbp: amtGbp,
       cost_type: costType,
       billable_to_client: billable,
@@ -1371,22 +1556,16 @@ function EditCostForm({ cost, projects, products, clients, onClose }: {
         <Input value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Currency">
-          <SelectField value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            {["USD", "GBP", "CNY", "EUR"].map((c) => <option key={c}>{c}</option>)}
-          </SelectField>
-        </Field>
-        <Field label="Amount">
-          <Input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </Field>
-      </div>
-
-      {currency !== "USD" && (
-        <Field label={`FX rate (${currency} → USD)`}>
-          <Input type="number" min="0" step="0.0001" value={fxRate} onChange={(e) => setFxRate(e.target.value)} />
-        </Field>
-      )}
+      <CurrencyFields
+        currency={currency}
+        onCurrency={setCurrency}
+        amount={amount}
+        onAmount={setAmount}
+        rate={fxRate}
+        onRate={setFxRate}
+        date={date}
+        keepRate={!looksAutoFilled(cost.currency, cost.fx_rate)}
+      />
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Date">
