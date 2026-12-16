@@ -443,6 +443,20 @@ export interface SavedInvoice {
   stripe_session_id?: string | null;
   stripe_payment_intent_id?: string | null;
   parent_invoice_id?: string | null;
+  /**
+   * Paid so far, added up from the payment rows against this invoice.
+   *
+   * An invoice can be settled in parts — a production deposit, then the
+   * balance — and while any of it is owed the status stays 'sent'. So
+   * anything working out what has actually been received has to read
+   * this rather than infer it from the status, or a deposit that landed
+   * last month counts as nothing.
+   *
+   * Undefined where the loader did not fetch it; a reader should fall
+   * back to the status, which is what every figure did before part
+   * payments existed.
+   */
+  paid_so_far?: number | null;
 }
 
 export async function getSamplingInvoices(clientId: string, includeDrafts = true): Promise<SavedInvoice[]> {
@@ -454,7 +468,17 @@ export async function getSamplingInvoices(clientId: string, includeDrafts = true
     .order("round", { ascending: true });
   if (!includeDrafts) q = q.neq("status", "draft");
   const { data } = await q;
-  return (data ?? []).map((r: any) => ({ ...r, line_items: r.line_items ?? [] }));
+  const rows = (data ?? []).map((r: any) => ({ ...r, line_items: r.line_items ?? [] }));
+
+  // What has actually been received against each one. One query for the
+  // lot — see lib/invoice-payments.ts for why it cannot be inferred from
+  // the status.
+  const { fetchInvoicePayments, sumPayments } = await import("./invoice-payments");
+  const payments = await fetchInvoicePayments(supabase, rows.map((r: any) => String(r.id)));
+  return rows.map((r: any) => ({
+    ...r,
+    paid_so_far: sumPayments(payments.get(String(r.id)) ?? []),
+  }));
 }
 
 // ── Techpack Submissions ────────────────────────────────────────

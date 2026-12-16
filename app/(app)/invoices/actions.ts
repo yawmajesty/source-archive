@@ -10,6 +10,13 @@ import { buildPublicUrl } from "@/lib/url";
 import { sumInvoice, money } from "@/lib/invoice-total";
 import { invoiceRef } from "@/lib/payment-label";
 import { recordInvoicePaid } from "@/lib/invoice-paid";
+import { invoiceDueUsd } from "@/lib/invoice-revenue";
+import {
+  fetchInvoicePayments,
+  fetchPaymentsFor,
+  sumPayments,
+  type InvoicePayment,
+} from "@/lib/invoice-payments";
 import { withLineImages, imageLookup } from "@/lib/invoice-images";
 import { ageOf } from "@/lib/command-centre";
 import { getClient, getAgencySettings, type SavedInvoice, type Client, type AgencySettings } from "@/lib/data";
@@ -89,6 +96,16 @@ export interface InvoiceRow {
   invoice_kind: string | null;
   line_items: Array<Record<string, unknown>>;
   total: number;
+  /**
+   * What this invoice actually asks for, which is not always its total:
+   * a production invoice is routinely raised for the whole run with a
+   * deposit percentage against it.
+   */
+  due: number;
+  /** Added up from the payment rows against it. */
+  paidSoFar: number;
+  /** Each payment received, oldest first. Empty on a wholly unpaid one. */
+  payments: InvoicePayment[];
   ageDays: number;
   client_inactive: boolean;
   /**
@@ -136,13 +153,15 @@ export async function listInvoices(): Promise<InvoiceRow[]> {
   const inactive = new Set(clientRows.filter((c) => c.status === "inactive").map((c) => c.id));
   const now = Date.now();
 
-  const booked = await bookedRevenue(
-    supabase,
-    ((invoices ?? []) as Array<Record<string, unknown>>).map((i) => String(i.id)),
-  );
+  const ids = ((invoices ?? []) as Array<Record<string, unknown>>).map((i) => String(i.id));
+  const [booked, payments] = await Promise.all([
+    bookedRevenue(supabase, ids),
+    fetchInvoicePayments(supabase, ids),
+  ]);
 
   return ((invoices ?? []) as Array<Record<string, unknown>>).map((inv) => {
     const items = Array.isArray(inv.line_items) ? (inv.line_items as Array<Record<string, unknown>>) : [];
+    const paid = payments.get(String(inv.id)) ?? [];
     return {
       id: String(inv.id),
       client_id: String(inv.client_id),
@@ -155,6 +174,9 @@ export async function listInvoices(): Promise<InvoiceRow[]> {
       invoice_kind: (inv.invoice_kind as string) ?? null,
       line_items: items,
       total: sumInvoice(items),
+      due: invoiceDueUsd({ line_items: items, deposit_percent: (inv.deposit_percent as number) ?? null }),
+      paidSoFar: sumPayments(paid),
+      payments: paid,
       ageDays: Math.floor((now - new Date(String(inv.created_at)).getTime()) / 86_400_000),
       client_inactive: inactive.has(String(inv.client_id)),
       failures: String(inv.notes ?? "")
@@ -331,8 +353,14 @@ export async function draftInvoiceChase(
     return { success: false, error: "No usable email address on this client" };
   }
 
+  // Chase what is still owed, not what was first asked for. Asking a
+  // client for the full figure a month after they wired the deposit is
+  // the single fastest way to look like you are not reading your own
+  // books.
   const total = sumInvoice(inv.line_items);
-  const due = total * ((inv.deposit_percent ?? 100) / 100);
+  const asked = total * ((inv.deposit_percent ?? 100) / 100);
+  const paidAlready = sumPayments(await fetchPaymentsFor(supabase, invoiceId));
+  const due = Math.max(0, Math.round((asked - paidAlready) * 100) / 100);
   const title =
     inv.title ??
     (inv.invoice_kind === "production"

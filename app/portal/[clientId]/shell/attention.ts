@@ -60,6 +60,33 @@ export function invoiceDue(invoice: SavedInvoice): number {
   return invoiceTotal(invoice) * ((invoice.deposit_percent ?? 100) / 100);
 }
 
+/**
+ * What is still owed on it, after anything already received.
+ *
+ * An invoice can be settled in parts — a deposit wired, the balance
+ * later — and it keeps showing as outstanding until the parts cover
+ * it. Asking the client for the full figure when they have already
+ * sent half of it is the quickest way to make them doubt everything
+ * else on the page.
+ */
+export function invoiceOutstanding(invoice: SavedInvoice): number {
+  const paid = Number(invoice.paid_so_far);
+  const already = Number.isFinite(paid) && paid > 0 ? paid : 0;
+  return Math.max(0, Math.round((invoiceDue(invoice) - already) * 100) / 100);
+}
+
+/** Received against it, whichever way it came in. */
+export function invoiceReceived(invoice: SavedInvoice): number {
+  const paid = Number(invoice.paid_so_far);
+  const parts = Number.isFinite(paid) && paid > 0 ? paid : 0;
+  return Math.max(parts, invoice.status === "paid" ? invoiceDue(invoice) : 0);
+}
+
+/** Something has come in and something is still owed. */
+export function invoicePartPaid(invoice: SavedInvoice): boolean {
+  return invoice.status !== "paid" && invoiceReceived(invoice) > 0.005;
+}
+
 export function invoiceLabel(invoice: SavedInvoice): string {
   if (invoice.title) return invoice.title;
   if (invoice.invoice_kind === "techpack") return "Tech pack invoice";
@@ -160,11 +187,19 @@ export function attentionItems(
       kind: "invoice",
       ask: `Pay ${lowerFirst(invoiceLabel(invoice))}`,
       title: invoiceLabel(invoice),
-      meta: [usd(invoiceDue(invoice)), invoice.created_at ? `sent ${shortDate(invoice.created_at)}` : null]
+      meta: [
+        usd(invoiceOutstanding(invoice)),
+        invoicePartPaid(invoice)
+          ? `${usd(invoiceReceived(invoice))} already received`
+          : invoice.created_at
+            ? `sent ${shortDate(invoice.created_at)}`
+            : null,
+      ]
         .filter(Boolean)
         .join(" · "),
-      blurb:
-        (invoice.deposit_percent ?? 100) < 100
+      blurb: invoicePartPaid(invoice)
+        ? `${usd(invoiceReceived(invoice))} of ${usd(invoiceDue(invoice))} is in. This is the balance.`
+        : (invoice.deposit_percent ?? 100) < 100
           ? `A ${invoice.deposit_percent}% deposit against ${usd(invoiceTotal(invoice))}. Paying it starts the work.`
           : "Paying this lets the next stage start.",
       action: "Pay now",

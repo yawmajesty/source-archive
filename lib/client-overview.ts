@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { sumInvoice } from "./invoice-total";
+import { receivedOn } from "./invoice-payments";
 import type { SavedInvoice } from "./data";
 
 export interface ClientMoney {
@@ -62,18 +63,24 @@ export function summariseClientMoney(
 
   for (const inv of invoices) {
     const billed = invoiceBilled(inv);
+    // What has come in against it, which on an invoice settled in parts
+    // is neither nothing nor the whole thing.
+    const received = receivedOn(inv, billed);
     if (inv.status === "paid") {
       counts.paid += 1;
       invoicedUsd += billed;
-      paidUsd += billed;
+      paidUsd += Math.max(billed, received);
     } else if (inv.status === "draft") {
       counts.draft += 1;
       draftUsd += billed;
     } else {
       // Sent, parked, or anything else that is not a draft: it has gone
-      // to the client, so it has been billed.
+      // to the client, so it has been billed. A deposit against it is
+      // still money received — counting it as outstanding would have
+      // the client owing what they have already wired.
       counts.sent += 1;
       invoicedUsd += billed;
+      paidUsd += Math.min(billed, received);
     }
   }
 

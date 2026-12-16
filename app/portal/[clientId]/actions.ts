@@ -283,15 +283,32 @@ export async function createInvoiceCheckout(invoiceId: string): Promise<
   const lineItems = (invoice.line_items ?? []) as InvoiceLineItem[];
   const projectTotal = lineItems.reduce((s, li) => s + (li.amount_usd ?? 0), 0);
   const deposit = invoice.deposit_percent ?? 100;
-  const amountDueUsd = projectTotal * (deposit / 100);
-  if (amountDueUsd <= 0) return { error: "Invoice total is zero — nothing to charge" };
+  const asked = projectTotal * (deposit / 100);
+
+  // Charge what is still owed, not what was first asked for.
+  //
+  // A client who wired the deposit and then pays the rest by card must
+  // not be charged the whole figure again. Reading this from the
+  // payment rows is the only honest source: the invoice's own status
+  // stays 'sent' while any balance remains, precisely so it keeps
+  // showing as outstanding.
+  const { fetchPaymentsFor, sumPayments } = await import("@/lib/invoice-payments");
+  const alreadyPaid = sumPayments(await fetchPaymentsFor(supabase, invoiceId));
+  const amountDueUsd = Math.round(Math.max(0, asked - alreadyPaid) * 100) / 100;
+  if (amountDueUsd <= 0) {
+    return alreadyPaid > 0
+      ? { error: "This invoice has already been paid in full" }
+      : { error: "Invoice total is zero — nothing to charge" };
+  }
 
   const isProduction = invoice.invoice_kind === "production";
   const invoiceLabel = invoice.title
     ?? (isProduction ? `Production invoice — Round ${invoice.round}` : `Sampling invoice — Round ${invoice.round}`);
-  const description = deposit < 100
-    ? `${invoiceLabel} · ${deposit}% deposit`
-    : invoiceLabel;
+  const description = alreadyPaid > 0
+    ? `${invoiceLabel} · balance`
+    : deposit < 100
+      ? `${invoiceLabel} · ${deposit}% deposit`
+      : invoiceLabel;
 
   const origin = getPublicOrigin();
   const successUrl = `${origin}/portal/${invoice.client_id}?paid=${invoice.id}#invoices`;

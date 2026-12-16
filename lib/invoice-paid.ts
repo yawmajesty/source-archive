@@ -59,6 +59,61 @@ export async function recordInvoicePaid(
    */
   projectIdHint?: string | null,
 ): Promise<MarkPaidResult> {
+  // ── Already paid in parts? ──
+  //
+  // "Mark paid" on an invoice with a deposit against it means the rest
+  // of it has arrived, not that the whole thing has arrived twice.
+  // Booking the full figure here would double-count the deposit, so
+  // the balance is recorded as what it is: another payment.
+  //
+  // Nothing in this branch runs on an invoice with no part payments,
+  // which is every invoice settled before today, so the ordinary path
+  // below behaves exactly as it always has.
+  {
+    const { invoiceDueUsd } = await import("./invoice-revenue");
+    const { fetchPaymentsFor, settle, sumPayments } = await import("./invoice-payments");
+    const { data: invRow } = await supabase
+      .from("sampling_invoices")
+      .select("*")
+      .eq("id", invoiceId)
+      .maybeSingle();
+    const invoice = invRow as Record<string, unknown> | null;
+
+    if (invoice) {
+      const payments = await fetchPaymentsFor(supabase, invoiceId);
+      if (payments.length > 0) {
+        const state = settle(
+          invoiceDueUsd(invoice as never),
+          sumPayments(payments),
+        );
+        if (state.remaining > 0) {
+          const { recordInvoicePayment, signedInName } = await import("./invoice-payment-write");
+          const res = await recordInvoicePayment(supabase, {
+            agencyId,
+            invoiceId,
+            amountUsd: state.remaining,
+            paidOn: new Date().toISOString().slice(0, 10),
+            method: "transfer",
+            recordedBy: await signedInName(),
+            projectIdHint,
+          });
+          return {
+            ok: res.ok,
+            error: res.error,
+            alreadyPaid: false,
+            projectId: res.projectId ?? null,
+          };
+        }
+        // Covered already. Only the badge is out of date.
+        await supabase
+          .from("sampling_invoices")
+          .update({ status: "paid", paid_at: new Date().toISOString() })
+          .eq("id", invoiceId);
+        return { ok: true, alreadyPaid: invoice.status === "paid" };
+      }
+    }
+  }
+
   // select("*") rather than a column list: the row is handed straight
   // to recordInvoiceRevenue, which needs the deposit percentage and the
   // project column where the schema has one.

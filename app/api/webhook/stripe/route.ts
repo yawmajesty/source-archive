@@ -154,6 +154,18 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
     return;
   }
 
+  // Has anything already been paid against this invoice by hand?
+  //
+  // If a deposit was wired and recorded, the ledger already holds a row
+  // carrying this invoice's reference — and the recorder's duplicate net
+  // looks for exactly that before writing a second row. Left alone it
+  // would decide the card payment was already booked and write nothing,
+  // losing the balance. Several rows against one invoice is the correct
+  // answer when it is being settled in parts.
+  const { fetchPaymentsFor, sumPayments } = await import("@/lib/invoice-payments");
+  const priorParts = await fetchPaymentsFor(supabase, invoiceId);
+  const paidByHand = sumPayments(priorParts);
+
   const sourceRef = `stripe_session:${session.id}`;
   const booked = await recordInvoiceRevenue(supabase, {
     agencyId: paidAgencyId,
@@ -164,7 +176,30 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
     amountUsd,
     paidAt,
     paidBy: "Client (Stripe)",
+    note: paidByHand > 0 ? "balance by card" : null,
+    allowSecondRow: paidByHand > 0,
   });
+
+  // Keep the payment list whole. The invoice's own status says it is
+  // settled, so the figures are right either way — but somebody opening
+  // "Payments received" to check what came in when should see the card
+  // payment sitting next to the deposit, not a gap where it was.
+  if (priorParts.length > 0) {
+    try {
+      await supabase.from("invoice_payments").insert({
+        agency_id: paidAgencyId,
+        invoice_id: invoiceId,
+        amount_usd: amountUsd,
+        paid_on: paidAt.slice(0, 10),
+        method: "card",
+        note: "Paid by card through the portal",
+        cost_id: booked.costId ?? null,
+        recorded_by: "Stripe",
+      });
+    } catch (err) {
+      console.error("[stripe webhook] could not file the payment row:", err);
+    }
+  }
 
   // The invoice is already marked paid above, so a failure here loses
   // only the P&L line — but losing it silently means the books quietly

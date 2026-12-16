@@ -13,6 +13,8 @@ import { EmailDraftDialog } from "@/components/email/EmailDraftDialog";
 import { ParkInvoiceDialog } from "@/components/dashboard/ParkDialog";
 import { setInvoiceAside } from "@/app/(app)/dashboard/park-actions";
 import { InvoiceExportDialog } from "@/components/invoices/InvoiceExportDialog";
+import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
+import { methodLabel, settle, settlementLine } from "@/lib/invoice-payments";
 
 // ─────────────────────────────────────────────────────────────
 // Invoices.
@@ -57,6 +59,7 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
 
   // Arriving from the dashboard opens the invoice that was clicked.
   useEffect(() => {
@@ -74,7 +77,11 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
   const outstanding = invoices.filter(
     (i) => i.status !== "paid" && i.status !== "parked" && !i.client_inactive,
   );
-  const owed = outstanding.reduce((s, i) => s + i.total, 0);
+  // What is still owed, which is not the same as what was asked for.
+  // An invoice with a deposit against it asks for a share of its total,
+  // and a deposit already received is not owed by anybody.
+  const owed = outstanding.reduce((s, i) => s + settle(i.due, i.paidSoFar).remaining, 0);
+  const partCount = invoices.filter((i) => settle(i.due, i.paidSoFar).partial).length;
   const paidCount = invoices.filter((i) => i.status === "paid").length;
   const parkedCount = invoices.filter((i) => i.status === "parked").length;
 
@@ -157,6 +164,8 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
     router.replace("/invoices");
   }
 
+  const payingInvoice = paying ? (invoices.find((i) => i.id === paying) ?? null) : null;
+
   const row = (inv: InvoiceRow) => (
     <InvoiceLine
       key={inv.id}
@@ -180,6 +189,11 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
         setParking(inv.id);
       }}
       onStatus={(s) => patch(inv.id, s)}
+      onPayment={() => {
+        setError(null);
+        setNotice(null);
+        setPaying(inv.id);
+      }}
       onUnpark={async () => {
         setBusy(inv.id);
         setError(null);
@@ -220,6 +234,20 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <InvoiceExportDialog invoiceId={exportingId} onClose={() => setExportingId(null)} />
+      {payingInvoice && (
+        <RecordPaymentDialog
+          invoiceId={payingInvoice.id}
+          title={payingInvoice.title || `Invoice · round ${payingInvoice.round ?? 1}`}
+          clientName={payingInvoice.client_name}
+          due={payingInvoice.due}
+          payments={payingInvoice.payments}
+          onClose={() => setPaying(null)}
+          onDone={(message) => {
+            setNotice(message);
+            router.refresh();
+          }}
+        />
+      )}
       {parking && (
         <ParkInvoiceDialog
           invoiceId={parking}
@@ -262,7 +290,9 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
             </h1>
             <p className="mt-0.5 text-[13px] text-[var(--sa-text-tertiary)]">
               {outstanding.length > 0
-                ? `${outstanding.length} outstanding · ${usd(owed)} owed to us`
+                ? `${outstanding.length} outstanding · ${usd(owed)} owed to us${
+                    partCount > 0 ? ` · ${partCount} part paid` : ""
+                  }`
                 : "Nothing outstanding"}
             </p>
           </header>
@@ -328,7 +358,9 @@ export function InvoicesClient({ invoices: initial }: { invoices: InvoiceRow[] }
 
           <p className="text-[12px] leading-relaxed text-[var(--sa-text-tertiary)]">
             Sent is neutral. Red is only for invoices over {OVERDUE_DAYS} days old. Marking one paid
-            writes it into the P&amp;L and files it against its project, and the row says so.
+            writes it into the P&amp;L and files it against its project, and the row says so. An
+            invoice can be paid in parts — record the deposit and it stays outstanding for the
+            balance, which is also the figure a chase will ask for.
           </p>
         </div>
       </div>
@@ -348,6 +380,7 @@ function InvoiceLine({
   onPark,
   onUnpark,
   onStatus,
+  onPayment,
   onArchiveClient,
 }: {
   inv: InvoiceRow;
@@ -359,9 +392,13 @@ function InvoiceLine({
   onPark: () => void;
   onUnpark: () => void;
   onStatus: (s: "draft" | "sent" | "paid") => void;
+  onPayment: () => void;
   onArchiveClient: () => void;
 }) {
   const overdue = inv.status !== "paid" && inv.status !== "parked" && inv.ageDays > OVERDUE_DAYS;
+  // Where this invoice stands. The same arithmetic the server does, so
+  // the row and the books cannot read differently.
+  const state = settle(inv.due, inv.paidSoFar);
   const link = "text-[12.5px] font-medium text-[var(--sa-accent)] hover:underline";
 
   return (
@@ -388,6 +425,26 @@ function InvoiceLine({
                 ? ` · paid ${new Date(inv.paid_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
                 : ` · raised ${inv.ageDays} ${inv.ageDays === 1 ? "day" : "days"} ago`}
             </span>
+            {/* Half paid is a thing an invoice can be, and the row has
+                to say so — otherwise a deposit that landed looks like
+                nothing arrived and the client gets chased for the lot. */}
+            {state.partial && (
+              <span className="mt-0.5 block">
+                <span className="block truncate text-[12px]" style={{ color: "var(--sa-success)" }}>
+                  {settlementLine(state, (n) => usd(n))}
+                </span>
+                <span
+                  aria-hidden
+                  className="mt-1 block h-[3px] w-full max-w-[220px] overflow-hidden rounded-full bg-[var(--sa-border)]"
+                >
+                  <span
+                    className="block h-full rounded-full"
+                    style={{ width: `${state.percent}%`, background: "var(--sa-success)" }}
+                  />
+                </span>
+              </span>
+            )}
+
             {/* The receipt, in words. A badge turning green does not say
                 where the money went; this does. */}
             {inv.status === "paid" && inv.booked && (
@@ -405,8 +462,19 @@ function InvoiceLine({
         {/* Figure and status travel together: split across a wrap they
             read as two unrelated things. */}
         <span className="flex shrink-0 items-center gap-2.5">
-        <span className="sa-nums text-[15px] font-semibold text-[var(--sa-text-primary)]">
-          {usd(inv.total)}
+        <span className="inline-flex flex-col items-end leading-tight">
+          <span className="sa-nums text-[15px] font-semibold text-[var(--sa-text-primary)]">
+            {usd(inv.total)}
+          </span>
+          {/* A production invoice raised for the whole run asks for a
+              deposit of it, and a part-paid one asks for less again.
+              Both used to show only the full total, which is the figure
+              nobody is actually waiting on. */}
+          {inv.status !== "paid" && Math.abs(state.remaining - inv.total) > 0.005 && (
+            <span className="sa-nums text-[11px] text-[var(--sa-text-tertiary)]">
+              {usd(state.remaining)} owed
+            </span>
+          )}
         </span>
 
         {inv.status === "paid" ? (
@@ -435,6 +503,11 @@ function InvoiceLine({
               className="mac-button h-[30px] disabled:opacity-50"
             >
               Mark paid
+            </button>
+          )}
+          {inv.status !== "paid" && inv.status !== "draft" && (
+            <button type="button" onClick={onPayment} className={link}>
+              {state.partial ? "Another payment" : "Part payment"}
             </button>
           )}
           {inv.status === "sent" && (
@@ -497,6 +570,68 @@ function InvoiceLine({
                   {usd(inv.total, { cents: true })}
                 </span>
               </li>
+              {/* Only where it says something the total does not: a
+                  deposit percentage, or money already in. */}
+              {Math.abs(inv.due - inv.total) > 0.005 && (
+                <li className="flex items-baseline justify-between py-0.5">
+                  <span className="text-[12.5px] text-[var(--sa-text-secondary)]">
+                    This invoice asks for
+                  </span>
+                  <span className="sa-nums text-[12.5px] text-[var(--sa-text-secondary)]">
+                    {usd(inv.due, { cents: true })}
+                  </span>
+                </li>
+              )}
+              {inv.paidSoFar > 0 && (
+                <>
+                  <li className="flex items-baseline justify-between py-0.5">
+                    <span className="text-[12.5px] text-[var(--sa-text-secondary)]">Received</span>
+                    <span
+                      className="sa-nums text-[12.5px] font-medium"
+                      style={{ color: "var(--sa-success)" }}
+                    >
+                      {usd(inv.paidSoFar, { cents: true })}
+                    </span>
+                  </li>
+                  <li className="flex items-baseline justify-between py-0.5">
+                    <span className="text-[12.5px] font-medium text-[var(--sa-text-primary)]">
+                      Still owed
+                    </span>
+                    <span className="sa-nums text-[12.5px] font-semibold text-[var(--sa-text-primary)]">
+                      {usd(state.remaining, { cents: true })}
+                    </span>
+                  </li>
+                </>
+              )}
+            </ul>
+          )}
+
+          {/* Each payment, dated. The invoice list is where somebody
+              goes to answer "did the deposit come in, and when", and
+              an answer that needs the bank statement open beside it is
+              not an answer. */}
+          {inv.payments.length > 0 && (
+            <ul className="mt-3 border-t border-[var(--sa-border)] pt-2">
+              {inv.payments.map((p) => (
+                <li key={p.id} className="flex items-baseline gap-3 py-1">
+                  <span className="min-w-0 flex-1 text-[12.5px] text-[var(--sa-text-primary)]">
+                    {new Date(`${p.paid_on}T12:00:00Z`).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                    <span className="ml-1.5 text-[12px] text-[var(--sa-text-tertiary)]">
+                      {[methodLabel(p.method), p.note].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span
+                    className="sa-nums shrink-0 text-[12.5px] font-medium"
+                    style={{ color: "var(--sa-success)" }}
+                  >
+                    +{usd(p.amount_usd, { cents: true })}
+                  </span>
+                </li>
+              ))}
             </ul>
           )}
 
@@ -534,6 +669,13 @@ function InvoiceLine({
                 className="mac-button h-[30px] disabled:opacity-50"
               >
                 Not actually paid
+              </button>
+            )}
+            {/* Available on a paid invoice too, because this is also the
+                way back out of a payment typed wrong. */}
+            {inv.status !== "draft" && (
+              <button type="button" onClick={onPayment} className="mac-button h-[30px]">
+                {inv.payments.length > 0 ? "Payments received" : "Record a payment"}
               </button>
             )}
             {!inv.client_inactive && (

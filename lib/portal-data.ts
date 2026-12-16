@@ -113,7 +113,15 @@ export async function getPortalSamplingInvoices(clientId: string, drafts = false
   let q = supabase.from("sampling_invoices").select("*").eq("client_id", clientId).order("round", { ascending: true });
   if (!drafts) q = q.neq("status", "draft");
   const { data } = await q;
-  return (data ?? []).map((r: any) => ({
+  const rows = (data ?? []) as any[];
+
+  // The client sees what they have paid too — a deposit they wired
+  // showing as nothing is the fastest way to get an email asking
+  // whether it arrived.
+  const { fetchInvoicePayments, sumPayments } = await import("./invoice-payments");
+  const payments = await fetchInvoicePayments(supabase, rows.map((r) => String(r.id)));
+
+  return rows.map((r: any) => ({
     id: r.id, client_id: r.client_id, round: r.round, title: r.title,
     line_items: (r.line_items ?? []) as InvoiceLineItem[],
     notes: r.notes, status: r.status, created_at: r.created_at,
@@ -123,6 +131,7 @@ export async function getPortalSamplingInvoices(clientId: string, drafts = false
     stripe_payment_intent_id: r.stripe_payment_intent_id ?? null,
     paid_at: r.paid_at ?? null,
     parent_invoice_id: r.parent_invoice_id ?? null,
+    paid_so_far: sumPayments(payments.get(String(r.id)) ?? []),
   }));
 }
 

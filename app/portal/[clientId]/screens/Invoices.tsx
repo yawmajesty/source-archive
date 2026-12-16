@@ -23,7 +23,15 @@ import {
   cx,
   money,
 } from "../shell/Primitives";
-import { invoiceDue, invoiceLabel, invoiceTotal, shortDate } from "../shell/attention";
+import {
+  invoiceDue,
+  invoiceLabel,
+  invoiceOutstanding,
+  invoicePartPaid,
+  invoiceReceived,
+  invoiceTotal,
+  shortDate,
+} from "../shell/attention";
 
 // ─────────────────────────────────────────────────────────────
 // Invoices — handoff screen 06.
@@ -52,6 +60,7 @@ function Row({
   styleCount: number;
 }) {
   const paid = invoice.status === "paid";
+  const part = invoicePartPaid(invoice);
   return (
     <button
       onClick={onClick}
@@ -81,7 +90,9 @@ function Row({
             `${styleCount} ${styleCount === 1 ? "style" : "styles"}`,
             paid && invoice.paid_at
               ? `paid ${shortDate(invoice.paid_at)}`
-              : `sent ${shortDate(invoice.created_at)}`,
+              : part
+                ? `${money(invoiceOutstanding(invoice))} still to pay`
+                : `sent ${shortDate(invoice.created_at)}`,
           ].join(" · ")}
         </span>
       </span>
@@ -91,7 +102,13 @@ function Row({
       >
         {money(invoiceTotal(invoice))}
       </span>
-      {paid ? <Chip tone="good">Paid</Chip> : <Chip tone="warn">To pay</Chip>}
+      {paid ? (
+        <Chip tone="good">Paid</Chip>
+      ) : part ? (
+        <Chip tone="good">Part paid</Chip>
+      ) : (
+        <Chip tone="warn">To pay</Chip>
+      )}
     </button>
   );
 }
@@ -197,6 +214,9 @@ export function Invoices({
 
   const toPay = invoices.filter((i) => i.status === "sent");
   const paid = invoices.filter((i) => i.status === "paid");
+  // Everything received, settled invoices and deposits alike.
+  const receivedAll = invoices.reduce((s, i) => s + invoiceReceived(i), 0);
+  const partCount = invoices.filter(invoicePartPaid).length;
 
   // What a client will owe but has not been billed for: the styles that
   // are quoted and heading for production. Named as a forecast, not a
@@ -276,15 +296,26 @@ export function Invoices({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile
           label="To pay"
-          value={toPay.length > 0 ? money(toPay.reduce((s, i) => s + invoiceDue(i), 0)) : "—"}
+          value={toPay.length > 0 ? money(toPay.reduce((s, i) => s + invoiceOutstanding(i), 0)) : "—"}
           tone={toPay.length > 0 ? "warn" : undefined}
           note={toPay.length > 0 ? `${toPay.length} ${toPay.length === 1 ? "invoice" : "invoices"}` : "Nothing outstanding"}
         />
         <StatTile
           label="Paid"
-          value={paid.length > 0 ? money(paid.reduce((s, i) => s + invoiceDue(i), 0)) : "—"}
-          tone={paid.length > 0 ? "good" : undefined}
-          note={paid.length > 0 ? `${paid.length} ${paid.length === 1 ? "invoice" : "invoices"}` : "No payments yet"}
+          value={
+            // Deposits on invoices still outstanding count here too.
+            // Money the client has sent is money they have paid, and a
+            // tile that says otherwise is the one they will query.
+            receivedAll > 0 ? money(receivedAll) : "—"
+          }
+          tone={receivedAll > 0 ? "good" : undefined}
+          note={
+            partCount > 0
+              ? `${paid.length} settled · ${partCount} part paid`
+              : paid.length > 0
+                ? `${paid.length} ${paid.length === 1 ? "invoice" : "invoices"}`
+                : "No payments yet"
+          }
         />
         <StatTile
           label="Coming"
@@ -369,12 +400,26 @@ export function Invoices({
                   {money(invoiceTotal(active))}
                 </span>
               </div>
+              {invoicePartPaid(active) && (
+                <div className="mt-1 flex items-baseline justify-between">
+                  <span className="text-[13px]" style={{ color: "var(--label-2)" }}>
+                    Received, thank you
+                  </span>
+                  <span className="tnum text-[13px]" style={{ color: "var(--green)" }}>
+                    {money(invoiceReceived(active))}
+                  </span>
+                </div>
+              )}
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-[14px] font-semibold" style={{ color: "var(--label)" }}>
-                  {active.status === "paid" ? "Paid" : "Due now"}
+                  {active.status === "paid"
+                    ? "Paid"
+                    : invoicePartPaid(active)
+                      ? "Still to pay"
+                      : "Due now"}
                 </span>
                 <span className="tnum text-[17px] font-semibold tighter" style={{ color: "var(--label)" }}>
-                  {money(invoiceDue(active))}
+                  {money(active.status === "paid" ? invoiceDue(active) : invoiceOutstanding(active))}
                 </span>
               </div>
               {(active.deposit_percent ?? 100) < 100 && (
@@ -387,7 +432,7 @@ export function Invoices({
             <div className="mt-3 flex flex-wrap gap-2">
               {active.status !== "paid" && (
                 <Button kind="primary" onClick={() => pay(active)} disabled={payLoading}>
-                  {payLoading ? "Redirecting…" : `Pay ${money(invoiceDue(active))} by card`}
+                  {payLoading ? "Redirecting…" : `Pay ${money(invoiceOutstanding(active))} by card`}
                 </Button>
               )}
               {active.status === "paid" && active.paid_at && (

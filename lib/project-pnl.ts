@@ -24,6 +24,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { PriceTier, Product } from "./mock-data";
+import { receivedOn } from "./invoice-payments";
 import { sumInvoice } from "./invoice-total";
 import { COMMISSION_CATEGORY } from "./cost-categories";
 
@@ -49,6 +50,8 @@ export interface InvoiceLike {
   deposit_percent?: number | null;
   created_at?: string | null;
   paid_at?: string | null;
+  /** Paid so far, where the loader fetched it. See lib/invoice-payments.ts. */
+  paid_so_far?: number | null;
 }
 
 export interface StyleLine {
@@ -261,7 +264,10 @@ export function computeProjectPnl(input: {
     const pct = n(inv.deposit_percent);
     const due = pct > 0 && pct <= 100 ? total * (pct / 100) : total;
     invoicedTotal += due;
-    if (inv.status === "paid") invoicedPaid += due;
+    // An invoice half settled is half paid. Reading only the status
+    // here had a production deposit show as nothing received against
+    // the collection it was a deposit for.
+    invoicedPaid += Math.min(due, receivedOn(inv, due));
   }
   const invoiceCount = input.invoices.filter((i) => i.status !== "draft").length;
 

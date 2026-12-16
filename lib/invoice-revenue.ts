@@ -58,6 +58,8 @@ export interface RevenueResult {
   linked?: boolean;
   projectId?: string | null;
   amountUsd?: number;
+  /** The ledger row's id, so a payment can be unwound again later. */
+  costId?: string | null;
 }
 
 /**
@@ -171,6 +173,26 @@ export async function recordInvoiceRevenue(
     invoice?: InvoiceRow | null;
     /** The project page knows which project it is looking at. */
     projectIdHint?: string | null;
+    /**
+     * What this payment is — "deposit", "balance", "part payment 2 of 3".
+     * Goes into the ledger description so several payments against one
+     * invoice do not read as three copies of the same row.
+     */
+    note?: string | null;
+    /**
+     * Skip the match-by-description net below.
+     *
+     * That net exists because one invoice can be booked under two
+     * different keys — Stripe files under its checkout session and
+     * everything else files under the invoice — so it looks for any row
+     * carrying the invoice's reference before writing a second one.
+     *
+     * An invoice paid in parts is the one case where several rows
+     * carrying the same reference is the correct answer, so the net has
+     * to be lifted or the deposit would block the balance from ever
+     * being booked.
+     */
+    allowSecondRow?: boolean;
   },
 ): Promise<RevenueResult> {
   const sourceRef = input.sourceRef ?? `invoice:${input.invoiceId}`;
@@ -208,7 +230,7 @@ export async function recordInvoiceRevenue(
    * Every description this app writes ends with the invoice's own
    * reference, so that is what is matched on.
    */
-  if (!existing) {
+  if (!existing && !input.allowSecondRow) {
     const ref = invoiceRef(invoice.id);
     const { data: sameRef } = await supabase
       .from("costs")
@@ -269,6 +291,7 @@ export async function recordInvoiceRevenue(
       title: invoice.title ?? null,
       round: invoice.round ?? null,
       kind: invoice.invoice_kind ?? null,
+      note: input.note ?? null,
     }),
     amount: amountUsd,
     currency: "USD",
@@ -283,5 +306,5 @@ export async function recordInvoiceRevenue(
   });
 
   if (error) return { ok: false, error: error.message };
-  return { ok: true, created: true, linked: Boolean(projectId), projectId, amountUsd };
+  return { ok: true, created: true, linked: Boolean(projectId), projectId, amountUsd, costId };
 }

@@ -15,7 +15,8 @@ import {
   money,
 } from "../shell/Primitives";
 import {
-  invoiceDue,
+  invoiceOutstanding,
+  invoiceReceived,
   shortDate,
   type AttentionItem,
   type UpcomingItem,
@@ -71,8 +72,11 @@ export function Overview({
 
   const toPay = invoices.filter((i) => i.status === "sent");
   const paid = invoices.filter((i) => i.status === "paid");
-  const toPayTotal = toPay.reduce((s, i) => s + invoiceDue(i), 0);
-  const paidTotal = paid.reduce((s, i) => s + invoiceDue(i), 0);
+  // The balance, not the figure first asked for: a deposit already
+  // wired is not still to pay. And every invoice contributes what has
+  // been received on it, settled or not.
+  const toPayTotal = toPay.reduce((s, i) => s + invoiceOutstanding(i), 0);
+  const paidTotal = invoices.reduce((s, i) => s + invoiceReceived(i), 0);
 
   // The headline collection is the one with the most live work in it,
   // not simply the first row returned. A client with an archived

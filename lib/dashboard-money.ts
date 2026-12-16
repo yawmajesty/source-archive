@@ -23,6 +23,10 @@ export interface InvoiceRow {
   status: string | null;
   created_at: string | null;
   line_items: unknown;
+  /** A deposit invoice asks for a share of its total, not all of it. */
+  deposit_percent?: number | null;
+  /** Paid so far, added up from the payment rows. */
+  paid_so_far?: number | null;
 }
 
 export interface MoneyTile {
@@ -51,6 +55,15 @@ function inMonth(iso: string | null, from: Date, to: Date): boolean {
 function num(v: unknown): number {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** What an invoice still asks for: its share of the total, less anything paid. */
+export function invoiceOwed(invoice: InvoiceRow): number {
+  const total = invoiceTotal(invoice.line_items);
+  const pct = num(invoice.deposit_percent);
+  const asked = pct > 0 && pct <= 100 ? total * (pct / 100) : total;
+  const paid = num(invoice.paid_so_far);
+  return Math.max(0, Math.round((asked - paid) * 100) / 100);
 }
 
 /** Line items are the only record of an invoice's total — it is not stored. */
@@ -91,8 +104,15 @@ export function buildMoneyTiles(
 
   // Unpaid means sent and not settled. A draft is scratch space and is
   // counted under "quoted" instead, where being speculative is the point.
+  //
+  // Owed is what is still owed, which is two corrections to the figure
+  // this tile used to show. A production invoice raised for the whole
+  // run with a 30% deposit against it asks for 30%, not 100% — the
+  // finance page has always read it that way and the dashboard did
+  // not, so the two disagreed about the same invoice. And a deposit
+  // already received is not owed by anybody.
   const unpaid = invoices.filter((i) => i.status === "sent");
-  const owed = unpaid.reduce((s, i) => s + invoiceTotal(i.line_items), 0);
+  const owed = unpaid.reduce((s, i) => s + invoiceOwed(i), 0);
   const ages = unpaid
     .map((i) => daysSince(i.created_at, now))
     .filter((d): d is number => d !== null);

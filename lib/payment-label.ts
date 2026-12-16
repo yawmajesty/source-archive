@@ -22,6 +22,16 @@ export interface LabelInput {
   title?: string | null;
   round?: number | null;
   kind?: string | null;
+  /**
+   * What makes this payment different from the others on the same
+   * invoice — "deposit", "balance", "part payment 2 of 3".
+   *
+   * An invoice settled in parts writes several ledger lines, and
+   * without this they are three identical descriptions with three
+   * different amounts, which is precisely the sort of row that gets
+   * taken for a duplicate and deleted.
+   */
+  note?: string | null;
 }
 
 /** "Round 4 sampling", "Tech Pack Quote", "Production invoice". */
@@ -55,7 +65,11 @@ export function invoiceRef(invoiceId: string): string {
  */
 export function paymentDescription(input: LabelInput): string {
   const who = (input.clientName ?? "").trim() || "Client";
-  return `${who} — ${invoiceWhat(input)} · ${invoiceRef(input.invoiceId)}`;
+  const note = (input.note ?? "").trim();
+  return [who, "—", invoiceWhat(input), "·", note, note ? "·" : "", invoiceRef(input.invoiceId)]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ");
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   type InvoiceRow,
   type MoneyTile,
 } from "@/lib/dashboard-money";
+import { fetchInvoicePayments, sumPayments } from "@/lib/invoice-payments";
 import {
   buildClientBoards,
   buildWorkSummary,
@@ -61,7 +62,7 @@ export async function getAgencyDashboard(): Promise<AgencyDashboard> {
         ? supabase.from("costs").select("direction, amount, date_paid").is("deleted_at", null)
         : Promise.resolve({ data: [] }),
       seesMoney
-        ? supabase.from("sampling_invoices").select("status, created_at, line_items")
+        ? supabase.from("sampling_invoices").select("id, status, created_at, line_items, deposit_percent")
         : Promise.resolve({ data: [] }),
       supabase.from("products").select("id, name, stage, images, project_id, style_no"),
       supabase.from("product_stage_events").select("product_id, to_stage, created_at"),
@@ -70,7 +71,17 @@ export async function getAgencyDashboard(): Promise<AgencyDashboard> {
     ]);
 
   const costs = (costsRes.data ?? []) as CostRow[];
-  const invoices = (invoicesRes.data ?? []) as InvoiceRow[];
+  const invoiceRows = (invoicesRes.data ?? []) as Array<InvoiceRow & { id?: string }>;
+
+  // What has already been received against each one, so "Owed to you"
+  // is what is still owed rather than what was first asked for.
+  const paidByInvoice = seesMoney
+    ? await fetchInvoicePayments(supabase, invoiceRows.map((i) => String(i.id ?? "")).filter(Boolean))
+    : new Map();
+  const invoices: InvoiceRow[] = invoiceRows.map((i) => ({
+    ...i,
+    paid_so_far: sumPayments(paidByInvoice.get(String(i.id ?? "")) ?? []),
+  }));
   const products = (productsRes.data ?? []) as ProductRow[];
   const events = (eventsRes.data ?? []) as StageEventRow[];
 
